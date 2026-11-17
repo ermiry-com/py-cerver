@@ -247,7 +247,9 @@ class TestWithoutConnection:
 	def test_client_without_url (self):
 		client = ws.http_web_socket_client_create ()
 		assert client
-		assert ws.http_web_socket_client_set_url (client, b"wss://example.com") == 1
+		# wss:// connects with TLS since cerver 2.1b-22, a scheme that is not a WebSocket one is rejected
+		assert ws.http_web_socket_client_set_url (client, b"wss://example.com") == 0
+		assert ws.http_web_socket_client_set_url (client, b"https://example.com") == 1
 		assert ws.http_web_socket_client_set_url (client, b"ws://example.com:9001/chat") == 0
 		assert ws.http_web_socket_client_get_web_socket (client) is None
 		assert ws.http_web_socket_client_get_connections_count (client) == 0
