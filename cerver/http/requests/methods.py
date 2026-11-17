@@ -17,7 +17,7 @@ __all__ = [
 	"REQUEST_METHOD_PATCH", "REQUEST_METHOD_PURGE", "REQUEST_METHOD_MKCALENDAR", "REQUEST_METHOD_LINK",
 	"REQUEST_METHOD_UNLINK", "REQUEST_METHOD_SOURCE", "REQUEST_METHOD_QUERY",
 	"REQUEST_METHOD_UNDEFINED", "REQUEST_METHOD_SIZE",
-	"http_request_method_str", "http_request_method_is_valid"
+	"http_request_method_to_string", "http_request_method_is_valid"
 ]
 
 RequestMethod: TypeAlias = c_int # type: ignore
@@ -72,8 +72,8 @@ REQUEST_METHOD_UNDEFINED = 255
 # the size of the tables indexed by a request method (the highest value + 1)
 REQUEST_METHOD_SIZE = 47
 
-http_request_method_str = lib_function (
-	"http_request_method_str", [RequestMethod], c_char_p,
+http_request_method_to_string = lib_function (
+	"http_request_method_to_string", [RequestMethod], c_char_p,
 	"""Returns the name of a request method.
 
 	Args:

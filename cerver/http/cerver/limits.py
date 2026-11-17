@@ -36,7 +36,7 @@ __all__ = [
 	"HTTP_PARSER_LENIENT_DATA_AFTER_CLOSE", "HTTP_PARSER_LENIENT_OPTIONAL_LF_AFTER_CR",
 	"HTTP_PARSER_LENIENT_OPTIONAL_CRLF_AFTER_CHUNK", "HTTP_PARSER_LENIENT_OPTIONAL_CR_BEFORE_LF",
 	"HTTP_PARSER_LENIENT_SPACES_AFTER_CHUNK_SIZE", "HTTP_PARSER_LENIENT_ALL",
-	"http_parser_lenient_string", "http_parser_lenient_description", "http_cerver_set_parser_lenient"
+	"http_parser_lenient_to_string", "http_parser_lenient_description", "http_cerver_set_parser_lenient"
 ]
 
 # a request that exceeds a limit is answered with 413, 414 or 431, 0 disables it,
@@ -97,8 +97,8 @@ HTTP_PARSER_LENIENT_OPTIONAL_CR_BEFORE_LF = 0x100
 HTTP_PARSER_LENIENT_SPACES_AFTER_CHUNK_SIZE = 0x200
 HTTP_PARSER_LENIENT_ALL = 0x3FF
 
-http_parser_lenient_string = lib_function (
-	"http_parser_lenient_string", [HttpParserLenient], c_char_p,
+http_parser_lenient_to_string = lib_function (
+	"http_parser_lenient_to_string", [HttpParserLenient], c_char_p,
 	"""Returns the name of a lenient flag.
 
 	Args:
