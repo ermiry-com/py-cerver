@@ -60,7 +60,7 @@ from cerver.http import http_response_set_status
 from cerver.http import http_response_stream_begin
 from cerver.http import http_response_stream_write
 from cerver.http import HTTP_CLIENT_STATE_CONNECTED
-from cerver.http import http_client_state_string
+from cerver.http import http_client_state_to_string
 from cerver.http import http_receive_get_client_state
 from cerver.http import http_receive_is_client_gone
 from cerver.http.decorators import HttpGroup
@@ -221,7 +221,7 @@ def _routes (http_cerver: c_void_p):
 		state = _gone_wait (http_receive)
 
 		with gone_lock:
-			gone_found["states"].append (http_client_state_string (state).decode ("utf-8"))
+			gone_found["states"].append (http_client_state_to_string (state).decode ("utf-8"))
 			gone_found["gone"].append (bool (http_receive_is_client_gone (http_receive)))
 
 		http_send_response (http_receive, HTTP_STATUS_OK, {"state": state})

@@ -110,8 +110,8 @@ HTTP_HEADER_REAL_IP = 62
 
 HTTP_HEADER_UNDEFINED = 63
 
-http_header_string = lib_function (
-	"http_header_string", [HttpHeaderType], c_char_p,
+http_header_to_string = lib_function (
+	"http_header_to_string", [HttpHeaderType], c_char_p,
 	"""Returns the name of a header.
 
 	Args:

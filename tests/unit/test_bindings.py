@@ -65,7 +65,7 @@ INCLUDED_HEADERS = (
 	"http/routes/middleware.h", "http/routes/route.h", "http/routes/tree.h",
 	"http/routes/validator.h",
 	"http/security/auth.h", "http/security/origin.h", "http/security/proxy.h",
-	"http/jwt/alg.h",
+	"http/jwt/alg.h", "http/parser/parser.h",
 	"http/websockets/client.h", "http/websockets/registry.h", "http/websockets/settings.h",
 	"http/websockets/websocket.h",
 	"game/game.h", "game/lobby.h", "game/player.h", "game/score.h", "game/types.h"

@@ -20,9 +20,9 @@ from cerver.http import REQUEST_METHOD_GET, REQUEST_METHOD_QUERY, REQUEST_METHOD
 from cerver.http import HTTP_PARSER_LENIENT_ALL, HTTP_PARSER_LENIENT_NONE
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
 from cerver.http import http_cerver_set_method_not_allowed, http_cerver_set_parser_lenient
-from cerver.http import http_parser_lenient_string, http_parser_lenient_description
+from cerver.http import http_parser_lenient_to_string, http_parser_lenient_description
 from cerver.http import http_request_get_body_json, http_request_get_named_param_string
-from cerver.http import http_request_method_str
+from cerver.http import http_request_method_to_string
 from cerver.http import http_response_json_send
 
 SERVICE_NAME = "methods"
@@ -35,7 +35,7 @@ ITEMS = [{"name": "chair", "color": "red"}, {"name": "table", "color": "blue"}]
 
 # every lenient flag of the parser, by its name (b"version" -> HTTP_PARSER_LENIENT_VERSION)
 LENIENT_FLAGS = {
-	http_parser_lenient_string (1 << bit).decode (): 1 << bit
+	http_parser_lenient_to_string (1 << bit).decode (): 1 << bit
 	for bit in range (HTTP_PARSER_LENIENT_ALL.bit_length ())
 }
 
@@ -70,7 +70,7 @@ def register (http_cerver: int) -> None:
 	def file_properties (http_receive, request):
 		http_response_json_send (http_receive, HTTP_STATUS_MULTI_STATUS, {
 			"name": http_request_get_named_param_string (request, "name"),
-			"method": http_request_method_str (REQUEST_METHOD_PROPFIND).decode ()
+			"method": http_request_method_to_string (REQUEST_METHOD_PROPFIND).decode ()
 		})
 
 	@files.route (REQUEST_METHOD_MKCOL, "/:name")

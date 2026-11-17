@@ -17,7 +17,7 @@ __all__ = [
 	"REQUEST_METHOD_PATCH", "REQUEST_METHOD_PURGE", "REQUEST_METHOD_MKCALENDAR", "REQUEST_METHOD_LINK",
 	"REQUEST_METHOD_UNLINK", "REQUEST_METHOD_SOURCE", "REQUEST_METHOD_QUERY",
 	"REQUEST_METHOD_UNDEFINED", "REQUEST_METHOD_SIZE",
-	"http_request_method_str", "http_request_method_is_valid"
+	"http_request_method_to_string", "http_request_method_from_string", "http_request_method_is_valid"
 ]
 
 RequestMethod: TypeAlias = c_int # type: ignore
@@ -72,8 +72,8 @@ REQUEST_METHOD_UNDEFINED = 255
 # the size of the tables indexed by a request method (the highest value + 1)
 REQUEST_METHOD_SIZE = 47
 
-http_request_method_str = lib_function (
-	"http_request_method_str", [RequestMethod], c_char_p,
+http_request_method_to_string = lib_function (
+	"http_request_method_to_string", [RequestMethod], c_char_p,
 	"""Returns the name of a request method.
 
 	Args:
@@ -81,6 +81,18 @@ http_request_method_str = lib_function (
 
 	Returns:
 		The name, as bytes, like b"GET" or b"M-SEARCH", b"Undefined" for any other value.
+	"""
+)
+
+http_request_method_from_string = lib_function (
+	"http_request_method_from_string", [c_char_p], RequestMethod,
+	"""Returns the request method of a name, the one that http_request_method_to_string () gives.
+
+	Args:
+		method: The name, as bytes, like b"GET" or b"M-SEARCH".
+
+	Returns:
+		The REQUEST_METHOD_* value, REQUEST_METHOD_UNDEFINED for a name that is not one.
 	"""
 )
 

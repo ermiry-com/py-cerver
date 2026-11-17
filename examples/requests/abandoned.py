@@ -19,7 +19,7 @@ from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerve
 from cerver.http import http_cerver_set_idle_timeout_milliseconds, http_cerver_set_send_timeout_milliseconds
 from cerver.http import http_cerver_set_half_close_is_gone
 from cerver.http import http_receive_is_client_gone, http_receive_get_client_state, http_receive_get_stage
-from cerver.http import http_client_state_string, http_stage_string
+from cerver.http import http_client_state_to_string, http_stage_to_string
 from cerver.http import http_request_get_named_param_string
 from cerver.http import http_response_json_send
 from cerver.utils import cerver_log_warning
@@ -50,7 +50,7 @@ def register (http_cerver: int) -> None:
 			done += 1
 
 		if (done < STEPS):
-			state = http_client_state_string (http_receive_get_client_state (http_receive)).decode ()
+			state = http_client_state_to_string (http_receive_get_client_state (http_receive)).decode ()
 			cerver_log_warning (f"The client of the report {name} is gone ({state}) after {done} steps")
 
 		else:
@@ -60,8 +60,8 @@ def register (http_cerver: int) -> None:
 	def stage (http_receive, request):
 		"""The handler runs in the handler stage, the next one is the response."""
 		http_response_json_send (http_receive, HTTP_STATUS_OK, {
-			"stage": http_stage_string (http_receive_get_stage (http_receive)).decode (),
-			"client": http_client_state_string (http_receive_get_client_state (http_receive)).decode ()
+			"stage": http_stage_to_string (http_receive_get_stage (http_receive)).decode (),
+			"client": http_client_state_to_string (http_receive_get_client_state (http_receive)).decode ()
 		})
 
 def configure (http_cerver: int) -> None:
