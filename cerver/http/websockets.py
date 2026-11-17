@@ -47,6 +47,7 @@ __all__ = [
 	"HTTP_WEB_SOCKET_ERROR_NONE", "HTTP_WEB_SOCKET_ERROR_PROTOCOL", "HTTP_WEB_SOCKET_ERROR_RECEIVE",
 	"HTTP_WEB_SOCKET_ERROR_SEND", "HTTP_WEB_SOCKET_ERROR_PONG_TIMEOUT", "HTTP_WEB_SOCKET_ERROR_CLOSE_TIMEOUT",
 	"HTTP_WEB_SOCKET_ERROR_MEMORY", "HTTP_WEB_SOCKET_ERROR_HANDSHAKE", "HTTP_WEB_SOCKET_ERROR_CONNECT",
+	"HTTP_WEB_SOCKET_ERROR_TLS",
 	"HTTP_WEB_SOCKET_ROLE_SERVER", "HTTP_WEB_SOCKET_ROLE_CLIENT",
 	"HTTP_WEB_SOCKET_REJECTION_VERSION", "HTTP_WEB_SOCKET_REJECTION_BAD_REQUEST", "HTTP_WEB_SOCKET_REJECTION_UPGRADE",
 	"HTTP_WEB_SOCKET_REJECTION_ORIGIN", "HTTP_WEB_SOCKET_REJECTION_LIMIT", "HTTP_WEB_SOCKET_REJECTION_APPLICATION",
@@ -85,6 +86,7 @@ __all__ = [
 	"http_web_socket_settings_enable_compression", "http_web_socket_settings_set_origin_check",
 	"http_web_socket_settings_set_ping_milliseconds", "http_web_socket_settings_set_close_timeout_milliseconds",
 	"http_web_socket_settings_set_send_timeout_milliseconds", "http_web_socket_settings_set_queue",
+	"http_web_socket_settings_set_loop_callbacks",
 	"http_endpoint_set_web_socket_handlers", "http_endpoint_get_web_socket_settings",
 	"http_group_web_socket_add", "http_group_set_web_socket_handlers", "http_group_get_web_socket_settings",
 	"http_cerver_set_web_socket_max_connections", "http_cerver_set_web_socket_queue",
@@ -105,6 +107,7 @@ __all__ = [
 	"http_web_socket_send_begin", "http_web_socket_send_write", "http_web_socket_send_end",
 	"http_web_socket_ping", "http_web_socket_close",
 	"http_web_socket_client_create", "http_web_socket_client_delete", "http_web_socket_client_set_url",
+	"http_web_socket_client_set_tls",
 	"http_web_socket_client_add_header", "http_web_socket_client_get_settings",
 	"http_web_socket_client_set_handlers", "http_web_socket_client_set_data", "http_web_socket_client_get_data",
 	"http_web_socket_client_set_connect_timeout_milliseconds",
@@ -200,6 +203,8 @@ HTTP_WEB_SOCKET_ERROR_CLOSE_TIMEOUT = 5
 HTTP_WEB_SOCKET_ERROR_MEMORY = 6
 HTTP_WEB_SOCKET_ERROR_HANDSHAKE = 7
 HTTP_WEB_SOCKET_ERROR_CONNECT = 8
+# the handshake of TLS of a wss:// client failed, since cerver 2.1b-22
+HTTP_WEB_SOCKET_ERROR_TLS = 9
 
 HttpWebSocketRole: TypeAlias = c_int # type: ignore
 
@@ -523,6 +528,13 @@ http_web_socket_settings_set_queue = lib_function (
 	"""
 )
 
+http_web_socket_settings_set_loop_callbacks = lib_function (
+	"http_web_socket_settings_set_loop_callbacks", [c_void_p, c_bool], None,
+	"""With CERVER_HANDLER_TYPE_EVENTS, runs the methods of the connections in the event loop, without a job of
+	the pool; only for methods that end at once (since cerver 2.1b-22).
+	"""
+)
+
 # endpoints and groups
 http_endpoint_set_web_socket_handlers = lib_function (
 	"http_endpoint_set_web_socket_handlers", [c_void_p, HttpWebSocketHandlersPointer], None,
@@ -737,7 +749,14 @@ http_web_socket_client_delete = lib_function (
 
 http_web_socket_client_set_url = lib_function (
 	"http_web_socket_client_set_url", [c_void_p, c_char_p], c_uint8,
-	"""Sets the URL, ws://host[:port][/path][?query], returns 0 on success."""
+	"""Sets the URL, ws://host[:port][/path][?query] or wss://... (TLS, since cerver 2.1b-22), returns 0 on
+	success."""
+)
+
+http_web_socket_client_set_tls = lib_function (
+	"http_web_socket_client_set_tls", [c_void_p, c_void_p], c_uint8,
+	"""Sets the TLS settings of the wss:// connections of the client, that the client takes; returns 0 on
+	success (since cerver 2.1b-22)."""
 )
 
 http_web_socket_client_add_header = lib_function (
