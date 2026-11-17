@@ -11,7 +11,7 @@ text goes to everyone in its room with a broadcast.
 import os
 import sys
 import threading
-from ctypes import cast, c_char_p, c_void_p
+from ctypes import byref, cast, c_char_p, c_void_p
 
 from cerver import cerver_init, cerver_end, cerver_run
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_BAD_REQUEST
@@ -19,11 +19,11 @@ from cerver.http import http_cerver_configuration, http_cerver_get, http_group, 
 from cerver.http import http_receive_get_cerver, http_response_json_send
 from cerver.http import http_request_get_query_params, http_request_get_query_value
 from cerver.http import http_request_get_named_param_string
-from cerver.http import HTTP_WEB_SOCKET_OPCODE_TEXT, HTTP_WEB_SOCKET_ROOM_NAME_SIZE
+from cerver.http import HTTP_WEB_SOCKET_OPCODE_TEXT
 from cerver.http import http_group_web_socket_add, http_cerver_web_socket_broadcast, http_cerver_web_socket_count
 from cerver.http import http_web_socket_join, http_web_socket_leave, http_web_socket_get_id
 from cerver.http import http_web_socket_get_data, http_web_socket_get_http_cerver
-from cerver.http import web_socket_handlers, web_socket_send
+from cerver.http import web_socket_handlers, web_socket_send, web_socket_target
 
 SERVICE_NAME = "chat"
 SERVICE_PORT = int (os.environ.get ("PORT", 8080))
@@ -32,6 +32,7 @@ LOBBY = "lobby"
 JOIN = "/join "
 
 NAME_MAXIMUM = 32
+ROOM_MAXIMUM = 64
 
 # the names of the connections, kept by Python while their connections live (their data points to them)
 names_lock = threading.Lock ()
@@ -44,10 +45,10 @@ def name_of (web_socket) -> str:
 	return cast (http_web_socket_get_data (web_socket), c_char_p).value.decode ()
 
 def broadcast (web_socket, room: str, text: str) -> None:
-	"""Sends the text to everyone in the room, the sender included."""
+	"""Sends the text to everyone in the room, the sender included; each one takes it in its own queue."""
 	encoded = text.encode ()
 	http_cerver_web_socket_broadcast (
-		http_web_socket_get_http_cerver (web_socket), room.encode (), None,
+		http_web_socket_get_http_cerver (web_socket), byref (web_socket_target (room)),
 		HTTP_WEB_SOCKET_OPCODE_TEXT, encoded, len (encoded)
 	)
 
@@ -68,13 +69,18 @@ def on_upgrade (http_receive, request, upgrade):
 	return accepted
 
 def on_open (web_socket):
+	"""The connection joins the lobby: the broadcasts reach it once its on_open () returns, so it is told
+	itself and the broadcast tells the others."""
 	rooms[http_web_socket_get_id (web_socket)] = LOBBY
 	http_web_socket_join (web_socket, LOBBY.encode ())
-	broadcast (web_socket, LOBBY, f"{name_of (web_socket)} joined {LOBBY}")
+
+	joined = f"{name_of (web_socket)} joined {LOBBY}"
+	web_socket_send (web_socket, joined)
+	broadcast (web_socket, LOBBY, joined)
 
 def join (web_socket, room: str) -> None:
 	"""Moves the connection from its room to another one."""
-	if (room and (len (room) < HTTP_WEB_SOCKET_ROOM_NAME_SIZE)):
+	if (room and (len (room) <= ROOM_MAXIMUM)):
 		identifier = http_web_socket_get_id (web_socket)
 		http_web_socket_leave (web_socket, rooms[identifier].encode ())
 		broadcast (web_socket, rooms[identifier], f"{name_of (web_socket)} left to {room}")
@@ -95,7 +101,8 @@ def on_message (web_socket, opcode, data):
 		broadcast (web_socket, rooms[http_web_socket_get_id (web_socket)], f"{name_of (web_socket)}: {text}")
 
 def on_close (web_socket, code, reason):
-	"""The connection already left its rooms, the others are told that it is gone."""
+	"""The broadcasts do not reach the connection anymore (it leaves its rooms after this), the others are told that
+	it is gone."""
 	room = rooms.pop (http_web_socket_get_id (web_socket), LOBBY)
 	broadcast (web_socket, room, f"{name_of (web_socket)} left")
 
@@ -113,7 +120,7 @@ def register (http_cerver: int) -> None:
 	def room_get (http_receive, request):
 		room = http_request_get_named_param_string (request, "room")
 		http_response_json_send (http_receive, HTTP_STATUS_OK, {
-			"room": room, "connections": http_cerver_web_socket_count (http_receive_get_cerver (http_receive), room.encode ())
+			"room": room, "connections": http_cerver_web_socket_count (http_receive_get_cerver (http_receive), byref (web_socket_target (room)))
 		})
 
 def main () -> int:

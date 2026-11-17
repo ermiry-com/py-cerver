@@ -132,7 +132,7 @@ class TestExceptions:
 		with pytest.raises (ConnectionClosed):
 			client.recv (timeout=TIMEOUT_SECONDS)
 
-		assert client.close_code == ws.HTTP_WEB_SOCKET_CLOSE_INTERNAL_ERROR
+		assert client.close_code == ws.HTTP_WEB_SOCKET_CLOSE_CODE_INTERNAL_ERROR
 
 	def test_upgrade_that_raises (self, websockets_server):
 		with pytest.raises (InvalidStatus) as rejected:
@@ -222,6 +222,13 @@ class TestChat:
 		for client in clients[1:]:
 			assert client.recv (timeout=TIMEOUT_SECONDS) == "hello"
 
+		# the rooms of a connection, without the limit of 16 of 63 bytes of before
+		room = "r" * (1 << 8)
+		clients[0].send (f"join:{room}")
+		assert clients[0].recv (timeout=TIMEOUT_SECONDS) == "joined"
+		clients[0].send ("rooms")
+		assert clients[0].recv (timeout=TIMEOUT_SECONDS) == f"python,{room}"
+
 		for client in clients:
 			client.close ()
 
@@ -242,9 +249,10 @@ class TestClient:
 		client = ws.http_web_socket_client_create ()
 		assert ws.http_web_socket_client_set_url (client, f"{URL}/ws/echo".encode ()) == 0
 		ws.http_web_socket_client_set_handlers (client, ws.web_socket_handlers (on_message=on_message, on_close=on_close))
-		ws.http_web_socket_client_set_compression (client, True)
+		ws.http_web_socket_settings_enable_compression (ws.http_web_socket_client_get_settings (client), True)
 
 		assert ws.http_web_socket_client_connect (client) == 0
+		assert ws.http_web_socket_client_get_state (client) == ws.HTTP_WEB_SOCKET_STATE_OPEN
 
 		web_socket = ws.http_web_socket_client_get_web_socket (client)
 		assert ws.http_web_socket_is_compressed (web_socket)
@@ -252,12 +260,12 @@ class TestClient:
 		ws.http_web_socket_release (web_socket)
 
 		text = "from the client of cerver".encode ()
-		assert ws.http_web_socket_client_send_text (client, text, len (text)) == 0
+		assert ws.http_web_socket_client_send_text (client, text, len (text)) == ws.HTTP_WEB_SOCKET_SEND_QUEUED
 		assert event.wait (TIMEOUT_SECONDS)
 		assert received == [(ws.HTTP_WEB_SOCKET_OPCODE_TEXT, text)]
 
-		assert ws.http_web_socket_client_close (client, ws.HTTP_WEB_SOCKET_CLOSE_NORMAL, None) == 0
+		assert ws.http_web_socket_client_close (client, ws.HTTP_WEB_SOCKET_CLOSE_CODE_NORMAL, None) == 0
 		ws.http_web_socket_client_wait (client)
-		assert closed == [ws.HTTP_WEB_SOCKET_CLOSE_NORMAL]
+		assert closed == [ws.HTTP_WEB_SOCKET_CLOSE_CODE_NORMAL]
 
 		ws.http_web_socket_client_delete (client)

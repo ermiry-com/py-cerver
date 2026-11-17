@@ -10,12 +10,14 @@ import sys
 import threading
 
 from cerver import cerver_init, cerver_end
-from cerver.http import HTTP_WEB_SOCKET_CLOSE_NORMAL, HTTP_WEB_SOCKET_OPCODE_TEXT, HTTP_WEB_SOCKET_OPCODE_BINARY
+from cerver.http import HTTP_WEB_SOCKET_CLOSE_CODE_NORMAL, HTTP_WEB_SOCKET_OPCODE_TEXT, HTTP_WEB_SOCKET_OPCODE_BINARY
 from cerver.http import http_web_socket_client_create, http_web_socket_client_delete
 from cerver.http import http_web_socket_client_set_url, http_web_socket_client_set_handlers
-from cerver.http import http_web_socket_client_set_protocols, http_web_socket_client_set_compression
+from cerver.http import http_web_socket_client_get_settings
+from cerver.http import http_web_socket_settings_set_protocols, http_web_socket_settings_enable_compression
 from cerver.http import http_web_socket_client_add_header, http_web_socket_client_set_reconnect_milliseconds
-from cerver.http import http_web_socket_client_set_timeouts_milliseconds
+from cerver.http import http_web_socket_client_set_connect_timeout_milliseconds
+from cerver.http import http_web_socket_client_set_handshake_timeout_milliseconds
 from cerver.http import http_web_socket_client_connect, http_web_socket_client_send
 from cerver.http import http_web_socket_client_close, http_web_socket_client_wait
 from cerver.http import http_web_socket_get_protocol, http_web_socket_is_compressed
@@ -63,7 +65,7 @@ def on_error (web_socket, error):
 HANDLERS = web_socket_handlers (on_open=on_open, on_message=on_message, on_close=on_close, on_error=on_error)
 
 def send (client: int, message: str | bytes) -> int:
-	"""Sends a str as a text and bytes as a binary message."""
+	"""Sends a str as a text and bytes as a binary message, returns a HTTP_WEB_SOCKET_SEND_*."""
 	text = isinstance (message, str)
 	data = message.encode () if (text) else message
 
@@ -82,10 +84,14 @@ def main () -> int:
 		return 1
 
 	http_web_socket_client_set_handlers (client, HANDLERS)
-	http_web_socket_client_set_protocols (client, *PROTOCOLS)
-	http_web_socket_client_set_compression (client, True)
+
+	settings = http_web_socket_client_get_settings (client)
+	http_web_socket_settings_set_protocols (settings, *PROTOCOLS)
+	http_web_socket_settings_enable_compression (settings, True)
+
 	http_web_socket_client_add_header (client, b"X-Client", b"pycerver")
-	http_web_socket_client_set_timeouts_milliseconds (client, CONNECT_TIMEOUT, HANDSHAKE_TIMEOUT)
+	http_web_socket_client_set_connect_timeout_milliseconds (client, CONNECT_TIMEOUT)
+	http_web_socket_client_set_handshake_timeout_milliseconds (client, HANDSHAKE_TIMEOUT)
 	http_web_socket_client_set_reconnect_milliseconds (client, True, RECONNECT_MIN, RECONNECT_MAX)
 
 	result = 1
@@ -99,7 +105,7 @@ def main () -> int:
 		cerver_log_success (f"Answers: {answers}")
 		result = 0 if (answers == list (MESSAGES)) else 1
 
-		http_web_socket_client_close (client, HTTP_WEB_SOCKET_CLOSE_NORMAL, b"done")
+		http_web_socket_client_close (client, HTTP_WEB_SOCKET_CLOSE_CODE_NORMAL, b"done")
 		http_web_socket_client_wait (client)
 
 	else:

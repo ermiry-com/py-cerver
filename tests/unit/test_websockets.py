@@ -63,10 +63,29 @@ class TestCodes:
 
 	def test_names (self):
 		assert ws.http_web_socket_opcode_to_string (ws.HTTP_WEB_SOCKET_OPCODE_TEXT) == b"Text"
-		assert ws.http_web_socket_close_code_to_string (ws.HTTP_WEB_SOCKET_CLOSE_MESSAGE_TOO_BIG) == b"Message Too Big"
+		assert ws.http_web_socket_close_code_to_string (ws.HTTP_WEB_SOCKET_CLOSE_CODE_MESSAGE_TOO_BIG) == b"Message Too Big"
 		assert ws.http_web_socket_state_to_string (ws.HTTP_WEB_SOCKET_STATE_OPEN) == b"Open"
 		assert ws.http_web_socket_error_to_string (ws.HTTP_WEB_SOCKET_ERROR_PONG_TIMEOUT) == b"Pong Timeout"
 		assert ws.http_web_socket_rejection_to_string (ws.HTTP_WEB_SOCKET_REJECTION_LIMIT) == b"Limit"
+
+	def test_names_of_2_1b_21 (self):
+		assert ws.http_web_socket_send_result_to_string (ws.HTTP_WEB_SOCKET_SEND_BACKPRESSURE) == b"Backpressure"
+		assert ws.http_web_socket_overflow_to_string (ws.HTTP_WEB_SOCKET_OVERFLOW_CLOSE) == b"Close"
+		assert ws.http_web_socket_origin_check_to_string (ws.HTTP_WEB_SOCKET_ORIGIN_CHECK_IF_PRESENT) == b"IfPresent"
+		assert ws.http_web_socket_join_to_string (ws.HTTP_WEB_SOCKET_JOIN_ALREADY) == b"Already"
+		assert ws.http_web_socket_overflow_description (ws.HTTP_WEB_SOCKET_OVERFLOW_DROP)
+		assert ws.http_web_socket_origin_check_description (ws.HTTP_WEB_SOCKET_ORIGIN_CHECK_NONE)
+		assert ws.http_web_socket_join_description (ws.HTTP_WEB_SOCKET_JOIN_JOINED)
+
+		# a value out of the tables
+		assert ws.http_web_socket_send_result_to_string (1 << 10) == b"Undefined"
+		assert ws.http_web_socket_join_to_string (1 << 10) == b"Undefined"
+
+	@pytest.mark.parametrize ("result, taken", [
+		(0, True), (1, True), (2, False), (3, False), (4, False)
+	])
+	def test_send_result_is_taken (self, result, taken):
+		assert ws.http_web_socket_send_result_is_taken (result) == taken
 
 class TestDeflate:
 
@@ -98,7 +117,7 @@ class TestHandlers:
 		handlers = ws.web_socket_handlers (
 			on_upgrade=lambda http_receive, request, upgrade: True,
 			on_open=nothing, on_message=nothing, on_fragment=nothing,
-			on_ping=nothing, on_pong=nothing, on_close=nothing, on_error=nothing
+			on_ping=nothing, on_pong=nothing, on_close=nothing, on_error=nothing, on_drain=nothing
 		)
 
 		for name, _ in ws.HttpWebSocketHandlers._fields_:
@@ -166,10 +185,10 @@ class TestPayloads:
 
 	def test_types (self):
 		# a connection that does not exist: every type reaches cerver, that returns its error
-		assert ws.web_socket_send (None, "text") == 1
-		assert ws.web_socket_send (None, b"bytes") == 1
-		assert ws.web_socket_send (None, bytearray (b"bytes")) == 1
-		assert ws.web_socket_send (None, memoryview (b"bytes")) == 1
+		assert ws.web_socket_send (None, "text") == ws.HTTP_WEB_SOCKET_SEND_FAILED
+		assert ws.web_socket_send (None, b"bytes") == ws.HTTP_WEB_SOCKET_SEND_FAILED
+		assert ws.web_socket_send (None, bytearray (b"bytes")) == ws.HTTP_WEB_SOCKET_SEND_FAILED
+		assert ws.web_socket_send (None, memoryview (b"bytes")) == ws.HTTP_WEB_SOCKET_SEND_FAILED
 
 	def test_stream_that_does_not_begin (self):
 		with pytest.raises (ConnectionError):
@@ -186,23 +205,44 @@ class TestStats:
 		stats = ws.HttpWebSocketStats ()
 		assert len (stats.n_rejected) == ws.HTTP_WEB_SOCKET_REJECTIONS
 		assert len (stats.n_closes) == ws.HTTP_WEB_SOCKET_CLOSE_CODES_SIZE
-		assert ctypes.sizeof (stats) == 8 * (10 + ws.HTTP_WEB_SOCKET_REJECTIONS + ws.HTTP_WEB_SOCKET_CLOSE_CODES_SIZE)
+		assert ctypes.sizeof (stats) == 8 * (13 + ws.HTTP_WEB_SOCKET_REJECTIONS + ws.HTTP_WEB_SOCKET_CLOSE_CODES_SIZE)
 
 class TestReference:
 
 	def test_without_a_connection (self):
 		reference = ws.web_socket_keep (None)
-		assert reference.send ("text") == 1
+		assert reference.send ("text") == ws.HTTP_WEB_SOCKET_SEND_CLOSED
 		assert reference.close () == 1
 		reference.release ()
 		reference.release ()
 
+class TestTarget:
+
+	def test_fields (self):
+		target = ws.web_socket_target ("blue", 7, 9)
+		assert target.room == b"blue"
+		assert target.endpoint == 7
+		assert getattr (target, "except") == 9
+
+		every = ws.web_socket_target ()
+		assert every.room is None
+		assert every.endpoint is None
+
+	def test_rooms_without_a_connection (self):
+		assert ws.web_socket_rooms (None) == []
+		assert ws.http_web_socket_join (None, b"blue") == ws.HTTP_WEB_SOCKET_JOIN_INVALID
+		assert ws.http_web_socket_leave_all (None) == 0
+		assert ws.http_cerver_web_socket_get_with_id (None, 1) is None
+		assert ws.http_cerver_web_socket_count (None, ctypes.byref (ws.web_socket_target ("blue"))) == 0
+
 class TestWithoutConnection:
 
 	def test_null_connection (self):
-		assert ws.http_web_socket_send_text (None, b"text", 4) == 1
-		assert ws.http_web_socket_close (None, ws.HTTP_WEB_SOCKET_CLOSE_NORMAL, None) == 1
+		assert ws.http_web_socket_send_text (None, b"text", 4) == ws.HTTP_WEB_SOCKET_SEND_FAILED
+		assert ws.http_web_socket_close (None, ws.HTTP_WEB_SOCKET_CLOSE_CODE_NORMAL, None) == 1
 		assert ws.http_web_socket_get_state (None) == ws.HTTP_WEB_SOCKET_STATE_CLOSED
+		assert ws.http_web_socket_get_buffered_size (None) == 0
+		assert ws.http_web_socket_get_error (None) == ws.HTTP_WEB_SOCKET_ERROR_NONE
 
 	def test_client_without_url (self):
 		client = ws.http_web_socket_client_create ()
@@ -210,5 +250,16 @@ class TestWithoutConnection:
 		assert ws.http_web_socket_client_set_url (client, b"wss://example.com") == 1
 		assert ws.http_web_socket_client_set_url (client, b"ws://example.com:9001/chat") == 0
 		assert ws.http_web_socket_client_get_web_socket (client) is None
-		assert ws.http_web_socket_client_get_connections (client) == 0
+		assert ws.http_web_socket_client_get_connections_count (client) == 0
+		assert ws.http_web_socket_client_get_state (client) == ws.HTTP_WEB_SOCKET_STATE_CLOSED
+		assert ws.http_web_socket_client_send_text (client, b"text", 4) == ws.HTTP_WEB_SOCKET_SEND_CLOSED
+		assert ws.http_web_socket_client_ping (client, None, 0) == 1
+
+		# the settings of the client are an object, like the ones of an endpoint
+		settings = ws.http_web_socket_client_get_settings (client)
+		assert settings
+		ws.http_web_socket_settings_set_max_message (settings, 1 << 12)
+		ws.http_web_socket_settings_set_queue (settings, 1 << 16, ws.HTTP_WEB_SOCKET_OVERFLOW_CLOSE)
+		ws.http_web_socket_client_set_connect_timeout_milliseconds (client, 1 << 10)
+		ws.http_web_socket_client_set_handshake_timeout_milliseconds (client, 1 << 10)
 		ws.http_web_socket_client_delete (client)

@@ -15,7 +15,7 @@
 import json
 import sys
 import threading
-from ctypes import cast, c_char_p, c_void_p
+from ctypes import byref, cast, c_char_p, c_void_p
 
 from cerver import cerver_create_web
 from cerver import cerver_run
@@ -58,10 +58,14 @@ def _chat (web_socket, opcode, data):
 	elif (text.startswith ("say:")):
 		_, room, message = text.split (":", 2)
 		encoded = message.encode ()
+		target = ws.web_socket_target (room, None, web_socket)
 		ws.http_cerver_web_socket_broadcast (
-			ws.http_web_socket_get_http_cerver (web_socket), room.encode (), web_socket,
+			ws.http_web_socket_get_http_cerver (web_socket), byref (target),
 			ws.HTTP_WEB_SOCKET_OPCODE_TEXT, encoded, len (encoded)
 		)
+
+	elif (text == "rooms"):
+		ws.web_socket_send (web_socket, ",".join (sorted (ws.web_socket_rooms (web_socket))))
 
 # the data of the connections, kept by Python while they live
 upgrade_data = c_char_p (UPGRADE_DATA)
@@ -154,7 +158,7 @@ def _routes (http_cerver):
 	group = http_cerver_group_create (http_cerver, b"ws")
 
 	echo = ws.http_group_web_socket_add (group, b"echo", ws.web_socket_handlers (on_message=_echo))
-	ws.http_endpoint_set_web_socket_compression (echo, True)
+	ws.http_web_socket_settings_enable_compression (ws.http_endpoint_get_web_socket_settings (echo), True)
 
 	ws.http_group_web_socket_add (group, b"chat", ws.web_socket_handlers (on_message=_chat))
 
@@ -163,7 +167,9 @@ def _routes (http_cerver):
 		ws.web_socket_handlers (on_upgrade=_on_upgrade, on_open=_upgrade_open, on_message=_upgrade_message)
 	)
 
-	ws.http_endpoint_set_web_socket_protocols (upgrade, *ws.web_socket_protocols (PROTOCOLS))
+	ws.http_web_socket_settings_set_protocols (
+		ws.http_endpoint_get_web_socket_settings (upgrade), *ws.web_socket_protocols (PROTOCOLS)
+	)
 
 	ws.http_group_web_socket_add (
 		group, b"broken", ws.web_socket_handlers (on_upgrade=_broken_upgrade, on_message=_broken_message)
