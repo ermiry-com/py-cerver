@@ -25,6 +25,7 @@ from cerver.http import http_create_route, http_create_child_route, REQUEST_METH
 from cerver.http import http_handler, HttpGroup, http_group
 from cerver.http import REQUEST_METHOD_QUERY, REQUEST_METHOD_PROPFIND, REQUEST_METHOD_MSEARCH
 from cerver.http import http_cerver_set_parser_lenient, http_parser_lenient_to_string, http_parser_lenient_description
+from cerver.http import http_cerver_get_parser_lenient
 from cerver.http import HTTP_PARSER_LENIENT_VERSION, HTTP_PARSER_LENIENT_HEADERS, HTTP_PARSER_LENIENT_NONE
 from cerver.http import http_cerver_set_max_header_size, http_cerver_set_max_url_size
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_idle_timeout_milliseconds
@@ -182,7 +183,9 @@ class TestConfiguration:
 
 		# the lenient flags of llhttp, the limits that are always active and the clients that leave
 		http_cerver_set_parser_lenient (http_cerver, HTTP_PARSER_LENIENT_VERSION | HTTP_PARSER_LENIENT_HEADERS)
+		assert http_cerver_get_parser_lenient (http_cerver) == (HTTP_PARSER_LENIENT_VERSION | HTTP_PARSER_LENIENT_HEADERS)
 		http_cerver_set_parser_lenient (http_cerver, HTTP_PARSER_LENIENT_NONE)
+		assert http_cerver_get_parser_lenient (http_cerver) == HTTP_PARSER_LENIENT_NONE
 		http_cerver_set_max_header_size (http_cerver, 0)
 		http_cerver_set_max_url_size (http_cerver, 0)
 		http_cerver_set_headers_timeout_milliseconds (http_cerver, HEADERS_TIMEOUT)
