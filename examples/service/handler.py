@@ -7,7 +7,7 @@ import traceback
 from typing import Callable
 
 from cerver.http import HTTP_STATUS_OK
-from cerver.http import http_request_get_method, http_request_method_str
+from cerver.http import http_request_get_method, http_request_method_to_string
 from cerver.http import http_request_get_url_string, http_request_get_query_params
 from cerver.http import http_request_get_body_json, http_request_get_id_string
 from cerver.http import http_request_get_client_ip_string, http_get_params_dict
@@ -19,7 +19,7 @@ from errors import SERVICE_ERROR_NONE, SERVICE_ERROR_INTERNAL, error_send
 def job_create (request) -> dict:
 	"""The values of a request that a controller uses."""
 	return {
-		"method": http_request_method_str (http_request_get_method (request)).decode ("utf-8"),
+		"method": http_request_method_to_string (http_request_get_method (request)).decode ("utf-8"),
 		"path": http_request_get_url_string (request),
 		"params": http_get_params_dict (request),
 		"query": http_request_get_query_params (request),
