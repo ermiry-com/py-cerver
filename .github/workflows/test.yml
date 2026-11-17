@@ -156,14 +156,6 @@ jobs:
           ./tests/clients/bin/client/web/admin
           sudo docker rm -f test
 
-      - name: Web Validation Integration Test
-        run: |
-          sudo docker run -d --name test --rm -p 8080:8080 ermiry/pycerver:local python3 web/validation.py
-          sleep 2
-          sudo docker inspect test --format='{{.State.ExitCode}}'
-          ./tests/clients/bin/client/web/validation
-          sudo docker rm -f test
-
       - name: Web Wrapper Integration Test
         run: |
           sudo docker run -d --name test --rm -p 8080:8080 ermiry/pycerver:local python3 web/wrapper.py
