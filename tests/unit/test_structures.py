@@ -22,6 +22,7 @@ from cerver.http import HttpWebSocketDeflateOptions, HttpWebSocketHandlers, Http
 from cerver.http import HttpWebSocketStats, HttpWebSocketTarget
 from cerver.network import NetworkAddresses, SockaddrStorage, Timespec
 from cerver.threads import Job, JobQueueStats, ThpoolStats, WorkerManagerStats
+from cerver.tls import TlsCertificate, TlsStats
 from cerver.types import String
 from cerver.utils import Histogram
 
@@ -46,6 +47,7 @@ STRUCTURES = {
 	"HttpWebSocketUpgrade": HttpWebSocketUpgrade, "HttpWebSocketHandlers": HttpWebSocketHandlers,
 	"HttpWebSocketDeflateOptions": HttpWebSocketDeflateOptions,
 	"HttpWebSocketStats": HttpWebSocketStats, "HttpWebSocketTarget": HttpWebSocketTarget,
+	"TlsCertificate": TlsCertificate, "TlsStats": TlsStats,
 	"FileSystemStats": FileSystemStats, "SystemMemory": SystemMemory, "SystemLoad": SystemLoad,
 	"SystemCpuSample": SystemCpuSample, "SystemProcess": SystemProcess,
 	"LobbyCreate": LobbyCreate, "LobbyJoin": LobbyJoin, "LobbyRequest": LobbyRequest,

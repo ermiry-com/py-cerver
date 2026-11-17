@@ -68,7 +68,8 @@ INCLUDED_HEADERS = (
 	"http/jwt/alg.h", "http/parser/parser.h",
 	"http/websockets/client.h", "http/websockets/registry.h", "http/websockets/settings.h",
 	"http/websockets/websocket.h",
-	"game/game.h", "game/lobby.h", "game/player.h", "game/score.h", "game/types.h"
+	"game/game.h", "game/lobby.h", "game/player.h", "game/score.h", "game/types.h",
+	"tls/cerver.h", "tls/client.h", "tls/tls.h"
 )
 
 # the functions of the included headers that are not bound, with their reason
