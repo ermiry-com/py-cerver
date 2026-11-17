@@ -40,6 +40,9 @@ GONE_POLL_SECONDS = 0.05
 # SO_LINGER without lingering: close () resets the connection
 LINGER_RESET = struct.pack ("ii", 1, 0)
 
+# cerver 2.1b-22 can find a client that closed its connection as reset
+GONE_CLOSED_STATES = ("Closed", "Reset")
+
 def _multipart (filename: str, content: bytes) -> bytes:
 	return (
 		f"--{BOUNDARY}\r\n"
@@ -219,7 +222,10 @@ def _gone_leave (reset: bool) -> dict:
 class TestClientGone:
 
 	def test_handler_finds_its_client_closed (self, server):
-		assert _gone_leave (False) == {"state": "Closed", "gone": True}
+		found = _gone_leave (False)
+
+		assert found["state"] in GONE_CLOSED_STATES
+		assert found["gone"]
 
 	def test_handler_finds_its_client_reset (self, server):
 		assert _gone_leave (True) == {"state": "Reset", "gone": True}
