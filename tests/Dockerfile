@@ -18,8 +18,8 @@ RUN apt-get update && apt-get install -y libssl-dev libcurl4-openssl-dev zlib1g-
 COPY --from=cerver . /opt/cerver
 RUN cd /opt/cerver \
 	&& make clean \
-	&& make TYPE=test SANITIZER=${SANITIZER} ZLIB=1 -j4 \
-	&& make TYPE=test SANITIZER=${SANITIZER} ZLIB=1 install \
+	&& make TYPE=test SANITIZER=${SANITIZER} ZLIB=1 CURL=1 -j4 \
+	&& make TYPE=test SANITIZER=${SANITIZER} ZLIB=1 CURL=1 install \
 	&& make clean
 
 WORKDIR /opt/pycerver

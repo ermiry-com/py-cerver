@@ -7,7 +7,7 @@ on:
 
 env:
   CERVER_REPOSITORY: ermiry/cerver
-  CERVER_REF: 2.1b-23
+  CERVER_REF: 2.1b-24
 
 jobs:
   suite:
@@ -60,15 +60,15 @@ jobs:
 
       - name: Compile Cerver
         env:
-          CERVER_VERSION: 2.1b-23
+          CERVER_VERSION: 2.1b-24
         run: |
           mkdir /opt/cerver && cd /opt/cerver
           wget -q --no-check-certificate https://github.com/ermiry/cerver/archive/$CERVER_VERSION.zip
           unzip $CERVER_VERSION.zip
           cd cerver-$CERVER_VERSION
           make clean
-          make TYPE=test -j4
-          sudo make TYPE=test install
+          make TYPE=test CURL=1 -j4
+          sudo make TYPE=test CURL=1 install
           sudo ldconfig
 
       - name: Compile Tests
