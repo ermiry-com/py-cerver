@@ -1,6 +1,6 @@
-ARG CERVER_VERSION=2.1b-23
+ARG CERVER_VERSION=2.1b-24
 
-ARG RUNTIME_DEPS='libssl3t64'
+ARG RUNTIME_DEPS='libssl3t64 libcurl4t64'
 
 FROM gcc:16.2 AS builder
 
@@ -14,7 +14,7 @@ RUN mkdir /opt/cerver && cd /opt/cerver \
     && unzip ${CERVER_VERSION}.zip \
     && cd cerver-${CERVER_VERSION} \
     && make clean \
-    && make TYPE=production -j4
+    && make TYPE=production CURL=1 -j4
 
 ############
 FROM python:3.14.10-slim-trixie
