@@ -214,6 +214,8 @@ static void probe_constants_http (void) {
 	CONSTANT (HTTP_MULTI_PART_GENERATED_FILENAME_SIZE) CONSTANT (HTTP_MULTI_PART_SAVED_FILENAME_SIZE)
 	CONSTANT (HTTP_MULTI_PART_VALUE_SIZE)
 	CONSTANT (HTTP_ORIGINS_SIZE) CONSTANT (HTTP_ORIGIN_VALUE_SIZE) CONSTANT (HTTP_PROXY_ADDRESS_SIZE)
+	CONSTANT (HTTP_AUTHENTICATION_PENDING) CONSTANT (HTTP_AUTH_REQUEST_DEFAULT_TIMEOUT_MILLISECONDS)
+	CONSTANT (HTTP_AUTH_RESPONSE_MAX_BODY_SIZE) CONSTANT (HTTP_AUTH_REQUEST_MAX_HEADERS)
 	CONSTANT (HTTP_RANGE_TYPE_EMPTY) CONSTANT (HTTP_RANGE_TYPE_FIRST) CONSTANT (HTTP_RANGE_TYPE_FULL) CONSTANT (HTTP_RANGE_TYPE_NONE)
 	CONSTANT (HTTP_RANGE_TYPE_SUFFIX)
 	CONSTANT (HTTP_RECEIVE_STATUS_BODY) CONSTANT (HTTP_RECEIVE_STATUS_CLOSED) CONSTANT (HTTP_RECEIVE_STATUS_COMPLETED)
@@ -508,6 +510,16 @@ static void probe_structures_http (void) {
 	SIZE (HttpProxyNetwork, HttpProxyNetwork)
 	OFFSET (HttpProxyNetwork, HttpProxyNetwork, family) OFFSET (HttpProxyNetwork, HttpProxyNetwork, address)
 	OFFSET (HttpProxyNetwork, HttpProxyNetwork, prefix)
+
+	SIZE (HttpAuthRequest, HttpAuthRequest)
+	OFFSET (HttpAuthRequest, HttpAuthRequest, method) OFFSET (HttpAuthRequest, HttpAuthRequest, url)
+	OFFSET (HttpAuthRequest, HttpAuthRequest, headers) OFFSET (HttpAuthRequest, HttpAuthRequest, n_headers)
+	OFFSET (HttpAuthRequest, HttpAuthRequest, body) OFFSET (HttpAuthRequest, HttpAuthRequest, body_size)
+	OFFSET (HttpAuthRequest, HttpAuthRequest, timeout_milliseconds)
+
+	SIZE (HttpAuthResponse, HttpAuthResponse)
+	OFFSET (HttpAuthResponse, HttpAuthResponse, status) OFFSET (HttpAuthResponse, HttpAuthResponse, body)
+	OFFSET (HttpAuthResponse, HttpAuthResponse, body_size)
 
 	SIZE (HttpWebSocketUpgrade, HttpWebSocketUpgrade)
 	OFFSET (HttpWebSocketUpgrade, HttpWebSocketUpgrade, protocol) OFFSET (HttpWebSocketUpgrade, HttpWebSocketUpgrade, data)
