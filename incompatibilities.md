@@ -3,6 +3,18 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-11 (from 1.2b-10)
+
+1.2b-11 binds cerver 2.1b-24, the remote authentication (its list is in the `incompatibilities.md` of cerver,
+«2.1b-24»). Nothing of 1.2b-10 is removed: it adds `http_auth_request`, `HttpAuthRequest`, `HttpAuthResponse`,
+`HttpAuthResponseHandler` and their constants, and it loads only against the 2.1b-24.
+
+- The images of pycerver build cerver with `CURL=1` and carry `libcurl4t64`; without `CURL=1`, `http_auth_request`
+  returns 1.
+- An authentication handler returns what `http_auth_request` returns: `HTTP_AUTHENTICATION_PENDING` with an event loop,
+  and its `on_response` runs later in a thread of the pool; the `HttpAuthResponseHandler` and its data must be kept
+  until then.
+
 ## 1.2b-10 (from 1.2b-9)
 
 1.2b-10 binds cerver 2.1b-23, TLS in the event loop (its list is in the `incompatibilities.md` of cerver, «2.1b-23»).
