@@ -1,0 +1,140 @@
+"""The remote authentication end to end: a cerver whose custom authentication asks another service by HTTP with
+http_auth_request () (cerver 2.1b-24), in e2e/authentication.py, and the service, e2e/service.py.
+
+The service answers 200 to its token and 401 to any other one: the cerver answers its route only after a 200, and
+a 401 of the service, or a service that is not there, is a 401 of cerver. The tier runs it with threads, where the
+request is sent inside the authentication handler, and with event loops, where it waits in the loop of its
+connection and its answer is decided in a thread of the pool.
+
+It needs a libcerver built with CURL=1 (the images of the suite build it so): without libcurl,
+http_auth_request () rejects every request and the tests are skipped.
+"""
+
+import json
+import pytest
+from pathlib import Path
+
+from e2e.conftest import e2e_raw, output, start, stop, wait_listening
+
+from cerver.lib import lib
+
+pytestmark = [pytest.mark.e2e]
+
+AUTHENTICATION_SCRIPT = Path (__file__).parent / "authentication.py"
+SERVICE_SCRIPT = Path (__file__).parent / "service.py"
+
+AUTHENTICATION_PORT = 8093
+SERVICE_PORT = 8088
+
+# a port where nothing listens: the service that is down
+DOWN_PORT = 8087
+
+# the token and the paths of e2e/service.py and e2e/authentication.py
+TOKEN = "Bearer remote-token"
+VERIFIED_PATH = "/verified"
+REMOTE_URL = "/api/remote/private"
+DOWN_URL = "/api/down/private"
+
+STATUS_OK = b"200"
+STATUS_UNAUTHORIZED = b"401"
+
+# the requests of a good token, more than the threads of the cerver: the kept connections to the service are reused
+REPEATED_REQUESTS = 8
+
+# a function of libcurl is found in a libcerver that links it
+CURL_SYMBOL = "curl_easy_init"
+
+def _curl () -> bool:
+	return hasattr (lib, CURL_SYMBOL)
+
+def get (port: int, url: str, authorization: str | None = None) -> bytes:
+	headers = f"Authorization: {authorization}\r\n" if (authorization) else ""
+	request = f"GET {url} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{headers}\r\n"
+
+	return e2e_raw (request.encode ("utf-8"), port)
+
+def status (response: bytes) -> bytes:
+	return response.split (b" ", 2)[1]
+
+def body (response: bytes) -> bytes:
+	return response.split (b"\r\n\r\n", 1)[1]
+
+def verified () -> dict:
+	"""The requests that the service verified and the connections that it accepted, this one included."""
+	return json.loads (body (get (SERVICE_PORT, VERIFIED_PATH)))
+
+@pytest.fixture (scope="module")
+def service ():
+	process = start (["python3", "-u", str (SERVICE_SCRIPT), str (SERVICE_PORT)])
+
+	if (not wait_listening (process, SERVICE_PORT)):
+		stop (process)
+		pytest.fail (f"the service did not listen:\n{output (process)}")
+
+	yield process
+
+	code = stop (process)
+
+	assert code == 0, f"the service exited {code}:\n{output (process)}"
+
+@pytest.fixture (scope="module")
+def authentication (service):
+	if (not _curl ()):
+		pytest.skip ("libcerver is built without CURL=1: http_auth_request () rejects every request")
+
+	process = start ([
+		"python3", "-u", str (AUTHENTICATION_SCRIPT), str (AUTHENTICATION_PORT), str (SERVICE_PORT), str (DOWN_PORT)
+	])
+
+	if (not wait_listening (process, AUTHENTICATION_PORT)):
+		stop (process)
+		pytest.fail (f"the server did not listen:\n{output (process)}")
+
+	yield process
+
+	code = stop (process)
+
+	assert code == 0, f"the server exited {code}:\n{output (process)}"
+
+class TestRemoteAuthentication:
+
+	def test_a_good_token_is_authenticated (self, authentication):
+		before = verified ()
+
+		response = get (AUTHENTICATION_PORT, REMOTE_URL, TOKEN)
+
+		assert status (response) == STATUS_OK, output (authentication)
+		assert json.loads (body (response)) == {"authenticated": True}
+		assert verified ()["requests"] == before["requests"] + 1
+
+	def test_a_bad_token_is_rejected (self, authentication):
+		before = verified ()
+
+		response = get (AUTHENTICATION_PORT, REMOTE_URL, "Bearer bad-token")
+
+		assert status (response) == STATUS_UNAUTHORIZED, output (authentication)
+		assert b"authenticated" not in response
+		assert verified ()["requests"] == before["requests"] + 1
+
+	def test_a_request_without_a_token_is_rejected (self, authentication):
+		assert status (get (AUTHENTICATION_PORT, REMOTE_URL)) == STATUS_UNAUTHORIZED, output (authentication)
+
+	def test_a_service_that_is_down_rejects (self, authentication):
+		response = get (AUTHENTICATION_PORT, DOWN_URL, TOKEN)
+
+		assert status (response) == STATUS_UNAUTHORIZED, output (authentication)
+		assert b"authenticated" not in response
+
+	# cerver 2.1b-25: a thread keeps its connection to the service, and so does the loop of an event loop
+	def test_the_requests_reuse_their_connections (self, authentication):
+		before = verified ()
+
+		for _ in range (REPEATED_REQUESTS):
+			assert status (get (AUTHENTICATION_PORT, REMOTE_URL, TOKEN)) == STATUS_OK, output (authentication)
+			assert status (get (AUTHENTICATION_PORT, REMOTE_URL, "Bearer bad-token")) == STATUS_UNAUTHORIZED
+
+		after = verified ()
+
+		# the connection of verified () is one of them
+		assert after["requests"] == before["requests"] + (2 * REPEATED_REQUESTS)
+		assert (after["connections"] - before["connections"]) < REPEATED_REQUESTS
