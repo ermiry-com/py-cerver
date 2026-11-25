@@ -1,11 +1,12 @@
 ## General
-- Binding cerver 2.1b-24 in all the Dockerfiles with its libcurl
-- Binding cerver 2.1b-24 in the CIs & the installs with libcurl
-- Added the Beta 1.2b-11 changes to the incompatibility files
+- Binding cerver 2.1b-25 in all the Dockerfiles of the images
+- Binding cerver 2.1b-25 in the CIs & the script of the install
+- Added the Beta 1.2b-12 changes to the incompatibility file
 
 ## Bindings
-- Bound the remote authentication of a request & its structs
+- Renamed the RequestMethod alias to HttpRequestMethod
+- Documented the failed reads that keep a client connection
 
 ## Tests
-- Testing the structs & the constants of the remote requests
-- Added the tests of the bindings of remote authentications
+- Testing that a later minor of HTTP/1.x is served as HTTP/1.1
+- Added the e2e test of the remote auth with its own service
