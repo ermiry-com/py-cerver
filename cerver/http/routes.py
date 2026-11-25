@@ -6,7 +6,7 @@ from typing import TypeAlias
 
 from ..lib import lib_function
 
-from .requests.methods import RequestMethod
+from .requests.methods import HttpRequestMethod
 
 __all__ = [
 	"HTTP_ROUTE_STATS_DURATION_BUCKETS", "HTTP_ROUTE_METHODS_STRING_SIZE",
@@ -139,7 +139,7 @@ http_route_delete = lib_function (
 )
 
 http_route_create = lib_function (
-	"http_route_create", [RequestMethod, c_char_p, c_void_p], c_void_p,
+	"http_route_create", [HttpRequestMethod, c_char_p, c_void_p], c_void_p,
 	"""Creates a route of the first routes API.
 
 	Args:
@@ -153,7 +153,7 @@ http_route_create = lib_function (
 )
 
 http_route_set_handler = lib_function (
-	"http_route_set_handler", [c_void_p, RequestMethod, c_void_p], None,
+	"http_route_set_handler", [c_void_p, HttpRequestMethod, c_void_p], None,
 	"""Sets the handler of another method of a route.
 
 	Args:

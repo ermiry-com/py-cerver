@@ -8,7 +8,7 @@ from ..lib import lib_function, lib_c_string, lib_text
 
 from ..types.string import StringPointer
 
-from .requests.methods import RequestMethod
+from .requests.methods import HttpRequestMethod
 from .routes import HttpRouteModifier, HttpRouteAuthType
 
 __all__ = [
@@ -121,7 +121,7 @@ http_group_get_prefix = lib_function (
 )
 
 http_group_route_add = lib_function (
-	"http_group_route_add", [c_void_p, RequestMethod, c_char_p, c_void_p], c_void_p,
+	"http_group_route_add", [c_void_p, HttpRequestMethod, c_char_p, c_void_p], c_void_p,
 	"""Adds an endpoint to a group.
 
 	The path is relative to the group: ":name" is a param, ":name<validator>" a param with a
@@ -139,7 +139,7 @@ http_group_route_add = lib_function (
 )
 
 http_group_root_add = lib_function (
-	"http_group_root_add", [c_void_p, RequestMethod, c_void_p], c_void_p,
+	"http_group_root_add", [c_void_p, HttpRequestMethod, c_void_p], c_void_p,
 	"""Adds the endpoint of a method in the path of the group itself, like GET /api/users.
 
 	Args:
@@ -390,7 +390,7 @@ http_endpoint_get_path = lib_function (
 )
 
 http_endpoint_get_method = lib_function (
-	"http_endpoint_get_method", [c_void_p], RequestMethod,
+	"http_endpoint_get_method", [c_void_p], HttpRequestMethod,
 	"""Returns the method of an endpoint.
 
 	Args:

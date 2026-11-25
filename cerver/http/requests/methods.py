@@ -6,7 +6,7 @@ from typing import TypeAlias
 from ...lib import lib_function
 
 __all__ = [
-	"RequestMethod",
+	"HttpRequestMethod",
 	"REQUEST_METHOD_DELETE", "REQUEST_METHOD_GET", "REQUEST_METHOD_HEAD", "REQUEST_METHOD_POST",
 	"REQUEST_METHOD_PUT", "REQUEST_METHOD_CONNECT", "REQUEST_METHOD_OPTIONS", "REQUEST_METHOD_TRACE",
 	"REQUEST_METHOD_COPY", "REQUEST_METHOD_LOCK", "REQUEST_METHOD_MKCOL", "REQUEST_METHOD_MOVE",
@@ -20,7 +20,7 @@ __all__ = [
 	"http_request_method_to_string", "http_request_method_from_string", "http_request_method_is_valid"
 ]
 
-RequestMethod: TypeAlias = c_int # type: ignore
+HttpRequestMethod: TypeAlias = c_int # type: ignore
 
 # the values are the ones of the HTTP parser (llhttp), every method can be registered in a route
 REQUEST_METHOD_DELETE = 0
@@ -73,7 +73,7 @@ REQUEST_METHOD_UNDEFINED = 255
 REQUEST_METHOD_SIZE = 47
 
 http_request_method_to_string = lib_function (
-	"http_request_method_to_string", [RequestMethod], c_char_p,
+	"http_request_method_to_string", [HttpRequestMethod], c_char_p,
 	"""Returns the name of a request method.
 
 	Args:
@@ -85,7 +85,7 @@ http_request_method_to_string = lib_function (
 )
 
 http_request_method_from_string = lib_function (
-	"http_request_method_from_string", [c_char_p], RequestMethod,
+	"http_request_method_from_string", [c_char_p], HttpRequestMethod,
 	"""Returns the request method of a name, the one that http_request_method_to_string () gives.
 
 	Args:
@@ -97,7 +97,7 @@ http_request_method_from_string = lib_function (
 )
 
 http_request_method_is_valid = lib_function (
-	"http_request_method_is_valid", [RequestMethod], c_bool,
+	"http_request_method_is_valid", [HttpRequestMethod], c_bool,
 	"""Returns if a request method is one of the methods of cerver.
 
 	Args:
