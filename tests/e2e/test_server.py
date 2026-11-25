@@ -162,12 +162,19 @@ class TestParser:
 
 	@pytest.mark.parametrize ("request_bytes", [
 		b"GET /api/e2e/json HTTP/1.1\nHost: localhost\n\n",
-		b"GET /api/e2e/json HTTP/1.5\r\nHost: localhost\r\n\r\n",
+		b"GET /api/e2e/json HTTP/3.0\r\nHost: localhost\r\n\r\n",
 		b"GET /api/e2e/json HTTP/1.1\r\nHost: localhost\r\nX-Folded: a\r\n b\r\n\r\n",
 		b"DESCRIBE /api/e2e/json HTTP/1.1\r\nHost: localhost\r\n\r\n"
 	])
 	def test_strict_mode (self, server, request_bytes):
 		assert e2e_raw (request_bytes).startswith (b"HTTP/1.1 400")
+
+	# since cerver 2.1b-25 a minor version above 1 is served as HTTP/1.1 (RFC 9112 section 2.3), it was a 400
+	def test_a_higher_minor_version_is_served_as_1_1 (self, server):
+		response = e2e_raw (b"GET /api/e2e/json HTTP/1.5\r\nHost: localhost\r\n\r\n")
+
+		assert response.startswith (b"HTTP/1.1 200")
+		assert json.loads (response.split (b"\r\n\r\n", 1)[1]) == {"text": UNICODE_TEXT}
 
 class TestUpload:
 
