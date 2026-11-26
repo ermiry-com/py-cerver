@@ -21,6 +21,7 @@ from cerver.http import BytesRange, HttpOrigin, HttpProxyNetwork
 from cerver.http import HttpAuthRequest, HttpAuthResponse
 from cerver.http import HttpWebSocketDeflateOptions, HttpWebSocketHandlers, HttpWebSocketUpgrade
 from cerver.http import HttpWebSocketStats, HttpWebSocketTarget
+from cerver.http import Http2Frame, Http2HpackField, Http2RequestFields, Http2Settings, Http2Stats
 from cerver.network import NetworkAddresses, SockaddrStorage, Timespec
 from cerver.threads import Job, JobQueueStats, ThpoolStats, WorkerManagerStats
 from cerver.tls import TlsCertificate, TlsStats
@@ -49,6 +50,8 @@ STRUCTURES = {
 	"HttpWebSocketUpgrade": HttpWebSocketUpgrade, "HttpWebSocketHandlers": HttpWebSocketHandlers,
 	"HttpWebSocketDeflateOptions": HttpWebSocketDeflateOptions,
 	"HttpWebSocketStats": HttpWebSocketStats, "HttpWebSocketTarget": HttpWebSocketTarget,
+	"Http2Settings": Http2Settings, "Http2Stats": Http2Stats, "Http2Frame": Http2Frame,
+	"Http2HpackField": Http2HpackField, "Http2RequestFields": Http2RequestFields,
 	"TlsCertificate": TlsCertificate, "TlsStats": TlsStats,
 	"FileSystemStats": FileSystemStats, "SystemMemory": SystemMemory, "SystemLoad": SystemLoad,
 	"SystemCpuSample": SystemCpuSample, "SystemProcess": SystemProcess,
