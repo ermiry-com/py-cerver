@@ -38,6 +38,10 @@ __all__ = [
 	"CERVER_POLL_MIN_FDS", "CERVER_REQUEST_STATS_SIZE", "CERVER_REQUEST_HANDLERS_MAX",
 	"RequestStats", "RequestStatsPointer",
 	"CERVER_STATS_SUMMARY_VERSION", "CerverStatsSummary", "CerverStatsSummaryPointer",
+	"CERVER_STATS_FIELD_UPTIME", "CERVER_STATS_FIELD_CONNECTED_CLIENTS", "CERVER_STATS_FIELD_ACTIVE_CONNECTIONS",
+	"CERVER_STATS_FIELD_TOTAL_CLIENTS", "CERVER_STATS_FIELD_RECEIVED_PACKETS", "CERVER_STATS_FIELD_RECEIVED_BYTES",
+	"CERVER_STATS_FIELD_SENT_PACKETS", "CERVER_STATS_FIELD_SENT_BYTES", "CERVER_STATS_FIELD_ALL",
+	"CERVER_STATS_REQUEST_VERSION", "CerverStatsRequest",
 	"cerver_get_request_stats", "cerver_request_stats_print",
 	"cerver_set_poll_fds", "cerver_set_on_hold_poll_fds",
 	"cerver_set_request_handler", "cerver_set_auth_schema",
@@ -198,6 +202,39 @@ class CerverStatsSummary (Structure):
 	]
 
 CerverStatsSummaryPointer: TypeAlias = POINTER (CerverStatsSummary) # type: ignore
+
+# the bits of the fields of the stats summary, CerverStatsField (since 1.1.7)
+CERVER_STATS_FIELD_UPTIME = 1 << 0
+CERVER_STATS_FIELD_CONNECTED_CLIENTS = 1 << 1
+CERVER_STATS_FIELD_ACTIVE_CONNECTIONS = 1 << 2
+CERVER_STATS_FIELD_TOTAL_CLIENTS = 1 << 3
+CERVER_STATS_FIELD_RECEIVED_PACKETS = 1 << 4
+CERVER_STATS_FIELD_RECEIVED_BYTES = 1 << 5
+CERVER_STATS_FIELD_SENT_PACKETS = 1 << 6
+CERVER_STATS_FIELD_SENT_BYTES = 1 << 7
+
+# every field of the stats summary, what client_request_cerver_stats () asks for
+CERVER_STATS_FIELD_ALL = (
+	CERVER_STATS_FIELD_UPTIME | CERVER_STATS_FIELD_CONNECTED_CLIENTS | CERVER_STATS_FIELD_ACTIVE_CONNECTIONS
+	| CERVER_STATS_FIELD_TOTAL_CLIENTS | CERVER_STATS_FIELD_RECEIVED_PACKETS | CERVER_STATS_FIELD_RECEIVED_BYTES
+	| CERVER_STATS_FIELD_SENT_PACKETS | CERVER_STATS_FIELD_SENT_BYTES
+)
+
+# the version of the schema cerver_stats_request_schema
+CERVER_STATS_REQUEST_VERSION = 1
+
+class CerverStatsRequest (Structure):
+	"""A stats request with the fields that it asks for, ``CerverStatsRequest`` (since 1.1.7).
+
+	client_request_cerver_stats_with_fields () sends it with the schema cerver_stats_request_schema.
+
+	Attributes:
+		fields: The CERVER_STATS_FIELD_* bits of the fields.
+	"""
+
+	_fields_ = [
+		("fields", c_uint64)
+	]
 
 CERVER_INFO_NAME_SIZE = 128
 CERVER_INFO_ALIAS_SIZE = 32
