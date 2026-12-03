@@ -3,6 +3,20 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.7 (from 1.1.6)
+
+1.1.7 binds cerver 2.0b-81 (its list is in the `incompatibilities.md` of cerver, «2.0b-81»). Only additions: no
+mirrored struct changes, so 1.1.6 still works against 2.0b-81 without the new function.
+
+- **New:** `client_request_cerver_stats_with_fields ()`, with the `CERVER_STATS_FIELD_*` bits,
+  `CERVER_STATS_FIELD_ALL`, `CERVER_STATS_REQUEST_VERSION` and the `CerverStatsRequest` that the request carries;
+  the fields that were not asked for come in 0 in the `CerverStatsSummary`.
+- **The setters of the data of cerver release what they replace** (`cerver_set_cerver_data ()` and the ones of the
+  players and the lobbies, in cerver 2.0b-81): a Python app that sets the data twice does not release the first one
+  itself anymore.
+- **1.1.7 needs 2.0b-81:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new function `import cerver` fails with an `AttributeError`.
+
 ## 1.1.6 (from 1.1.5)
 
 1.1.6 binds cerver 2.0b-80 (its list is in the `incompatibilities.md` of cerver, «2.0b-80»). Only additions: no
