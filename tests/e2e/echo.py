@@ -1,6 +1,8 @@
 """An echo cerver of the e2e tier: it answers every app packet with the same data.
 
-Usage: echo.py <tcp|udp> <address> <port>
+Usage: echo.py <tcp|udp> <address> <port> [stats]
+
+With «stats» it also answers the stats requests of its clients (cerver_set_stats_requests ()).
 """
 
 import sys
@@ -13,6 +15,7 @@ from cerver import cerver_init, cerver_end
 from cerver import handler_create, handler_set_direct_handle, HandlerMethod
 from cerver.callbacks import callback_wrap
 from cerver.core import Packet, PACKET_TYPE_APP, packet_send_data, packet_data
+from cerver.core import cerver_set_stats_requests
 from cerver.network import PROTOCOL_TCP, PROTOCOL_UDP
 
 ECHO_NAME = b"pycerver-echo"
@@ -23,6 +26,10 @@ PROTOCOLS = {"tcp": PROTOCOL_TCP, "udp": PROTOCOL_UDP}
 
 # the request type of the answers
 ECHO_REQUEST = 7
+
+# the optional argument that enables the stats requests
+ECHO_STATS_ARGUMENT = "stats"
+ECHO_STATS_INDEX = 4
 
 def echo (packet_ptr: int) -> None:
 	"""Sends the data of an app packet back to its connection."""
@@ -47,6 +54,9 @@ def main () -> int:
 	cerver_set_thpool_n_threads (cerver, ECHO_THREADS)
 	cerver_set_handler_type (cerver, CERVER_HANDLER_TYPE_THREADS)
 	cerver_set_reusable_address_flags (cerver, True)
+
+	stats = (len (sys.argv) > ECHO_STATS_INDEX) and (sys.argv[ECHO_STATS_INDEX] == ECHO_STATS_ARGUMENT)
+	cerver_set_stats_requests (cerver, stats)
 
 	handler = handler_create (callback_wrap (echo, HandlerMethod))
 	handler_set_direct_handle (handler, True)
