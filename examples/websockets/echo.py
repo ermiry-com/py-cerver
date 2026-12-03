@@ -17,9 +17,9 @@ from cerver.http import http_cerver_configuration, http_cerver_get, http_group, 
 from cerver.http import http_receive_get_cerver, http_response_json_send
 from cerver.http import http_web_socket_send, http_web_socket_get_ip, http_web_socket_get_protocol
 from cerver.http import http_web_socket_is_compressed, http_web_socket_close_code_to_string
-from cerver.http import http_group_web_socket_add, http_cerver_web_socket_count
-from cerver.http import http_endpoint_set_web_socket_protocols, http_endpoint_set_web_socket_compression
-from cerver.http import http_endpoint_set_web_socket_max_message, http_endpoint_set_web_socket_ping_milliseconds
+from cerver.http import http_group_web_socket_add, http_cerver_web_socket_count, http_endpoint_get_web_socket_settings
+from cerver.http import http_web_socket_settings_set_protocols, http_web_socket_settings_enable_compression
+from cerver.http import http_web_socket_settings_set_max_message, http_web_socket_settings_set_ping_milliseconds
 from cerver.http import web_socket_handlers, web_socket_protocols
 from cerver.utils import cerver_log_success, cerver_log_warning
 
@@ -61,10 +61,13 @@ def register (http_cerver: int) -> None:
 	group = http_cerver_group_create (http_cerver, b"ws")
 
 	echo = http_group_web_socket_add (group, b"echo", HANDLERS)
-	http_endpoint_set_web_socket_protocols (echo, *PROTOCOLS)
-	http_endpoint_set_web_socket_compression (echo, True)
-	http_endpoint_set_web_socket_max_message (echo, MAX_MESSAGE)
-	http_endpoint_set_web_socket_ping_milliseconds (echo, PING_INTERVAL, PONG_TIMEOUT)
+
+	# the settings of the endpoint, its subgroups and endpoints would inherit the ones of its group
+	settings = http_endpoint_get_web_socket_settings (echo)
+	http_web_socket_settings_set_protocols (settings, *PROTOCOLS)
+	http_web_socket_settings_enable_compression (settings, True)
+	http_web_socket_settings_set_max_message (settings, MAX_MESSAGE)
+	http_web_socket_settings_set_ping_milliseconds (settings, PING_INTERVAL, PONG_TIMEOUT)
 
 	http_group (http_cerver, "api/connections", REQUEST_METHOD_GET, connections)
 

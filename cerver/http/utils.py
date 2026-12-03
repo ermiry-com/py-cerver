@@ -10,7 +10,7 @@ __all__ = [
 	"HTTP_RANGE_TYPE_NONE", "HTTP_RANGE_TYPE_EMPTY", "HTTP_RANGE_TYPE_FIRST", "HTTP_RANGE_TYPE_FULL",
 	"HTTP_RANGE_TYPE_SUFFIX",
 	"BytesRange", "BytesRangePointer",
-	"http_range_type_string", "http_bytes_range_init", "http_bytes_range_print"
+	"http_range_type_to_string", "http_bytes_range_init", "http_bytes_range_print"
 ]
 
 RangeType: TypeAlias = c_int # type: ignore
@@ -45,8 +45,8 @@ class BytesRange (Structure):
 
 BytesRangePointer: TypeAlias = POINTER (BytesRange) # type: ignore
 
-http_range_type_string = lib_function (
-	"http_range_type_string", [RangeType], c_char_p,
+http_range_type_to_string = lib_function (
+	"http_range_type_to_string", [RangeType], c_char_p,
 	"""Returns the name of a range type.
 
 	Args:
