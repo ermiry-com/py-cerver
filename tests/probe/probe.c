@@ -61,6 +61,7 @@ static void probe_constants_core (void) {
 	CONSTANT (CERVER_OVERLOAD_POLICY_NONE) CONSTANT (CERVER_OVERLOAD_POLICY_REJECT) CONSTANT (CERVER_OVERLOAD_POLICY_WAIT)
 	CONSTANT (CERVER_OVERLOAD_WAIT_TIMEOUT)
 	CONSTANT (CERVER_PACKET_TYPE_INFO) CONSTANT (CERVER_PACKET_TYPE_NONE) CONSTANT (CERVER_PACKET_TYPE_TEARDOWN)
+	CONSTANT (CERVER_PACKET_TYPE_STATS) CONSTANT (CERVER_STATS_SUMMARY_VERSION)
 	CONSTANT (CERVER_TIMER_BUFFER_SIZE)
 	CONSTANT (CERVER_TYPE_BALANCER) CONSTANT (CERVER_TYPE_CUSTOM) CONSTANT (CERVER_TYPE_FILES)
 	CONSTANT (CERVER_TYPE_GAME) CONSTANT (CERVER_TYPE_NONE) CONSTANT (CERVER_TYPE_WEB)
@@ -433,6 +434,11 @@ static void probe_structures_threads (void) {
 
 	SIZE (RequestStats, RequestStats)
 	OFFSET (RequestStats, RequestStats, durations) OFFSET (RequestStats, RequestStats, sizes)
+
+	SIZE (CerverStatsSummary, CerverStatsSummary)
+	OFFSET (CerverStatsSummary, CerverStatsSummary, uptime)
+	OFFSET (CerverStatsSummary, CerverStatsSummary, total_clients)
+	OFFSET (CerverStatsSummary, CerverStatsSummary, sent_bytes)
 
 	SIZE (HandlerStats, HandlerStats)
 	OFFSET (HandlerStats, HandlerStats, durations) OFFSET (HandlerStats, HandlerStats, sizes)
