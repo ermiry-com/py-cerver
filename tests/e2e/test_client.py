@@ -1,5 +1,6 @@
 """A client of pycerver against an echo cerver of pycerver (e2e/echo.py), over TCP and UDP,
-in IPv4 and in IPv6 loopback: packets, handlers, events and the teardown of both sides.
+in IPv4 and in IPv6 loopback: packets, handlers, events and the teardown of both sides, and the
+stats requests of a client over TCP (since 1.1.6).
 """
 
 import pytest
@@ -13,6 +14,9 @@ from cerver.callbacks import callback_wrap
 from cerver.client import client_create, client_connection_create, client_connect_and_start
 from cerver.client import client_set_app_handlers, client_teardown, client_event_on, client_set_name
 from cerver.client import client_connection_end, CLIENT_EVENT_CONNECTED
+from cerver.client import client_event_register, client_event_data_delete, ClientEventDataPointer
+from cerver.client import ClientEventWork, CLIENT_EVENT_CERVER_STATS, client_request_cerver_stats
+from cerver.core import CerverStatsSummaryPointer
 from cerver.core import connection_get_state, connection_state_string
 from cerver.core import CONNECTION_STATE_READY, CONNECTION_STATE_WORKING
 from cerver.core import Packet, PACKET_TYPE_APP, packet_send_data, packet_data
@@ -42,6 +46,14 @@ PAIRS = [
 	("tcp", "127.0.0.1", PROTOCOL_TCP), ("tcp", "::1", PROTOCOL_TCP),
 	("udp", "127.0.0.1", PROTOCOL_UDP), ("udp", "::1", PROTOCOL_UDP)
 ]
+
+TCP_ADDRESSES = ["127.0.0.1", "::1"]
+
+# the argument of echo.py that enables the stats requests
+STATS_ARGUMENT = "stats"
+
+# a cerver without the stats requests does not answer: the client waits this long for nothing
+STATS_SILENCE_SECONDS = 2
 
 class EchoClient:
 	"""A client of pycerver that keeps the data of the answers of the echo cerver."""
@@ -80,6 +92,39 @@ class EchoClient:
 		client_connection_end (self.client, self.connection)
 		client_teardown (self.client)
 
+class StatsClient (EchoClient):
+	"""An echo client that also keeps the CerverStatsSummary of each CLIENT_EVENT_CERVER_STATS."""
+
+	def __init__ (self, address: str, protocol: int):
+		super ().__init__ (address, protocol)
+
+		self.stats = []
+		self.stats_received = threading.Condition ()
+
+		# the wrapped work stays alive with the client
+		self.stats_work = callback_wrap (self.stats_event, ClientEventWork)
+		client_event_register (
+			self.client, CLIENT_EVENT_CERVER_STATS, self.stats_work, None, None, False, False
+		)
+
+	def stats_event (self, event_data_ptr: int) -> None:
+		try:
+			event_data = cast (event_data_ptr, ClientEventDataPointer).contents
+			summary = cast (event_data.response_data, CerverStatsSummaryPointer).contents
+			with self.stats_received:
+				self.stats.append ((summary.connected_clients, summary.received_packets))
+				self.stats_received.notify_all ()
+
+		finally:
+			client_event_data_delete (event_data_ptr)
+
+	def request_stats (self) -> int:
+		return client_request_cerver_stats (self.client, self.connection)
+
+	def wait_stats (self, seconds: float) -> bool:
+		with self.stats_received:
+			return self.stats_received.wait_for (lambda: len (self.stats) > 0, seconds)
+
 def wait_ready (server) -> bool:
 	"""Waits until the cerver logs that it is ready, the way to know it for UDP too."""
 	def ready () -> bool:
@@ -116,3 +161,43 @@ def test_echo (transport, address, protocol):
 			client.end ()
 
 		assert stop (server) == 0, output (server)
+
+def stats_exchange (address: str, arguments: list, seconds: float) -> list:
+	"""Sends the messages to an echo cerver, asks for its stats and returns the summaries received."""
+	server = start (["python3", "-u", str (ECHO_SCRIPT), "tcp", address, str (ECHO_PORT)] + arguments)
+
+	client = None
+	try:
+		assert wait_ready (server), output (server)
+
+		client = StatsClient (address, PROTOCOL_TCP)
+		assert client_connect_and_start (client.client, client.connection) == 0, output (server)
+
+		for message in MESSAGES:
+			assert client.send (message) == 0
+
+		assert client.wait_answers (len (MESSAGES)), f"answers {client.answers}\n{output (server)}"
+
+		assert client.request_stats () == 0
+		client.wait_stats (seconds)
+
+		return list (client.stats)
+
+	finally:
+		if (client):
+			client.end ()
+
+		assert stop (server) == 0, output (server)
+
+@pytest.mark.parametrize ("address", TCP_ADDRESSES)
+def test_stats_requests (address):
+	stats = stats_exchange (address, [STATS_ARGUMENT], ANSWER_SECONDS)
+
+	assert len (stats) == 1
+	connected_clients, received_packets = stats[0]
+	assert connected_clients == 1
+	assert received_packets >= len (MESSAGES)
+
+@pytest.mark.parametrize ("address", TCP_ADDRESSES)
+def test_stats_requests_disabled (address):
+	assert stats_exchange (address, [], STATS_SILENCE_SECONDS) == []

@@ -14,6 +14,7 @@ from cerver.core import Packet, PacketHeader, PacketVersion, PacketsPerType, Pro
 from cerver.core import ConnectionCustomReceiveData
 from cerver.core import AuthData, AuthMethod, CerverErrorEventData, CerverEventData
 from cerver.core import CerverUpdate, FileHeader, HandlerData, HandlerStats, RequestStats
+from cerver.core import CerverStatsSummary
 from cerver.core import FileSystemStats, SystemCpuSample, SystemLoad, SystemMemory, SystemProcess
 from cerver.games import LobbyCreate, LobbyJoin, LobbyRequest
 from cerver.games import LobbyPlayerSummary, LobbySettingsSummary, LobbySummary
@@ -40,6 +41,7 @@ STRUCTURES = {
 	"Job": Job, "ThpoolStats": ThpoolStats, "JobQueueStats": JobQueueStats,
 	"WorkerManagerStats": WorkerManagerStats,
 	"Histogram": Histogram, "RequestStats": RequestStats, "HandlerStats": HandlerStats,
+	"CerverStatsSummary": CerverStatsSummary,
 	"HttpOrigin": HttpOrigin, "BytesRange": BytesRange, "HttpProxyNetwork": HttpProxyNetwork,
 	"FileSystemStats": FileSystemStats, "SystemMemory": SystemMemory, "SystemLoad": SystemLoad,
 	"SystemCpuSample": SystemCpuSample, "SystemProcess": SystemProcess,
