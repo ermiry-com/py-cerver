@@ -3,6 +3,63 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-8 (from 1.2b-7)
+
+1.2b-8 binds cerver 2.1b-21, the WebSocket connections over the event loop (its list is in the `incompatibilities.md`
+of cerver, «2.1b-21»). The names follow the ones of C, without aliases; `HttpWebSocketHandlers` and
+`HttpWebSocketStats` have new fields, so 1.2b-8 does not load against the 2.1b-20 and 1.2b-7 does not load against
+the 2.1b-21 (the functions that it binds were removed or renamed).
+
+**WebSocket**
+
+- **The sends return a `HTTP_WEB_SOCKET_SEND_*`** (they returned 0 when it was sent):
+  - QUEUED and BACKPRESSURE were taken; DROPPED, CLOSED and FAILED were not (`http_web_socket_send_result_is_taken`);
+  - this is the result of `http_web_socket_send`, `_send_text`, `_send_binary`, `_send_begin`, `_send_write`,
+    `_send_end`, `http_web_socket_client_send`, `_send_text`, `_send_binary`, `web_socket_send` and
+    `WebSocketReference.send` (`HTTP_WEB_SOCKET_SEND_CLOSED` after `release ()`);
+  - a code that checks `not send (...)` reads BACKPRESSURE (1) as a failure.
+- **A send never waits:** the queue of the connection takes the message. A message that does not fit is dropped or
+  closes with 1008 (`http_web_socket_settings_set_queue`, `http_cerver_set_web_socket_queue`,
+  `HTTP_WEB_SOCKET_OVERFLOW_*`), and `on_drain` (`web_socket_handlers (on_drain=...)`) runs when the queue is empty
+  again after BACKPRESSURE.
+- **With `CERVER_HANDLER_TYPE_EVENTS` a connection has no thread of its own:** its methods run in the threads of the
+  pool of its endpoint, one at a time and in order, holding the GIL like before.
+- **A connection is registered after its `on_open`:** a broadcast that its `on_open` sends does not reach it (its
+  rooms do once it returns), so the example of the chat tells the connection itself with a send.
+- **The settings are an object:**
+  - `http_endpoint_get_web_socket_settings`, `http_group_get_web_socket_settings` and
+    `http_web_socket_client_get_settings` return them for the `http_web_socket_settings_set_*` functions;
+  - **removed:** the 8 `http_endpoint_set_web_socket_*` setters, the 8 `http_group_set_web_socket_*` setters, and
+    `http_web_socket_client_set_protocols`, `_set_compression`, `_set_compression_options`, `_set_max_message`,
+    `_set_ping_milliseconds`, `_set_close_timeout_milliseconds`, `_set_send_timeout_milliseconds` and
+    `_set_timeouts_milliseconds` (now `_set_connect_timeout_milliseconds` and `_set_handshake_timeout_milliseconds`);
+  - `http_endpoint_set_web_socket` is `http_endpoint_set_web_socket_handlers`, and `http_group_set_web_socket` is
+    `http_group_set_web_socket_handlers`;
+  - the origin check takes a `HTTP_WEB_SOCKET_ORIGIN_CHECK_*`.
+- **The rooms and the broadcasts:**
+  - `http_cerver_web_socket_count`, `http_cerver_web_socket_broadcast` and `http_cerver_web_socket_for_each` take a
+    `HttpWebSocketTarget` (`web_socket_target (room, endpoint, except_web_socket)`, passed with `byref`, None for
+    every connection);
+  - **removed:** `http_endpoint_web_socket_broadcast`, `http_cerver_set_web_socket_broadcast_timeout_milliseconds`,
+    `HTTP_WEB_SOCKET_DEFAULT_BROADCAST_TIMEOUT`, `HTTP_WEB_SOCKET_MAX_ROOMS` and `HTTP_WEB_SOCKET_ROOM_NAME_SIZE`;
+  - `http_web_socket_join` returns a `HTTP_WEB_SOCKET_JOIN_*`;
+  - **new:** `http_web_socket_leave_all`, `web_socket_rooms` and `http_cerver_web_socket_get_with_id`;
+  - the rooms of a connection are kept during its `on_close`.
+- **The close codes are `HTTP_WEB_SOCKET_CLOSE_CODE_*`** (they were `HTTP_WEB_SOCKET_CLOSE_*`), and
+  `HTTP_WEB_SOCKET_CLOSE_WITHOUT_CODE` sends a close without a payload.
+- **Renamed:** `http_web_socket_get_endpoint_data` is `http_web_socket_get_endpoint_custom_data`, and
+  `http_web_socket_client_get_connections` is `http_web_socket_client_get_connections_count`.
+- `http_web_socket_client_set_data` takes the method that deletes the data (None for none).
+- **New:** `http_web_socket_client_ping`, `http_web_socket_client_get_state`, `http_web_socket_get_buffered_size` and
+  `http_web_socket_get_error`.
+
+**HTTP**
+
+- **The names of the enums are `*_to_string`:** `http_status_string`, `http_header_string`, `http_range_type_string`,
+  `http_trusted_proxies_string`, `http_stage_string`, `http_abort_reason_string`, `http_client_state_string`,
+  `http_parser_lenient_string`, `http_request_method_str` and `http_receive_status_str` are `*_to_string`.
+- **New:** `http_request_method_from_string` and `http_cerver_get_parser_lenient`.
+
 ## 1.2b-7 (from 1.2b-6)
 
 1.2b-7 binds cerver 2.1b-20 (its list is in the `incompatibilities.md` of cerver, «2.1b-20»). `ClientEventData` has

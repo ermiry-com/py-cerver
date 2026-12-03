@@ -12,7 +12,7 @@ from cerver.http import http_cerver_set_max_body_size, http_cerver_set_headers_t
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_request_timeout_milliseconds
 from cerver.http import http_cerver_set_idle_timeout_milliseconds, http_cerver_set_half_close_is_gone
 from cerver.http import http_cerver_set_send_timeout_milliseconds
-from cerver.http import http_stage_label, http_abort_reason_label, http_client_state_string
+from cerver.http import http_stage_label, http_abort_reason_label, http_client_state_to_string
 from cerver.http import HTTP_STAGES, HTTP_STAGE_UPLOAD, HTTP_ABORT_REASON_RESET, HTTP_CLIENT_STATE_CLOSED
 from cerver.http import http_cerver_set_request_id, http_cerver_set_date_header
 from cerver.http import http_cerver_set_trusted_proxies, http_cerver_add_trusted_proxy
@@ -24,14 +24,15 @@ from cerver.http import http_cerver_set_uploads_path, http_cerver_generate_uploa
 from cerver.http import http_create_route, http_create_child_route, REQUEST_METHOD_GET
 from cerver.http import http_handler, HttpGroup, http_group
 from cerver.http import REQUEST_METHOD_QUERY, REQUEST_METHOD_PROPFIND, REQUEST_METHOD_MSEARCH
-from cerver.http import http_cerver_set_parser_lenient, http_parser_lenient_string, http_parser_lenient_description
+from cerver.http import http_cerver_set_parser_lenient, http_parser_lenient_to_string, http_parser_lenient_description
+from cerver.http import http_cerver_get_parser_lenient
 from cerver.http import HTTP_PARSER_LENIENT_VERSION, HTTP_PARSER_LENIENT_HEADERS, HTTP_PARSER_LENIENT_NONE
 from cerver.http import http_cerver_set_max_header_size, http_cerver_set_max_url_size
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_idle_timeout_milliseconds
 from cerver.http import http_cerver_set_half_close_is_gone
-from cerver.http import http_stage_string, http_stage_label, HTTP_STAGE_REQUEST_LINE
+from cerver.http import http_stage_to_string, http_stage_label, HTTP_STAGE_REQUEST_LINE
 from cerver.http import http_abort_reason_label, HTTP_ABORT_REASON_RESET
-from cerver.http import http_client_state_string, HTTP_CLIENT_STATE_CONNECTED
+from cerver.http import http_client_state_to_string, HTTP_CLIENT_STATE_CONNECTED
 from cerver.http import http_cerver_set_keep_alive, http_cerver_set_keep_alive_timeout
 from cerver.http import http_cerver_set_keep_alive_timeout_milliseconds, http_cerver_set_keep_alive_requests
 from cerver.http import HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT, HTTP_CERVER_DEFAULT_KEEP_ALIVE_REQUESTS
@@ -170,7 +171,7 @@ class TestConfiguration:
 		assert HTTP_STAGES == 7
 		assert http_stage_label (HTTP_STAGE_UPLOAD) == b"upload"
 		assert http_abort_reason_label (HTTP_ABORT_REASON_RESET) == b"reset"
-		assert http_client_state_string (HTTP_CLIENT_STATE_CLOSED) == b"Closed"
+		assert http_client_state_to_string (HTTP_CLIENT_STATE_CLOSED) == b"Closed"
 
 	def test_service_configuration (self):
 		service = http_cerver_configuration ("configuration", port=CERVER_PORT + 1)
@@ -182,7 +183,9 @@ class TestConfiguration:
 
 		# the lenient flags of llhttp, the limits that are always active and the clients that leave
 		http_cerver_set_parser_lenient (http_cerver, HTTP_PARSER_LENIENT_VERSION | HTTP_PARSER_LENIENT_HEADERS)
+		assert http_cerver_get_parser_lenient (http_cerver) == (HTTP_PARSER_LENIENT_VERSION | HTTP_PARSER_LENIENT_HEADERS)
 		http_cerver_set_parser_lenient (http_cerver, HTTP_PARSER_LENIENT_NONE)
+		assert http_cerver_get_parser_lenient (http_cerver) == HTTP_PARSER_LENIENT_NONE
 		http_cerver_set_max_header_size (http_cerver, 0)
 		http_cerver_set_max_url_size (http_cerver, 0)
 		http_cerver_set_headers_timeout_milliseconds (http_cerver, HEADERS_TIMEOUT)
@@ -190,13 +193,13 @@ class TestConfiguration:
 		http_cerver_set_half_close_is_gone (http_cerver, False)
 
 	def test_names (self):
-		assert http_parser_lenient_string (HTTP_PARSER_LENIENT_VERSION) == b"version"
+		assert http_parser_lenient_to_string (HTTP_PARSER_LENIENT_VERSION) == b"version"
 		assert http_parser_lenient_description (HTTP_PARSER_LENIENT_VERSION) == b"any HTTP version"
-		assert http_parser_lenient_string (HTTP_PARSER_LENIENT_NONE) == b"none"
-		assert http_stage_string (HTTP_STAGE_REQUEST_LINE) == b"Request Line"
+		assert http_parser_lenient_to_string (HTTP_PARSER_LENIENT_NONE) == b"none"
+		assert http_stage_to_string (HTTP_STAGE_REQUEST_LINE) == b"Request Line"
 		assert http_stage_label (HTTP_STAGE_REQUEST_LINE) == b"request_line"
 		assert http_abort_reason_label (HTTP_ABORT_REASON_RESET) == b"reset"
-		assert http_client_state_string (HTTP_CLIENT_STATE_CONNECTED) == b"Connected"
+		assert http_client_state_to_string (HTTP_CLIENT_STATE_CONNECTED) == b"Connected"
 
 class TestRoutes:
 

@@ -13,7 +13,7 @@ __all__ = [
 	"HTTP_TRUSTED_PROXIES_PRIVATE", "HTTP_TRUSTED_PROXIES_ALL",
 	"HTTP_CERVER_DEFAULT_TRUSTED_PROXIES",
 	"HttpProxyNetwork", "HttpProxyNetworkPointer",
-	"http_trusted_proxies_string", "http_trusted_proxies_description",
+	"http_trusted_proxies_to_string", "http_trusted_proxies_description",
 	"http_proxy_network_parse", "http_proxy_network_contains", "http_proxy_is_trusted",
 	"http_cerver_set_trusted_proxies", "http_cerver_add_trusted_proxy",
 	"http_proxy_network_has"
@@ -49,8 +49,8 @@ class HttpProxyNetwork (Structure):
 
 HttpProxyNetworkPointer: TypeAlias = POINTER (HttpProxyNetwork) # type: ignore
 
-http_trusted_proxies_string = lib_function (
-	"http_trusted_proxies_string", [HttpTrustedProxies], c_char_p,
+http_trusted_proxies_to_string = lib_function (
+	"http_trusted_proxies_to_string", [HttpTrustedProxies], c_char_p,
 	"""Returns the name of a trusted proxies mode.
 
 	Args:

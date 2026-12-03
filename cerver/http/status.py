@@ -68,16 +68,16 @@ HTTP_STATUS_LOOP_DETECTED = 508
 HTTP_STATUS_NOT_EXTENDED = 510
 HTTP_STATUS_NETWORK_AUTHENTICATION_REQUIRED = 511
 
-http_status_string = lib_function (
-	"http_status_string", [HttpStatus], c_char_p,
+http_status_to_string = lib_function (
+	"http_status_to_string", [HttpStatus], c_char_p,
 	"""Returns the reason phrase of a status.
 
 	Args:
 		status: An HTTP_STATUS_* value.
 
 	Returns:
-		The phrase, as bytes, like b"Not Found".
+		The phrase, as bytes, like b"Not Found", b"Undefined" for a value that is not one.
 	"""
 )
 
-__all__ = ["HttpStatus", "http_status_string"] + [name for name in dir () if name.startswith ("HTTP_STATUS_")]
+__all__ = ["HttpStatus", "http_status_to_string"] + [name for name in dir () if name.startswith ("HTTP_STATUS_")]
