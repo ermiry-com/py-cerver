@@ -3,6 +3,31 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-9 (from 1.2b-8)
+
+1.2b-9 binds cerver 2.1b-22, TLS over threads and in the clients (its list is in the `incompatibilities.md` of
+cerver, «2.1b-22»). Nothing of 1.2b-8 is removed: 1.2b-9 adds the package `cerver.tls` and a few names, and it loads
+only against the 2.1b-22 (the new functions are not in the 2.1b-21).
+
+**TLS (`cerver.tls`)**
+
+- `tls_settings_create` and its setters (the certificates by SNI, a key in a key store, the versions, the ciphers by
+  their IANA names, the groups, ALPN, the authorities, mTLS, the tickets, 0-RTT, OCSP, kTLS, the handshake), that a
+  cerver (`cerver_set_tls`) or a client (`client_set_tls`) takes: the settings must not be deleted after they are
+  given, also when the call fails.
+- `cerver_tls_reload`, `cerver_tls_set_reload_signal`, `cerver_tls_set_reload_watch`, `cerver_tls_get_stats` and
+  `client_tls_get_stats` with `TlsStats`.
+- A cerver with `CERVER_HANDLER_TYPE_EVENTS` can not have TLS yet: `cerver_set_tls` returns 1.
+
+**HTTP and WebSocket**
+
+- `http_request_get_client_certificate` returns a pointer to a `TlsCertificate` (NULL without one).
+- `HTTP_ROUTE_AUTH_TYPE_CERTIFICATE`, `HTTP_CLIENT_CERTIFICATE_*` with `http_group_set_client_certificate` and
+  `http_endpoint_set_client_certificate`, `HTTP_STATUS_TOO_EARLY`.
+- `http_web_socket_client_set_url` takes `wss://` (it returned 1), with `http_web_socket_client_set_tls` and the new
+  `HTTP_WEB_SOCKET_ERROR_TLS`; `http_web_socket_settings_set_loop_callbacks` runs the methods of an endpoint in the
+  event loop.
+
 ## 1.2b-8 (from 1.2b-7)
 
 1.2b-8 binds cerver 2.1b-21, the WebSocket connections over the event loop (its list is in the `incompatibilities.md`

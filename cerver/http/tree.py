@@ -33,11 +33,19 @@ __all__ = [
 	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool",
 	"http_endpoint_add_before", "http_endpoint_add_after",
 	"http_tree_path_validate", "http_tree_print", "http_tree_get_n_endpoints",
-	"http_tree_path_error"
+	"http_tree_path_error",
+	"HttpClientCertificate", "HTTP_CLIENT_CERTIFICATE_NONE", "HTTP_CLIENT_CERTIFICATE_REQUIRED",
+	"http_group_set_client_certificate", "http_endpoint_set_client_certificate"
 ]
 
 HTTP_TREE_DEFAULT_MAX_PARAMS = 16
 HTTP_TREE_ERROR_SIZE = 256
+
+# what an endpoint asks of the certificate of the client (mTLS), since cerver 2.1b-22
+HttpClientCertificate: TypeAlias = c_int # type: ignore
+
+HTTP_CLIENT_CERTIFICATE_NONE = 0
+HTTP_CLIENT_CERTIFICATE_REQUIRED = 1
 
 # the size of the name of a pool of threads, with its end
 HTTP_POOL_NAME_SIZE = 32
@@ -517,6 +525,27 @@ http_endpoint_set_compression = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		compression: True to compress them.
+	"""
+)
+
+http_endpoint_set_client_certificate = lib_function (
+	"http_endpoint_set_client_certificate", [c_void_p, HttpClientCertificate], None,
+	"""Sets what an endpoint asks of the certificate of the client: HTTP_CLIENT_CERTIFICATE_REQUIRED answers
+	403 without one that verified (the cerver asks for it with TLS_CLIENT_VERIFY_OPTIONAL).
+
+	Args:
+		endpoint: The HttpEndpoint.
+		certificate: An HTTP_CLIENT_CERTIFICATE_* value.
+	"""
+)
+
+http_group_set_client_certificate = lib_function (
+	"http_group_set_client_certificate", [c_void_p, HttpClientCertificate], None,
+	"""Sets what the endpoints of a group ask of the certificate of the client.
+
+	Args:
+		group: The HttpGroup.
+		certificate: An HTTP_CLIENT_CERTIFICATE_* value.
 	"""
 )
 
