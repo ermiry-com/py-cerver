@@ -3,6 +3,18 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.6 (from 1.1.5)
+
+1.1.6 binds cerver 2.0b-80 (its list is in the `incompatibilities.md` of cerver, «2.0b-80»). Only additions: no
+mirrored struct changes (`Cerver` and `Client` are not mirrored), so 1.1.5 still works against 2.0b-80 without the
+new functions.
+
+- **New:** `cerver_set_stats_requests ()` and `client_request_cerver_stats ()`, with `CERVER_PACKET_TYPE_STATS`,
+  `CERVER_STATS_SUMMARY_VERSION` and the `CerverStatsSummary` that `CLIENT_EVENT_CERVER_STATS` gets as its response
+  data; `cerver_set_receive_resync ()` and `client_set_receive_resync ()`. All are off by default.
+- **1.1.6 needs 2.0b-80:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`.
+
 ## 1.1.5 (from 1.1.4)
 
 1.1.5 binds cerver 2.0b-77 (its list is in the `incompatibilities.md` of cerver, «2.0b-77»). `ClientEventData` has
