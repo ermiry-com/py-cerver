@@ -14,6 +14,7 @@ __all__ = [
 	"client_connect_to_cerver_async",
 	"client_connection_start", "client_connect_and_start", "client_connect_and_start_async",
 	"client_request_to_cerver", "client_request_to_cerver_async", "client_requests_wait",
+	"client_request_cerver_stats",
 	"client_receive",
 	"client_connection_stop", "client_connection_close", "client_connection_end",
 	"client_teardown", "client_teardown_async"
@@ -181,6 +182,22 @@ client_request_to_cerver = lib_function (
 
 	Returns:
 		0 when the response was handled, 1 on error.
+	"""
+)
+
+client_request_cerver_stats = lib_function (
+	"client_request_cerver_stats", [c_void_p, c_void_p], c_uint,
+	"""Asks the cerver of a connection for its stats.
+
+	The answer triggers CLIENT_EVENT_CERVER_STATS with the CerverStatsSummary as the response data of the
+	event data; a cerver without cerver_set_stats_requests () does not answer.
+
+	Args:
+		client: The client, already connected.
+		connection: The connection to the cerver.
+
+	Returns:
+		0 when the request was sent, 1 on error.
 	"""
 )
 

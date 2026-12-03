@@ -7,7 +7,7 @@ TypeError, so a temporary C thunk is never left behind.
 
 from ctypes import CFUNCTYPE, POINTER, Structure
 from ctypes import c_void_p, c_char_p, c_bool, c_int, c_long
-from ctypes import c_uint, c_uint8, c_uint16, c_uint32, c_size_t
+from ctypes import c_uint, c_uint8, c_uint16, c_uint32, c_uint64, c_size_t
 from typing import TypeAlias
 
 from ..lib import lib_function
@@ -37,6 +37,7 @@ __all__ = [
 	"CERVER_INFO_NAME_SIZE", "CERVER_INFO_ALIAS_SIZE", "CERVER_INFO_WELCOME_SIZE",
 	"CERVER_POLL_MIN_FDS", "CERVER_REQUEST_STATS_SIZE", "CERVER_REQUEST_HANDLERS_MAX",
 	"RequestStats", "RequestStatsPointer",
+	"CERVER_STATS_SUMMARY_VERSION", "CerverStatsSummary", "CerverStatsSummaryPointer",
 	"cerver_get_request_stats", "cerver_request_stats_print",
 	"cerver_set_poll_fds", "cerver_set_on_hold_poll_fds",
 	"cerver_set_request_handler", "cerver_set_auth_schema",
@@ -54,6 +55,8 @@ __all__ = [
 	"cerver_set_receive_buffer_size", "cerver_set_reusable_address_flags",
 	"cerver_set_reusable_port", "cerver_set_bind_address", "cerver_set_ipv6_only",
 	"cerver_is_running", "cerver_set_ignore_sigpipe", "cerver_set_cerver_data",
+	"CERVER_DEFAULT_STATS_REQUESTS", "CERVER_DEFAULT_RECEIVE_RESYNC",
+	"cerver_set_stats_requests", "cerver_set_receive_resync",
 	"cerver_set_thpool_n_threads", "cerver_set_thpool_queue_size",
 	"cerver_set_send_timeout", "cerver_set_sockets_pool_init",
 	"cerver_set_inactive_clients", "cerver_set_handler_type",
@@ -162,6 +165,39 @@ class RequestStats (Structure):
 	]
 
 RequestStatsPointer: TypeAlias = POINTER (RequestStats) # type: ignore
+
+# the version of the schema cerver_stats_summary_schema
+CERVER_STATS_SUMMARY_VERSION = 1
+
+class CerverStatsSummary (Structure):
+	"""The stats that a cerver sends to a client that asked for them, ``CerverStatsSummary``.
+
+	It is the response data of CLIENT_EVENT_CERVER_STATS (client_request_cerver_stats ()), decoded with
+	the schema cerver_stats_summary_schema.
+
+	Attributes:
+		uptime: The seconds since the cerver started.
+		connected_clients: The clients connected now.
+		active_connections: The connections active now.
+		total_clients: The clients that ever connected.
+		received_packets: The packets that the cerver received.
+		received_bytes: The bytes that the cerver received.
+		sent_packets: The packets that the cerver sent.
+		sent_bytes: The bytes that the cerver sent.
+	"""
+
+	_fields_ = [
+		("uptime", c_uint64),
+		("connected_clients", c_uint64),
+		("active_connections", c_uint64),
+		("total_clients", c_uint64),
+		("received_packets", c_uint64),
+		("received_bytes", c_uint64),
+		("sent_packets", c_uint64),
+		("sent_bytes", c_uint64)
+	]
+
+CerverStatsSummaryPointer: TypeAlias = POINTER (CerverStatsSummary) # type: ignore
 
 CERVER_INFO_NAME_SIZE = 128
 CERVER_INFO_ALIAS_SIZE = 32
@@ -436,6 +472,38 @@ cerver_set_ignore_sigpipe = lib_function (
 	Args:
 		cerver: The cerver.
 		value: True (CERVER_DEFAULT_IGNORE_SIGPIPE) to ignore it.
+	"""
+)
+
+# a cerver does not answer the stats requests of its clients by default
+CERVER_DEFAULT_STATS_REQUESTS = False
+
+# a corrupted stream closes its connection by default
+CERVER_DEFAULT_RECEIVE_RESYNC = False
+
+cerver_set_stats_requests = lib_function (
+	"cerver_set_stats_requests", [c_void_p, c_bool], None,
+	"""Sets if the cerver answers the stats requests of its clients (client_request_cerver_stats ()).
+
+	The answer is a CERVER_PACKET_TYPE_STATS packet with a CerverStatsSummary; a connection on hold never
+	gets it, and a cerver without the option ignores the request.
+
+	Args:
+		cerver: The cerver.
+		value: True to answer them, the default is CERVER_DEFAULT_STATS_REQUESTS.
+	"""
+)
+
+cerver_set_receive_resync = lib_function (
+	"cerver_set_receive_resync", [c_void_p, c_bool], None,
+	"""Sets if a corrupted stream of a client continues at its next valid header instead of closing.
+
+	The bad bytes count as one bad packet, and the connection is closed when the received buffer has no
+	valid header; only for peers that send cerver packets.
+
+	Args:
+		cerver: The cerver.
+		value: True to resync, the default is CERVER_DEFAULT_RECEIVE_RESYNC.
 	"""
 )
 
