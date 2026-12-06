@@ -16,7 +16,9 @@ from cerver.client import client_set_app_handlers, client_teardown, client_event
 from cerver.client import client_connection_end, CLIENT_EVENT_CONNECTED
 from cerver.client import client_event_register, client_event_data_delete, ClientEventDataPointer
 from cerver.client import ClientEventWork, CLIENT_EVENT_CERVER_STATS, client_request_cerver_stats
+from cerver.client import client_request_cerver_stats_with_fields
 from cerver.core import CerverStatsSummaryPointer
+from cerver.core import CERVER_STATS_FIELD_CONNECTED_CLIENTS, CERVER_STATS_FIELD_RECEIVED_PACKETS
 from cerver.core import connection_get_state, connection_state_string
 from cerver.core import CONNECTION_STATE_READY, CONNECTION_STATE_WORKING
 from cerver.core import Packet, PACKET_TYPE_APP, packet_send_data, packet_data
@@ -112,14 +114,17 @@ class StatsClient (EchoClient):
 			event_data = cast (event_data_ptr, ClientEventDataPointer).contents
 			summary = cast (event_data.response_data, CerverStatsSummaryPointer).contents
 			with self.stats_received:
-				self.stats.append ((summary.connected_clients, summary.received_packets))
+				self.stats.append ((summary.connected_clients, summary.received_packets, summary.total_clients))
 				self.stats_received.notify_all ()
 
 		finally:
 			client_event_data_delete (event_data_ptr)
 
-	def request_stats (self) -> int:
-		return client_request_cerver_stats (self.client, self.connection)
+	def request_stats (self, fields = None) -> int:
+		if (fields is None):
+			return client_request_cerver_stats (self.client, self.connection)
+
+		return client_request_cerver_stats_with_fields (self.client, self.connection, fields)
 
 	def wait_stats (self, seconds: float) -> bool:
 		with self.stats_received:
@@ -162,7 +167,7 @@ def test_echo (transport, address, protocol):
 
 		assert stop (server) == 0, output (server)
 
-def stats_exchange (address: str, arguments: list, seconds: float) -> list:
+def stats_exchange (address: str, arguments: list, seconds: float, fields = None) -> list:
 	"""Sends the messages to an echo cerver, asks for its stats and returns the summaries received."""
 	server = start (["python3", "-u", str (ECHO_SCRIPT), "tcp", address, str (ECHO_PORT)] + arguments)
 
@@ -178,7 +183,7 @@ def stats_exchange (address: str, arguments: list, seconds: float) -> list:
 
 		assert client.wait_answers (len (MESSAGES)), f"answers {client.answers}\n{output (server)}"
 
-		assert client.request_stats () == 0
+		assert client.request_stats (fields) == 0
 		client.wait_stats (seconds)
 
 		return list (client.stats)
@@ -194,9 +199,22 @@ def test_stats_requests (address):
 	stats = stats_exchange (address, [STATS_ARGUMENT], ANSWER_SECONDS)
 
 	assert len (stats) == 1
-	connected_clients, received_packets = stats[0]
+	connected_clients, received_packets, total_clients = stats[0]
 	assert connected_clients == 1
 	assert received_packets >= len (MESSAGES)
+	assert total_clients >= 1
+
+# the fields that were not asked for come in 0 (since 1.1.7)
+@pytest.mark.parametrize ("address", TCP_ADDRESSES)
+def test_stats_requests_fields (address):
+	fields = CERVER_STATS_FIELD_CONNECTED_CLIENTS | CERVER_STATS_FIELD_RECEIVED_PACKETS
+	stats = stats_exchange (address, [STATS_ARGUMENT], ANSWER_SECONDS, fields)
+
+	assert len (stats) == 1
+	connected_clients, received_packets, total_clients = stats[0]
+	assert connected_clients == 1
+	assert received_packets >= len (MESSAGES)
+	assert total_clients == 0
 
 @pytest.mark.parametrize ("address", TCP_ADDRESSES)
 def test_stats_requests_disabled (address):
