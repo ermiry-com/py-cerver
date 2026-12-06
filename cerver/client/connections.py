@@ -1,6 +1,6 @@
 """The connections of a client to a cerver: creation, connect, start, requests, receive and end."""
 
-from ctypes import c_int, c_bool, c_char_p, c_void_p, c_uint, c_uint8, c_uint16
+from ctypes import c_int, c_bool, c_char_p, c_void_p, c_uint, c_uint8, c_uint16, c_uint64
 
 from ..lib import lib_function
 
@@ -14,7 +14,7 @@ __all__ = [
 	"client_connect_to_cerver_async",
 	"client_connection_start", "client_connect_and_start", "client_connect_and_start_async",
 	"client_request_to_cerver", "client_request_to_cerver_async", "client_requests_wait",
-	"client_request_cerver_stats",
+	"client_request_cerver_stats", "client_request_cerver_stats_with_fields",
 	"client_receive",
 	"client_connection_stop", "client_connection_close", "client_connection_end",
 	"client_teardown", "client_teardown_async"
@@ -195,6 +195,24 @@ client_request_cerver_stats = lib_function (
 	Args:
 		client: The client, already connected.
 		connection: The connection to the cerver.
+
+	Returns:
+		0 when the request was sent, 1 on error.
+	"""
+)
+
+client_request_cerver_stats_with_fields = lib_function (
+	"client_request_cerver_stats_with_fields", [c_void_p, c_void_p, c_uint64], c_uint,
+	"""Asks the cerver of a connection for some fields of its stats (since 1.1.7).
+
+	The request carries a CerverStatsRequest with the CERVER_STATS_FIELD_* bits of the fields; the
+	CerverStatsSummary of CLIENT_EVENT_CERVER_STATS has the fields that were not asked for in 0. A cerver of
+	cerver 1.9.3 / 2.0b-80 answers every field.
+
+	Args:
+		client: The client, already connected.
+		connection: The connection to the cerver.
+		fields: The CERVER_STATS_FIELD_* bits, CERVER_STATS_FIELD_ALL for every one.
 
 	Returns:
 		0 when the request was sent, 1 on error.

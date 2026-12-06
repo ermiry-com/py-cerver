@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.1.7 | 2.0b-81 or newer | 3.10 to 3.14 |
 | 1.1.6 | 2.0b-80 or newer | 3.10 to 3.14 |
 | 1.1.5 | 2.0b-77 or newer | 3.10 to 3.14 |
 | 1.1.4 | 2.0b-76 or newer | 3.10 to 3.14 |
