@@ -12,7 +12,8 @@ __all__ = [
 	"http_response_send_file_generate",
 	"http_response_render_text",
 	"http_response_handle_video", "http_response_handle_video_generate_variadic",
-	"http_response_handle_video_generate"
+	"http_response_handle_video_generate",
+	"http_cerver_set_video_chunk_size"
 ]
 
 HTTP_RESPONSE_FILE_CHUNK_SIZE = 2097152
@@ -77,6 +78,17 @@ http_response_render_text = lib_function (
 
 	Returns:
 		0 on success, 1 on error.
+	"""
+)
+
+http_cerver_set_video_chunk_size = lib_function (
+	"http_cerver_set_video_chunk_size", [c_void_p, c_size_t], None,
+	"""Sets the most bytes that http_response_handle_video () sends for a range without an end
+	(bytes=N-), cerver 2.0b-82 (#376).
+
+	Args:
+		http_cerver: The HttpCerver.
+		chunk_size: The bytes, 0 restores the default, HTTP_RESPONSE_VIDEO_CHUNK_SIZE.
 	"""
 )
 

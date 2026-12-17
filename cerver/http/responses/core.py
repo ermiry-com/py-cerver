@@ -19,6 +19,7 @@ __all__ = [
 	"http_response_add_json_headers", "http_response_add_content_range_header",
 	"http_response_add_video_headers",
 	"http_response_add_cors_header", "http_response_add_cors_header_from_origin",
+	"http_response_add_whitelist_cors_header_from_cerver",
 	"http_response_add_whitelist_cors_header", "http_response_add_whitelist_cors_header_from_origin",
 	"http_response_add_whitelist_cors_header_from_request",
 	"http_response_add_cors_allow_credentials_header", "http_response_add_cors_allow_methods_header",
@@ -211,9 +212,27 @@ http_response_add_cors_header_from_origin = lib_function (
 	"""
 )
 
+http_response_add_whitelist_cors_header_from_cerver = lib_function (
+	"http_response_add_whitelist_cors_header_from_cerver", [c_void_p, c_void_p, c_char_p], c_uint8,
+	"""Adds an Access-Control-Allow-Origin header only if the domain is in the whitelist of an
+	HTTP cerver, cerver 2.0b-82. The HTTP cerver must stay alive while it is called.
+
+	Args:
+		response: The HttpResponse.
+		http_cerver: The HttpCerver whose whitelist is used, usually the one that sends the response.
+		domain: The domain, as bytes.
+
+	Returns:
+		0 on success, 1 on error.
+	"""
+)
+
 http_response_add_whitelist_cors_header = lib_function (
 	"http_response_add_whitelist_cors_header", [c_void_p, c_char_p], c_uint8,
 	"""Adds an Access-Control-Allow-Origin header only if the domain is in the whitelist.
+
+	Deprecated since cerver 2.0b-82: it takes the whitelist of the first HTTP cerver that is alive,
+	use http_response_add_whitelist_cors_header_from_cerver () or ..._from_request ().
 
 	Args:
 		response: The HttpResponse.
@@ -227,6 +246,8 @@ http_response_add_whitelist_cors_header = lib_function (
 http_response_add_whitelist_cors_header_from_origin = lib_function (
 	"http_response_add_whitelist_cors_header_from_origin", [c_void_p, c_void_p], c_uint8,
 	"""Works like http_response_add_whitelist_cors_header () with an HttpOrigin.
+
+	Deprecated since cerver 2.0b-82, like http_response_add_whitelist_cors_header ().
 
 	Args:
 		response: The HttpResponse.

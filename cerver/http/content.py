@@ -81,6 +81,8 @@ HTTP_CONTENT_TYPE_ZIP = 70
 HTTP_CONTENT_TYPE_3GP = 71
 HTTP_CONTENT_TYPE_3G2 = 72
 HTTP_CONTENT_TYPE_7Z = 73
+HTTP_CONTENT_TYPE_MOV = 74
+HTTP_CONTENT_TYPE_MKV = 75
 
 http_content_type_extension = lib_function (
 	"http_content_type_extension", [ContentType], c_char_p,
