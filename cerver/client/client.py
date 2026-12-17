@@ -20,6 +20,7 @@ __all__ = [
 	"client_get_data", "client_set_data",
 	"client_set_app_handlers", "client_set_custom_handler",
 	"client_set_max_received_packet_size", "client_set_check_packets", "client_set_max_bad_packets",
+	"CLIENT_DEFAULT_RECEIVE_RESYNC", "client_set_receive_resync",
 	"client_comparator_client_id", "client_comparator_session_id",
 	"client_is_running",
 	"client_handler_error_to_string", "client_handler_error_description",
@@ -194,6 +195,19 @@ client_set_max_bad_packets = lib_function (
 	Args:
 		client: The client.
 		max_bad_packets: The number of bad packets, 0 disables the limit.
+	"""
+)
+
+# a corrupted stream closes its connection by default
+CLIENT_DEFAULT_RECEIVE_RESYNC = False
+
+client_set_receive_resync = lib_function (
+	"client_set_receive_resync", [c_void_p, c_bool], None,
+	"""Sets if a corrupted stream from a cerver continues at its next valid header instead of closing.
+
+	Args:
+		client: The client.
+		value: True to resync, the default is CLIENT_DEFAULT_RECEIVE_RESYNC.
 	"""
 )
 
