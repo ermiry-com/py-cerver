@@ -3,6 +3,12 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-10 (from 1.2b-9)
+
+1.2b-10 binds cerver 2.1b-23, TLS in the event loop (its list is in the `incompatibilities.md` of cerver, «2.1b-23»).
+No name changes: a cerver with `CERVER_HANDLER_TYPE_EVENTS` takes its TLS (`cerver_set_tls` returns 0, it returned 1
+with the 2.1b-22), and the loop runs its handshakes without a thread.
+
 ## 1.2b-9 (from 1.2b-8)
 
 1.2b-9 binds cerver 2.1b-22, TLS over threads and in the clients (its list is in the `incompatibilities.md` of

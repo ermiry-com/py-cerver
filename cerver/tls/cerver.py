@@ -14,7 +14,7 @@ __all__ = [
 cerver_set_tls = lib_function (
 	"cerver_set_tls", [c_void_p, c_void_p], c_uint8,
 	"""Sets the TLS of a TCP cerver that has not started; the cerver takes the settings, also when
-	it fails. A cerver with CERVER_HANDLER_TYPE_EVENTS can not have TLS yet.
+	it fails. A cerver with CERVER_HANDLER_TYPE_EVENTS runs its handshakes in its event loops (cerver 2.1b-23).
 
 	Returns:
 		0 when the cerver uses TLS; the certificates are validated by cerver_start ().

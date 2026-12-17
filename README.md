@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2b-10 | 2.1b-23 or newer of the nightly line | 3.10 to 3.14 |
 | 1.2b-9 | 2.1b-22 or newer of the nightly line | 3.10 to 3.14 |
 | 1.2b-8 | 2.1b-21 of the nightly line | 3.10 to 3.14 |
 | 1.2b-7 | 2.1b-20 of the nightly line | 3.10 to 3.14 |

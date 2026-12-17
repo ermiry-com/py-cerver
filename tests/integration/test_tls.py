@@ -1,5 +1,5 @@
 """TLS of a real cerver and client (cerver 2.1b-22): the settings are taken by their owner, a cerver
-with certificates that do not validate never starts, and a cerver with an event loop has no TLS yet.
+with certificates that do not validate never starts, and a cerver with an event loop has TLS (cerver 2.1b-23).
 """
 
 import ctypes
@@ -68,12 +68,13 @@ class TestTlsCerver:
 
 		cerver_teardown (cerver)
 
-	def test_cerver_with_an_event_loop_has_no_tls (self):
+	# since cerver 2.1b-23 the event loop runs the handshakes
+	def test_cerver_with_an_event_loop_has_tls (self):
 		cerver = cerver_create_web (CERVER_NAME, CERVER_PORT, CERVER_CONNECTION_QUEUE)
 		cerver_set_handler_type (cerver, CERVER_HANDLER_TYPE_EVENTS)
 
-		assert cerver_set_tls (cerver, _settings ()) == 1
-		assert not cerver_has_tls (cerver)
+		assert cerver_set_tls (cerver, _settings ()) == 0
+		assert cerver_has_tls (cerver)
 
 		cerver_teardown (cerver)
 
