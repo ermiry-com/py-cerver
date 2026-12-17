@@ -3,6 +3,24 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.8 (from 1.1.7)
+
+1.1.8 binds cerver 2.0b-82 (its list is in the `incompatibilities.md` of cerver, «2.0b-82»). pycerver does not
+mirror `MultiPart` (it takes it as a pointer), so its new layout does not change the bindings.
+
+- **The filename and the value of a part are whole:** cerver 2.0b-82 cut them at 255 bytes, and a long `name` or
+  `filename` arrived cut; the name of a saved file is shortened to `HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE`, keeping an
+  extension of up to `HTTP_MULTI_PART_SAVED_EXTENSION_MAX_SIZE` bytes. The params of the `Content-Disposition` follow
+  the `quoted-string`: a value between apostrophes keeps them.
+- **New:** `http_multi_part_get_original_filename ()` and `_len ()`, and the key `"client"` of
+  `http_multi_part_get_file ()` with the filename as the client sent it (`"original"` is still the sanitized one).
+- **New:** `HTTP_CONTENT_TYPE_MOV` and `HTTP_CONTENT_TYPE_MKV`, `http_cerver_set_video_chunk_size ()` and
+  `http_response_add_whitelist_cors_header_from_cerver ()`; `http_response_add_whitelist_cors_header ()` and
+  `_from_origin ()` are deprecated in cerver.
+- **`HTTP_MULTI_PART_FILENAME_SIZE` and `HTTP_MULTI_PART_VALUE_SIZE` are deprecated:** cerver does not use them.
+- **1.1.8 needs 2.0b-82:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`.
+
 ## 1.1.7 (from 1.1.6)
 
 1.1.7 binds cerver 2.0b-81 (its list is in the `incompatibilities.md` of cerver, «2.0b-81»). Only additions: no
