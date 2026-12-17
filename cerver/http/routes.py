@@ -14,6 +14,7 @@ __all__ = [
 	"HTTP_ROUTE_MODIFIER_NONE", "HTTP_ROUTE_MODIFIER_MULTI_PART", "HTTP_ROUTE_MODIFIER_WEB_SOCKET",
 	"HttpRouteAuthType",
 	"HTTP_ROUTE_AUTH_TYPE_NONE", "HTTP_ROUTE_AUTH_TYPE_BEARER", "HTTP_ROUTE_AUTH_TYPE_CUSTOM",
+	"HTTP_ROUTE_AUTH_TYPE_CERTIFICATE",
 	"HttpHandler", "HttpAuthenticationHandler",
 	"HttpDecodeData", "HttpDeleteDecoded", "RouteDeleteCustom",
 	"http_route_modifier_to_string", "http_route_modifier_description",
@@ -46,6 +47,8 @@ HttpRouteAuthType: TypeAlias = c_int # type: ignore
 HTTP_ROUTE_AUTH_TYPE_NONE = 0
 HTTP_ROUTE_AUTH_TYPE_BEARER = 1
 HTTP_ROUTE_AUTH_TYPE_CUSTOM = 2
+# the client presents a certificate of TLS that verifies (mTLS), since cerver 2.1b-22
+HTTP_ROUTE_AUTH_TYPE_CERTIFICATE = 3
 
 # void (*) (const HttpReceive *, const HttpRequest *), the handler of a route
 HttpHandler: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore

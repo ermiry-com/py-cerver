@@ -7,6 +7,8 @@ from ...lib import lib_function
 
 from ...types.string import StringPointer
 
+from ...tls.tls import TlsCertificatePointer
+
 from ..content import ContentType
 from ..headers import HttpHeaderType
 from ..utils import BytesRangePointer
@@ -27,7 +29,8 @@ __all__ = [
 	"http_request_set_delete_decoded_data", "http_request_set_default_delete_decoded_data",
 	"http_request_get_custom_data", "http_request_set_custom_data",
 	"http_request_set_delete_custom_data", "http_request_set_default_delete_custom_data",
-	"http_request_headers_print", "http_request_headers_print_full"
+	"http_request_headers_print", "http_request_headers_print_full",
+	"http_request_get_client_certificate"
 ]
 
 HTTP_REQUEST_ID_LENGTH = 64
@@ -88,6 +91,16 @@ http_request_get_id = lib_function (
 
 	Returns:
 		The id, as bytes, b"" when the requests are not identified.
+	"""
+)
+
+http_request_get_client_certificate = lib_function (
+	"http_request_get_client_certificate", [c_void_p], TlsCertificatePointer,
+	"""Returns the certificate of TLS that the client presented and that verified (mTLS), owned by the
+	connection; a NULL pointer without one (since cerver 2.1b-22).
+
+	Args:
+		http_request: The request.
 	"""
 )
 

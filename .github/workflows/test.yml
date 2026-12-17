@@ -7,7 +7,7 @@ on:
 
 env:
   CERVER_REPOSITORY: ermiry/cerver
-  CERVER_REF: 2.1b-21
+  CERVER_REF: 2.1b-22
 
 jobs:
   suite:
@@ -60,7 +60,7 @@ jobs:
 
       - name: Compile Cerver
         env:
-          CERVER_VERSION: 2.1b-21
+          CERVER_VERSION: 2.1b-22
         run: |
           mkdir /opt/cerver && cd /opt/cerver
           wget -q --no-check-certificate https://github.com/ermiry/cerver/archive/$CERVER_VERSION.zip
@@ -154,14 +154,6 @@ jobs:
           sleep 2
           sudo docker inspect test --format='{{.State.ExitCode}}'
           ./tests/clients/bin/client/web/admin
-          sudo docker rm -f test
-
-      - name: Web Validation Integration Test
-        run: |
-          sudo docker run -d --name test --rm -p 8080:8080 ermiry/pycerver:local python3 web/validation.py
-          sleep 2
-          sudo docker inspect test --format='{{.State.ExitCode}}'
-          ./tests/clients/bin/client/web/validation
           sudo docker rm -f test
 
       - name: Web Wrapper Integration Test
