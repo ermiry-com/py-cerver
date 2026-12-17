@@ -1,12 +1,11 @@
 ## General
-- Binding cerver 2.1b-23 in the Dockerfiles of all the images
-- Binding cerver 2.1b-23 in the CIs & the script of the install
-- Running the validation integration tests again with 2.1b-23
-- Added the Beta 1.2b-10 changes to the incompatibility file
+- Binding cerver 2.1b-24 in all the Dockerfiles with its libcurl
+- Binding cerver 2.1b-24 in the CIs & the installs with libcurl
+- Added the Beta 1.2b-11 changes to the incompatibility files
 
 ## Bindings
-- Documented that the cervers of event loops take their TLS
+- Bound the remote authentication of a request & its structs
 
 ## Tests
-- Expecting the closed state again of each client that closes
-- Testing that a cerver with its event loops takes its own TLS
+- Testing the structs & the constants of the remote requests
+- Added the tests of the bindings of remote authentications
