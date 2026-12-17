@@ -3,6 +3,19 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-14 (from 1.2b-13)
+
+1.2b-14 binds cerver 2.1b-27, the sync with the core of the 2.0b-81 (its list is in the `incompatibilities.md` of
+cerver, «2.1b-27»). Only additions, the ones of pycerver 1.1.6 and 1.1.7 of the stable line:
+
+- **New:** `cerver_set_stats_requests ()`, `client_request_cerver_stats ()` and
+  `client_request_cerver_stats_with_fields ()`, with `CERVER_PACKET_TYPE_STATS`, the `CerverStatsSummary` of
+  `CLIENT_EVENT_CERVER_STATS`, the `CerverStatsRequest` and the `CERVER_STATS_FIELD_*` bits;
+  `cerver_set_receive_resync ()` and `client_set_receive_resync ()`. All are off by default.
+- **The setters of the data of cerver release what they replace** (cerver 2.1b-27).
+- **1.2b-14 needs 2.1b-27:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`.
+
 ## 1.2b-13 (from 1.2b-12)
 
 1.2b-13 binds cerver 2.1b-26, HTTP/2 (its list is in the `incompatibilities.md` of cerver, «2.1b-26»). No name of
