@@ -8,7 +8,7 @@ sources (`CERVER_DIR`, the `http` line), and the working tree of the package is 
 |---|---|
 | `unit/` | Every module imports; every binding agrees with its prototype in the headers of cerver (arguments, widths, result, no private function, the coverage of the public API); every constant and every mirrored struct agrees with C (`probe/`); the validators, the readers of a request, the log, files, network, threads, the callbacks, hypothesis |
 | `integration/` | A real web cerver created and configured, never started: the groups and their decorators, typed params, middleware, registration errors, the settings, the metrics |
-| `e2e/` | `e2e/server.py` (the features of HTTP), `e2e/run.py` (`cerver_run ()`), `e2e/echo.py` with a client of pycerver over TCP and UDP in IPv4 and `::1`, the servers of `legacy/` with their C clients and with their Python equivalents |
+| `e2e/` | `e2e/server.py` (the features of HTTP), `e2e/run.py` (`cerver_run ()`), `e2e/echo.py` with a client of pycerver over TCP and UDP in IPv4 and `::1`, `e2e/authentication.py` with the remote authentication against `e2e/service.py`, the servers of `legacy/` with their C clients and with their Python equivalents |
 | `legacy/` | The servers of the first routes API, `web/` and `cerver/ping.py`, started from this directory |
 | `clients/` | The C clients of the legacy servers (libcurl), compiled in the image by the `makefile` of the root |
 | `probe/` | A C program compiled in the image that prints the constants and the layouts of the structs of cerver |

@@ -13,7 +13,7 @@ from ..content import ContentType
 from ..headers import HttpHeaderType
 from ..utils import BytesRangePointer
 
-from .methods import RequestMethod
+from .methods import HttpRequestMethod
 
 __all__ = [
 	"HTTP_REQUEST_ID_LENGTH", "HTTP_REQUEST_ID_SIZE", "HTTP_REQUEST_CLIENT_IP_SIZE",
@@ -71,7 +71,7 @@ http_request_create = lib_function (
 )
 
 http_request_get_method = lib_function (
-	"http_request_get_method", [c_void_p], RequestMethod,
+	"http_request_get_method", [c_void_p], HttpRequestMethod,
 	"""Returns the method of the request.
 
 	Args:

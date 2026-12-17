@@ -3,6 +3,20 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-12 (from 1.2b-11)
+
+1.2b-12 binds cerver 2.1b-25 (its list is in the `incompatibilities.md` of cerver, «2.1b-25»). No exported symbol
+changes, and only one name of pycerver:
+
+- **`RequestMethod` is now `HttpRequestMethod`** (`cerver.http`), like the type of C: the type of the method of a
+  request, of a route, of an endpoint and of a remote authentication. Its values (`REQUEST_METHOD_GET`, ...) and its
+  functions keep their names, so only the code that names the type changes.
+- `client_connect_to_cerver` returns 1 when the info of the cerver can not be read, and the connection stays
+  registered to the client; `client_request_to_cerver` and `client_request_to_cerver_async` keep the connection in
+  the same way when its response can not be read.
+- A request with a minor version above 1 (`HTTP/1.2`) is served as HTTP/1.1, it was answered with 400.
+- With threads, `http_auth_request` keeps the connection of each thread to the service between its requests.
+
 ## 1.2b-11 (from 1.2b-10)
 
 1.2b-11 binds cerver 2.1b-24, the remote authentication (its list is in the `incompatibilities.md` of cerver,
