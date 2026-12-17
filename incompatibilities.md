@@ -3,6 +3,27 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-13 (from 1.2b-12)
+
+1.2b-13 binds cerver 2.1b-26, HTTP/2 (its list is in the `incompatibilities.md` of cerver, «2.1b-26»). No name of
+pycerver changes or goes away, and a service that does not call `http_cerver_set_http2` answers the same bytes:
+
+- **`cerver.http.http2` is new**, and `cerver.http` exports its names: `http_cerver_set_http2`, `Http2Settings`,
+  `Http2Stats` and the helpers `http2_settings` and `http2_stats`, and the layers of cerver (the `http2_*` functions
+  of the frames, the streams, HPACK, the Huffman code, the fields and the writer of the bridge, with the helpers
+  `huffman_encode`, `huffman_decode`, `hpack_encode` and `hpack_decode`). A module that does
+  `from cerver.http import *` gets these names too.
+- **A cerver with `CERVER_HANDLER_TYPE_EVENTS` that serves HTTP/2 does not start**: `cerver_run` returns an error.
+  Neither does a web cerver with TLS whose own ALPN (`tls_settings_set_alpn`) offers `h2` without
+  `http_cerver_set_http2`.
+- A web cerver with TLS that serves HTTP/2 and has no ALPN of its own offers `h2,http/1.1`, it offered `http/1.1`.
+- The handler of a request of HTTP/2 gets it as one of HTTP/1.1, whole in memory up to
+  `Http2Settings.max_request_size` (a larger one is a 413), and without its trailers.
+- `http_response_stream_end_with_trailers` is new (`cerver.http`): it ends a stream with trailers, after the last
+  chunk in HTTP/1.1 and as the header block that ends the stream in HTTP/2.
+- `HttpCerver` and `HttpReceive` are larger in C, pycerver does not mirror them. A libcerver older than the 2.1b-26
+  fails the import of `cerver`: its symbols of HTTP/2 are missing.
+
 ## 1.2b-12 (from 1.2b-11)
 
 1.2b-12 binds cerver 2.1b-25 (its list is in the `incompatibilities.md` of cerver, «2.1b-25»). No exported symbol

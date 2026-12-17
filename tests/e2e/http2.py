@@ -1,0 +1,138 @@
+"""A web server of the e2e tier that serves HTTP/2 (cerver 2.1b-26), started by the tests as a subprocess.
+
+Its HttpCerver serves HTTP/2 with http_cerver_set_http2 (): without TLS it takes the connections that start with
+the preface of HTTP/2 (prior knowledge), and the ones of HTTP/1.1 on the same port. Its handlers are the ones of
+HTTP/1.1, the request of a stream is given to them as one of HTTP/1.1:
+
+- GET /api/h2/hello answers JSON
+- POST /api/h2/echo answers the body that it got and its length
+- GET /api/h2/trailers streams its body in pieces and ends it with trailers
+- GET /api/h2/stats answers the stats of HTTP/2 of the cerver
+
+Only the threads of a cerver serve HTTP/2: with CERVER_TEST_HANDLER=events the cerver does not start, and the
+process exits with an error.
+
+Usage: http2.py <port> [http1], http1 for the same server without HTTP/2
+"""
+
+import sys
+import zlib
+from ctypes import c_void_p
+
+from cerver import cerver_create_web, cerver_run, cerver_set_handler_type
+from cerver import cerver_set_reusable_address_flags, cerver_set_thpool_n_threads
+from cerver.http import HTTP_CONTENT_TYPE_TXT, HTTP_STATUS_OK
+from cerver.http import http_cerver_get, http_cerver_set_not_found_handler
+from cerver.http import http_cerver_set_http2, http_cerver_set_http2_settings
+from cerver.http import http2_settings, http2_stats
+from cerver.http import http_request_get_body
+from cerver.http import http_response_add_content_type_header, http_response_get, http_response_return
+from cerver.http import http_response_header_add_with_name, http_response_set_status
+from cerver.http import http_response_stream_begin, http_response_stream_end_with_trailers
+from cerver.http import http_response_stream_write
+from cerver.http import http_send_response
+from cerver.http.decorators import HttpGroup
+from cerver.types.string import string_bytes
+
+from handler import handler_type
+from handler import keep_alive_configure
+
+HTTP2_NAME = b"pycerver-http2"
+HTTP2_THREADS = 4
+HTTP2_CONNECTION_QUEUE = 16
+
+# the argument of the same server without HTTP/2
+HTTP1_ARGUMENT = "http1"
+
+# the streams of a connection, less than the default so the settings of the cerver are the ones that it sends
+HTTP2_MAX_CONCURRENT_STREAMS = 32
+
+STREAM_PIECES = [b"first piece\n", b"second piece\n", b"last piece\n"]
+
+TRAILER_HEADER = b"Trailer"
+CHECKSUM_HEADER = b"X-Checksum"
+STATUS_HEADER = b"X-Stream-Status"
+STATUS_VALUE = b"complete"
+
+CHECKSUM_FORMAT = "{:08x}"
+
+def _checksum () -> bytes:
+	"""The checksum of the pieces of the stream, that is only sent after them."""
+	return CHECKSUM_FORMAT.format (zlib.crc32 (b"".join (STREAM_PIECES))).encode ("utf-8")
+
+def _trailers_send (http_receive) -> int:
+	"""Ends the stream with its checksum and its status as trailers."""
+	trailers = http_response_get ()
+	http_response_header_add_with_name (trailers, CHECKSUM_HEADER, _checksum ())
+	http_response_header_add_with_name (trailers, STATUS_HEADER, STATUS_VALUE)
+
+	result = http_response_stream_end_with_trailers (http_receive, trailers)
+	http_response_return (trailers)
+
+	return result
+
+def _stream (http_receive) -> None:
+	"""A body in pieces, whose response names its trailers."""
+	response = http_response_get ()
+	http_response_set_status (response, HTTP_STATUS_OK)
+	http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_TXT)
+	http_response_header_add_with_name (response, TRAILER_HEADER, CHECKSUM_HEADER + b", " + STATUS_HEADER)
+
+	if (not http_response_stream_begin (http_receive, response)):
+		for piece in STREAM_PIECES:
+			http_response_stream_write (http_receive, piece, len (piece))
+
+		_trailers_send (http_receive)
+
+	http_response_return (response)
+
+def _stats (http_cerver: c_void_p) -> dict:
+	stats = http2_stats (http_cerver)
+
+	return {name: getattr (stats, name) for name, _ in type (stats)._fields_}
+
+def _routes (http_cerver: c_void_p) -> None:
+	group = HttpGroup.create (http_cerver, "api/h2")
+
+	@group.get ("hello")
+	def hello_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"msg": "Hello from HTTP/2!"})
+
+	@group.post ("echo")
+	def echo_handler (http_receive, request):
+		body = string_bytes (http_request_get_body (request)) or b""
+		http_send_response (http_receive, HTTP_STATUS_OK, {"body": body.decode ("utf-8"), "length": len (body)})
+
+	@group.get ("trailers")
+	def trailers_handler (http_receive, request):
+		_stream (http_receive)
+
+	@group.get ("stats")
+	def stats_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, _stats (http_cerver))
+
+def _http2 (http_cerver: c_void_p) -> int:
+	"""Serves HTTP/2 with the default settings, and less streams in a connection."""
+	settings = http2_settings ()
+	settings.max_concurrent_streams = HTTP2_MAX_CONCURRENT_STREAMS
+
+	return http_cerver_set_http2 (http_cerver, True) | http_cerver_set_http2_settings (http_cerver, settings)
+
+def main (port: int, http2: bool) -> int:
+	cerver = cerver_create_web (HTTP2_NAME, port, HTTP2_CONNECTION_QUEUE)
+	cerver_set_handler_type (cerver, handler_type ())
+	cerver_set_thpool_n_threads (cerver, HTTP2_THREADS)
+	cerver_set_reusable_address_flags (cerver, True)
+
+	http_cerver = http_cerver_get (cerver)
+	keep_alive_configure (http_cerver)
+	http_cerver_set_not_found_handler (http_cerver)
+
+	_routes (http_cerver)
+
+	failed = _http2 (http_cerver) if (http2) else 0
+
+	return failed or cerver_run (cerver)
+
+if __name__ == "__main__":
+	sys.exit (main (int (sys.argv[1]), sys.argv[2:] != [HTTP1_ARGUMENT]))
