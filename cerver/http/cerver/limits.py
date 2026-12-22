@@ -160,7 +160,7 @@ http_cerver_set_max_url_size = lib_function (
 
 	Args:
 		http_cerver: The HttpCerver.
-		max_url_size: The size in bytes, 0 disables the limit.
+		max_url_size: The size in bytes, 0 sets the default (2^13), the limit is always active.
 	"""
 )
 
@@ -170,7 +170,7 @@ http_cerver_set_max_header_size = lib_function (
 
 	Args:
 		http_cerver: The HttpCerver.
-		max_header_size: The size in bytes, 0 disables the limit.
+		max_header_size: The size in bytes, 0 sets the default (2^16), the limit is always active.
 	"""
 )
 
