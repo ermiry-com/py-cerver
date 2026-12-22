@@ -166,7 +166,7 @@ http_cerver_set_max_url_size = lib_function (
 
 http_cerver_set_max_header_size = lib_function (
 	"http_cerver_set_max_header_size", [c_void_p, c_size_t], None,
-	"""Sets the biggest headers of a request (431 after it).
+	"""Sets the biggest headers of a request, and of each part of a multipart since cerver 2.1b-30 (431 after it).
 
 	Args:
 		http_cerver: The HttpCerver.

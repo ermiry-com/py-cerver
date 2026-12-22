@@ -28,6 +28,7 @@ HTTP2_PORT = 8086
 
 # the argument of e2e/http2.py for the same server without HTTP/2, and its port
 HTTP1_ARGUMENT = "http1"
+HTTP2_ARGUMENT = "http2"
 HTTP1_PORT = 8085
 
 HTTP2_PREFACE = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
@@ -197,7 +198,7 @@ def http2_server ():
 	if (_events ()):
 		pytest.skip ("a cerver with event loops does not serve HTTP/2, test_an_event_loop_does_not_start checks it")
 
-	process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP2_PORT)])
+	process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP2_PORT), HTTP2_ARGUMENT])
 
 	if (not wait_listening (process, HTTP2_PORT)):
 		stop (process)
@@ -314,7 +315,7 @@ class TestHttp2Events:
 		if (not _events ()):
 			pytest.skip ("only a cerver with event loops refuses HTTP/2")
 
-		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP2_PORT)])
+		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP2_PORT), HTTP2_ARGUMENT])
 
 		try:
 			code = process.wait (timeout=FAILED_START_SECONDS)

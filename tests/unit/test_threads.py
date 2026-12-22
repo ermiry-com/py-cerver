@@ -8,11 +8,15 @@ Bugs these tests fixed:
 
 import ctypes
 import threading
+import time
 import pytest
 
+from cerver.network import Timespec
+from cerver.network import socket_deadline_create
 from cerver.threads import ThpoolWork, thpool_create, thpool_init, thpool_add_work, thpool_wait
 from cerver.threads import thpool_destroy, thpool_stats, thpool_get_queue_size, thpool_set_queue_size
 from cerver.threads import thpool_histogram_bucket, THPOOL_HISTOGRAM_BUCKETS, thpool_has_queued
+from cerver.threads import thpool_drain_until
 from cerver.threads import JobMethod, Job, job_create, job_delete
 from cerver.threads import job_queue_create_with_priorities, job_queue_delete, job_queue_push_job_priority
 from cerver.threads import job_queue_pull, job_queue_pull_timeout, job_queue_size, job_queue_stats
@@ -64,6 +68,37 @@ class TestThpool:
 			assert thpool_has_queued (None) is False
 
 		finally:
+			thpool_destroy (thpool)
+
+	def test_drain_until_a_deadline (self):
+		started = threading.Event ()
+		released = threading.Event ()
+
+		def work (args):
+			started.set ()
+			released.wait (WAIT_SECONDS)
+
+		callback = ThpoolWork (work)
+
+		thpool = thpool_create (THREADS)
+		assert thpool_init (thpool) == 0
+
+		try:
+			assert thpool_add_work (thpool, callback, None) == 0
+			assert started.wait (WAIT_SECONDS)
+
+			# a deadline that already passed only checks
+			now = Timespec (int (time.monotonic ()), 0)
+			assert thpool_drain_until (thpool, True, ctypes.byref (now)) == 1
+
+			released.set ()
+			deadline = Timespec ()
+			socket_deadline_create (ctypes.byref (deadline), WAIT_SECONDS)
+			assert thpool_drain_until (thpool, True, ctypes.byref (deadline)) == 0
+			assert thpool_drain_until (thpool, True, None) == 0
+
+		finally:
+			released.set ()
 			thpool_destroy (thpool)
 
 	def test_histogram_bucket (self):
