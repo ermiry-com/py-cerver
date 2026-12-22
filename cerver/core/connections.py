@@ -30,7 +30,7 @@ __all__ = [
 	"connection_new", "connection_delete", "connection_create_empty",
 	"connection_create_complete", "connection_create", "connection_comparator",
 	"connection_set_name", "connection_get_values", "connection_set_values",
-	"connection_get_state",
+	"connection_get_state", "connection_get_listener",
 	"connection_set_max_sleep", "connection_set_connect_timeout",
 	"connection_set_receive", "connection_set_receive_flags", "connection_set_receive_buffer_size",
 	"connection_set_received_data", "connection_set_update_timeout", "connection_set_send_timeout",
@@ -252,6 +252,18 @@ connection_get_state = lib_function (
 
 	Returns:
 		A CONNECTION_STATE_* value.
+	"""
+)
+
+connection_get_listener = lib_function (
+	"connection_get_listener", [c_void_p], c_uint32,
+	"""Returns the listener of the cerver that accepted the connection, since cerver 2.1b-30.
+
+	Args:
+		connection: The connection.
+
+	Returns:
+		The id of the listener, CERVER_LISTENER_MAIN for a None connection.
 	"""
 )
 
