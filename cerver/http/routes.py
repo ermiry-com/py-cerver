@@ -142,6 +142,8 @@ http_route_create = lib_function (
 	"http_route_create", [HttpRequestMethod, c_char_p, c_void_p], c_void_p,
 	"""Creates a route of the first routes API.
 
+	Deprecated since cerver 2.1b-29: the routes go in groups (HttpGroup, http_group_route_add ()).
+
 	Args:
 		method: A REQUEST_METHOD_* value.
 		actual_route: The path, as bytes, like b"api/users/:id".
