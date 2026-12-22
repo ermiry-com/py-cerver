@@ -3,6 +3,38 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-17 (from 1.2b-16)
+
+1.2b-17 binds cerver 2.1b-30, the listeners of a cerver with their own TLS (its list is in the `incompatibilities.md`
+of cerver, «2.1b-30»). No name of pycerver changes or goes away:
+
+- **A client with TLS only looks for the name of its cerver in the alternative names of the certificate**
+  (`subjectAltName`), never in its common name: a certificate without them does not verify anymore. It is for
+  `client_set_tls ()`, `http_request_client_set_tls ()` and `http_web_socket_client_set_tls ()`.
+- **A cerver that verifies its clients does not start when it can not read the folder of `tls_settings_set_ca ()`.**
+- **`cerver_tls_reload ()` also reloads the TLS of the listeners**, and returns 1 when one of them failed.
+- **The time of `cerver_set_drain_timeout ()` is shared by all the steps of the drain**, each one had it complete: a
+  cerver that needed more than it to stop has to set a longer one. The connections that did not finish still have a
+  grace of 4 seconds after it.
+- **The headers of each part of a multipart are limited by `http_cerver_set_max_header_size ()`** (64 KB by default): a
+  larger part is answered with 431.
+- **In a cerver with static paths, a GET with a file extension that no static path has** is answered like any other
+  request: it can be a 405, or a 308 with `HTTP_TRAILING_SLASH_REDIRECT`, instead of the catch all route.
+- **New:** `cerver_listener_add ()` and its helper `listener_add ()`, `cerver_get_n_listeners ()`,
+  `cerver_listener_get_port ()`, `cerver_listener_get_accepted ()`, `connection_get_listener ()` and
+  `CERVER_LISTENER_MAIN`; `http_group_set_listener ()`, `HttpGroup.listener_set ()` and the `listener` of a group;
+  the `cerver_listener_*tls*` functions; `http_cerver_set_https_redirect ()`, `http_cerver_set_hsts ()`,
+  `HTTP_HTTPS_PORT` and `HTTP_HSTS_PRELOAD_MAX_AGE`; `thpool_drain_until ()`.
+- **A connection of TLS with many records without data, also with some data between them, does not hold its event loop
+  anymore:** from cerver 2.1b-23 to 2.1b-29 with event loops, and from 2.1b-22 to 2.1b-29 in the cervers that are not
+  web with `CERVER_HANDLER_TYPE_POLL`.
+- **The deadlines of a request also apply with TLS as they do without it** in the cervers with `CERVER_HANDLER_TYPE_THREADS`
+  and `CERVER_HANDLER_TYPE_POLL`: bytes without data for the request do not make its thread wait past them.
+- **A connection of TLS whose peer does not read the answers of TLS** (key updates, alerts) is closed once more than 64 KB
+  of them wait; the responses of the application do not count.
+- **1.2b-17 needs 2.1b-30:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`.
+
 ## 1.2b-16 (from 1.2b-15)
 
 1.2b-16 binds cerver 2.1b-29, the warnings of what the 2.1 deprecates (its list is in the `incompatibilities.md` of
