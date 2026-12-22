@@ -3,6 +3,22 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.9 (from 1.1.8)
+
+1.1.9 binds cerver 2.0b-83 (its list is in the `incompatibilities.md` of cerver, «2.0b-83»).
+
+- **The headers of each part of a multipart have a limit in cerver:** a part whose names and values add more than
+  `http_cerver_set_max_header_size ()` (64 KB by default) is answered with 431.
+- **New:** the listeners of a cerver, in `cerver.core.listeners`: `listener_add ()`, that returns the id of the new one,
+  `cerver_listener_add ()`, `cerver_get_n_listeners ()`, `cerver_listener_get_port ()`,
+  `cerver_listener_get_accepted ()`, `connection_get_listener ()` and `CERVER_LISTENER_MAIN`.
+- **New:** `http_group_set_listener ()`, and `listener=` in `HttpGroup.create ()`, `HttpGroup.subgroup ()` and
+  `http_group ()`: the routes of the group are only served in that listener. **`listener` is not a setting of the
+  endpoint of the group:** it goes before `**settings`, and it is applied to the group.
+- **New:** `thpool_drain_until ()`, a drain that waits until a deadline of `CLOCK_MONOTONIC`, like the one of
+  `socket_deadline_create ()`.
+- **1.1.9 needs 2.0b-83:** against an older `libcerver.so`, `import cerver` fails with an `AttributeError`.
+
 ## 1.1.8 (from 1.1.7)
 
 1.1.8 binds cerver 2.0b-82 (its list is in the `incompatibilities.md` of cerver, «2.0b-82»). pycerver does not
