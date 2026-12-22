@@ -10,10 +10,13 @@ Bugs these tests fixed:
 """
 
 import json
+import os
 import pytest
 import socket
 import struct
 import time
+
+from cerver.http import HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE
 
 from e2e.conftest import SERVER_ADDRESS
 from e2e.conftest import SERVER_PORT
@@ -29,6 +32,9 @@ REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
 OBJECTID = "507f1f77bcf86cd799439011"
 
 BOUNDARY = "----PyCerverBoundary7MA4YWxk"
+
+# longer than the 255 bytes where cerver cut the filename of a part before 2.0b-82
+LONG_FILENAME_SIZE = 300
 
 GONE_REQUEST = b"GET /api/e2e/gone HTTP/1.1\r\nHost: localhost\r\n\r\n"
 
@@ -189,7 +195,25 @@ class TestUpload:
 		files = json.loads (response.body)["files"]
 		assert len (files) == 1
 		assert files[0]["original"] == "photo.jpg"
+		assert files[0]["client"] == "photo.jpg"
 		assert files[0]["saved"]
+
+	# cerver 2.0b-82: the filename as the client sent it is kept, and a long one is not cut
+	def test_file_with_the_filename_of_the_client (self, server):
+		filename = "analcohólicos final " + ("f" * LONG_FILENAME_SIZE) + ".txt"
+		response = e2e_request (
+			"POST", "/api/e2e/upload", _multipart (filename, b"content"),
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 200
+
+		files = json.loads (response.body)["files"]
+		assert len (files) == 1
+		assert files[0]["client"] == filename
+		assert files[0]["original"] == "analcohlicosfinal" + ("f" * LONG_FILENAME_SIZE) + ".txt"
+		assert files[0]["saved"].endswith (".txt")
+		assert len (os.path.basename (files[0]["saved"])) <= HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE
 
 	def test_file_input_without_file (self, server):
 		response = e2e_request (
