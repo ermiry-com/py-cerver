@@ -63,7 +63,9 @@ from cerver.http import HTTP_CLIENT_STATE_CONNECTED
 from cerver.http import http_client_state_to_string
 from cerver.http import http_receive_get_client_state
 from cerver.http import http_receive_is_client_gone
+from cerver.http import HTTP_HEADER_ORIGIN
 from cerver.http import http_cerver_set_video_chunk_size
+from cerver.http import http_response_add_whitelist_cors_header_from_cerver
 from cerver.http import http_response_handle_video
 from cerver.http.decorators import HttpGroup
 
@@ -243,6 +245,18 @@ def _routes (http_cerver: c_void_p):
 	@api.get ("video")
 	def video_handler (http_receive, request):
 		http_response_handle_video (http_receive, VIDEO_PATH)
+
+	# the group does not set the CORS, so the only header is the one of the handler
+	@api.get ("whitelist")
+	def whitelist_handler (http_receive, request):
+		origin = http_request_get_header (request, HTTP_HEADER_ORIGIN).contents.str
+
+		response = http_response_create (HTTP_STATUS_OK, None, 0)
+		http_response_add_whitelist_cors_header_from_cerver (response, http_cerver, origin)
+		http_response_add_content_length_header (response, 0)
+
+		http_response_send (response, http_receive)
+		http_response_delete (response)
 
 	_features_routes (http_cerver)
 

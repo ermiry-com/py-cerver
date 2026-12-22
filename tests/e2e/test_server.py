@@ -35,6 +35,9 @@ OBJECTID = "507f1f77bcf86cd799439011"
 VIDEO_CONTENT = bytes (range (1 << 6))
 VIDEO_CHUNK_SIZE = 1 << 4
 
+ALLOWED_ORIGIN = "http://allowed.com"
+UNKNOWN_ORIGIN = "http://unknown.com"
+
 BOUNDARY = "----PyCerverBoundary7MA4YWxk"
 
 # longer than the 255 bytes where cerver cut the filename of a part before 2.0b-82
@@ -141,6 +144,20 @@ class TestVideo:
 
 		assert response.status == 206
 		assert response.body == VIDEO_CONTENT[:32]
+
+class TestWhitelistOfCerver:
+
+	def test_origin_in_the_whitelist (self, server):
+		response = e2e_request ("GET", "/api/e2e/whitelist", headers={"Origin": ALLOWED_ORIGIN})
+
+		assert response.status == 200
+		assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
+
+	def test_origin_that_is_not_in_the_whitelist (self, server):
+		response = e2e_request ("GET", "/api/e2e/whitelist", headers={"Origin": UNKNOWN_ORIGIN})
+
+		assert response.status == 200
+		assert "access-control-allow-origin" not in response.headers
 
 class TestRoutes:
 
