@@ -3,6 +3,23 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-16 (from 1.2b-15)
+
+1.2b-16 binds cerver 2.1b-29, the warnings of what the 2.1 deprecates (its list is in the `incompatibilities.md` of
+cerver, «2.1b-29»), with what pycerver 1.1.8 already had in the stable line. No name of pycerver changes or goes away:
+
+- **A web cerver logs a warning each time that it starts** when it has routes of the first routes API
+  (`http_route_create ()` with `http_cerver_route_register ()`, or the helper `http_create_route ()`), and when it
+  uses `CERVER_HANDLER_TYPE_THREADS` without HTTP/2. `http_cerver_configuration ()` still uses the threads by default,
+  so a service that does not give its `handler_type` logs it: `handler_type=CERVER_HANDLER_TYPE_EVENTS` uses the
+  event loops. Both still work.
+- **New:** `HTTP_CONTENT_TYPE_MOV` and `HTTP_CONTENT_TYPE_MKV`, `http_cerver_set_video_chunk_size ()` and
+  `http_response_add_whitelist_cors_header_from_cerver ()`; `http_response_add_whitelist_cors_header ()` and
+  `_from_origin ()` are deprecated in cerver.
+- **The web examples use the event loops.**
+- **1.2b-16 needs 2.1b-29:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`.
+
 ## 1.2b-15 (from 1.2b-14)
 
 1.2b-15 binds cerver 2.1b-28, the WebSockets over HTTP/2 and the client of HTTP requests (its list is in the
