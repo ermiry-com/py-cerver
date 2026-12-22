@@ -1,10 +1,11 @@
-"""The HttpCerver of a web cerver: routes, uploads, limits, headers, JWTs, origins, pools, admin and metrics."""
+"""The HttpCerver of a web cerver: routes, uploads, limits, headers, JWTs, origins, https, pools, admin and metrics."""
 
-from . import admin, auth, defaults, limits, metrics, origins, pools, receive, routes, server, uploads
+from . import admin, auth, defaults, https, limits, metrics, origins, pools, receive, routes, server, uploads
 
 from .admin import *
 from .auth import *
 from .defaults import *
+from .https import *
 from .limits import *
 from .metrics import *
 from .origins import *
@@ -15,6 +16,7 @@ from .server import *
 from .uploads import *
 
 __all__ = (
-	admin.__all__ + auth.__all__ + defaults.__all__ + limits.__all__ + metrics.__all__ +
-	origins.__all__ + pools.__all__ + receive.__all__ + routes.__all__ + server.__all__ + uploads.__all__
+	admin.__all__ + auth.__all__ + defaults.__all__ + https.__all__ + limits.__all__ +
+	metrics.__all__ + origins.__all__ + pools.__all__ + receive.__all__ + routes.__all__ +
+	server.__all__ + uploads.__all__
 )
