@@ -131,9 +131,10 @@ class TestQueryValues:
 
 class TestMultiPartFile:
 
-	def _file (self, original, generated, saved):
+	def _file (self, original, generated, saved, client=None):
 		patches = (
 			patch.object (multipart, "http_multi_part_is_file", return_value=True),
+			patch.object (multipart, "http_multi_part_get_original_filename", return_value=client),
 			patch.object (multipart, "http_multi_part_get_filename", return_value=original),
 			patch.object (multipart, "http_multi_part_get_generated_filename", return_value=generated),
 			patch.object (multipart, "http_multi_part_get_saved_filename", return_value=saved)
@@ -150,15 +151,22 @@ class TestMultiPartFile:
 				active.stop ()
 
 	def test_saved_file (self):
-		assert self._file (b"photo.jpg", b"1-photo.jpg", b"/tmp/1-photo.jpg") == {
-			"original": "photo.jpg", "generated": "1-photo.jpg", "saved": "/tmp/1-photo.jpg"
+		assert self._file (b"photo.jpg", b"1-photo.jpg", b"/tmp/1-photo.jpg", b"photo.jpg") == {
+			"original": "photo.jpg", "client": "photo.jpg", "generated": "1-photo.jpg", "saved": "/tmp/1-photo.jpg"
+		}
+
+	# cerver 2.0b-82: the filename as the client sent it, byte by byte, next to the sanitized one
+	def test_filename_of_the_client (self):
+		client = "analcohólicos final.txt".encode ("utf-8")
+		assert self._file (b"analcohlicosfinal.txt", None, b"/tmp/1", client) == {
+			"original": "analcohlicosfinal.txt", "client": "analcohólicos final.txt", "saved": "/tmp/1"
 		}
 
 	def test_file_input_without_file (self):
-		assert self._file (None, None, None) == {"original": None, "saved": None}
+		assert self._file (None, None, None) == {"original": None, "client": None, "saved": None}
 
 	def test_filename_that_is_not_utf8 (self):
-		assert self._file (NOT_UTF8, None, b"/tmp/1") == {"original": None, "saved": "/tmp/1"}
+		assert self._file (NOT_UTF8, None, b"/tmp/1", NOT_UTF8) == {"original": None, "client": None, "saved": "/tmp/1"}
 
 	def test_value_part (self):
 		with patch.object (multipart, "http_multi_part_is_file", return_value=False):
