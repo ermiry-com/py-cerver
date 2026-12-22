@@ -60,6 +60,9 @@ def http_cerver_configuration (
 	Its requests are handled by a thpool; by default each connection takes one of its threads from its
 	accept to its response (CERVER_HANDLER_TYPE_THREADS).
 
+	The threads of a web cerver are deprecated since cerver 2.1b-29: one without HTTP/2 logs a warning each
+	time that it starts, CERVER_HANDLER_TYPE_EVENTS replaces them.
+
 	Args:
 		name: The name of the service, its cerver is "<name>-service" and its alias the name.
 		port: The port that it listens.

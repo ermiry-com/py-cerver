@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, REQUEST_METHOD_GET
 from cerver.http import http_cerver_configuration, http_cerver_get, http_cerver_static_path_add
 from cerver.http import http_group, http_response_send_file
@@ -26,7 +27,9 @@ def home (http_receive, request):
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	http_cerver_static_path_add (http_cerver, str (PUBLIC).encode ("utf-8"))

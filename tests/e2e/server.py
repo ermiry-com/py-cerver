@@ -63,6 +63,10 @@ from cerver.http import HTTP_CLIENT_STATE_CONNECTED
 from cerver.http import http_client_state_to_string
 from cerver.http import http_receive_get_client_state
 from cerver.http import http_receive_is_client_gone
+from cerver.http import HTTP_HEADER_ORIGIN
+from cerver.http import http_cerver_set_video_chunk_size
+from cerver.http import http_response_add_whitelist_cors_header_from_cerver
+from cerver.http import http_response_handle_video
 from cerver.http.decorators import HttpGroup
 
 from cerver import files_create_dir
@@ -102,6 +106,11 @@ ITEMS = [{"index": index, "name": "item"} for index in range (1 << 7)]
 STREAM_PIECES = [b"first", b"second"]
 
 ALLOWED_ORIGIN = b"http://allowed.com"
+
+# a video of 64 bytes, a range without an end sends 16 of them
+VIDEO_PATH = b"/tmp/pycerver-e2e-video.mkv"
+VIDEO_CONTENT = bytes (range (1 << 6))
+VIDEO_CHUNK_SIZE = 1 << 4
 
 REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
 
@@ -233,6 +242,22 @@ def _routes (http_cerver: c_void_p):
 
 		http_send_response (http_receive, HTTP_STATUS_OK, found)
 
+	@api.get ("video")
+	def video_handler (http_receive, request):
+		http_response_handle_video (http_receive, VIDEO_PATH)
+
+	# the group does not set the CORS, so the only header is the one of the handler
+	@api.get ("whitelist")
+	def whitelist_handler (http_receive, request):
+		origin = http_request_get_header (request, HTTP_HEADER_ORIGIN).contents.str
+
+		response = http_response_create (HTTP_STATUS_OK, None, 0)
+		http_response_add_whitelist_cors_header_from_cerver (response, http_cerver, origin)
+		http_response_add_content_length_header (response, 0)
+
+		http_response_send (response, http_receive)
+		http_response_delete (response)
+
 	_features_routes (http_cerver)
 
 def _features_routes (http_cerver: c_void_p):
@@ -292,6 +317,9 @@ def _pools (http_cerver: c_void_p):
 def main (port: int) -> int:
 	files_create_dir (UPLOADS_PATH, UPLOADS_MODE)
 
+	with open (VIDEO_PATH, "wb") as file:
+		file.write (VIDEO_CONTENT)
+
 	cerver = cerver_create_web (SERVER_NAME, port, SERVER_CONNECTION_QUEUE)
 	cerver_set_handler_type (cerver, handler_type ())
 	cerver_set_thpool_n_threads (cerver, SERVER_THREADS)
@@ -311,6 +339,8 @@ def main (port: int) -> int:
 	http_cerver_set_request_id (http_cerver, True)
 	http_cerver_set_trusted_proxies (http_cerver, HTTP_TRUSTED_PROXIES_PRIVATE)
 	http_cerver_add_origin_to_whitelist (http_cerver, ALLOWED_ORIGIN)
+
+	http_cerver_set_video_chunk_size (http_cerver, VIDEO_CHUNK_SIZE)
 
 	_routes (http_cerver)
 

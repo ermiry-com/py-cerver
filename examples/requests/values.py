@@ -12,6 +12,7 @@ import os
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_CREATED, HTTP_STATUS_BAD_REQUEST, HTTP_HEADER_USER_AGENT
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
 from cerver.http import http_request_get_query_params, http_request_get_body_json
@@ -85,7 +86,9 @@ def register (http_cerver: int) -> None:
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	register (http_cerver_get (service))
 
 	result = cerver_run (service)
