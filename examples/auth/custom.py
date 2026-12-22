@@ -12,6 +12,7 @@ import os
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.callbacks import callback_wrap
 from cerver.http import HTTP_STATUS_OK, HTTP_ROUTE_AUTH_TYPE_CUSTOM, HttpAuthenticationHandler
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
@@ -38,7 +39,9 @@ def authenticate (http_receive, request) -> int:
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	authentication = callback_wrap (authenticate, HttpAuthenticationHandler)

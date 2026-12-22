@@ -13,6 +13,7 @@ import sys
 import time
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_request_timeout_milliseconds
@@ -76,7 +77,9 @@ def configure (http_cerver: int) -> None:
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	configure (http_cerver)

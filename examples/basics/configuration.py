@@ -14,7 +14,7 @@ from cerver import cerver_set_handler_type, cerver_set_thpool_n_threads, cerver_
 from cerver import cerver_set_receive_buffer_size, cerver_set_reusable_address_flags
 from cerver import cerver_set_overload_policy, cerver_set_drain_policy, cerver_set_drain_timeout
 from cerver import cerver_set_send_timeout
-from cerver import CERVER_HANDLER_TYPE_THREADS, CERVER_OVERLOAD_POLICY_REJECT, CERVER_DRAIN_POLICY_RUN
+from cerver import CERVER_HANDLER_TYPE_EVENTS, CERVER_OVERLOAD_POLICY_REJECT, CERVER_DRAIN_POLICY_RUN
 from cerver.http import HTTP_STATUS_OK, REQUEST_METHOD_GET
 from cerver.http import http_cerver_get, http_group, http_response_json_send
 from cerver.http import http_cerver_set_max_body_size, http_cerver_set_max_url_size
@@ -55,7 +55,7 @@ def configure (service: int) -> None:
 	# an IPv6 cerver also accepts IPv4 connections unless it is IPv6 only
 	cerver_set_ipv6_only (service, False)
 
-	cerver_set_handler_type (service, CERVER_HANDLER_TYPE_THREADS)
+	cerver_set_handler_type (service, CERVER_HANDLER_TYPE_EVENTS)
 	cerver_set_thpool_n_threads (service, THREADS)
 	cerver_set_thpool_queue_size (service, QUEUE_SIZE)
 	cerver_set_receive_buffer_size (service, RECEIVE_BUFFER_SIZE)

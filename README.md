@@ -54,6 +54,7 @@ A web service with a group of two endpoints, that runs until it gets SIGINT or S
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, REQUEST_METHOD_GET
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
 from cerver.http import http_request_get_named_param_string, http_response_json_send
@@ -65,7 +66,7 @@ def hello (http_receive, request):
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration ("quick", port=8080)
+	service = http_cerver_configuration ("quick", port=8080, handler_type=CERVER_HANDLER_TYPE_EVENTS)
 	http_cerver = http_cerver_get (service)
 
 	api = http_group (http_cerver, "api/hello", REQUEST_METHOD_GET, hello)

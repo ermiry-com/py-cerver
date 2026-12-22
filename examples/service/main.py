@@ -14,7 +14,7 @@ from cerver import cerver_init, cerver_end, cerver_run, cerver_create_web
 from cerver import cerver_set_alias, cerver_set_receive_buffer_size, cerver_set_thpool_n_threads
 from cerver import cerver_set_handler_type, cerver_set_reusable_address_flags
 from cerver import cerver_update_interval_configure
-from cerver import CERVER_HANDLER_TYPE_THREADS
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver import cerver_version_print_full, pycerver_version_print_full
 from cerver.http import HTTP_TRUSTED_PROXIES_LIST
 from cerver.http import http_cerver_get, http_cerver_set_request_id
@@ -39,7 +39,7 @@ def service_create () -> int:
 	cerver_set_alias (service, config.SERVICE_NAME.encode ("utf-8"))
 	cerver_set_receive_buffer_size (service, config.RECEIVE_BUFFER_SIZE)
 	cerver_set_thpool_n_threads (service, config.THREADS)
-	cerver_set_handler_type (service, CERVER_HANDLER_TYPE_THREADS)
+	cerver_set_handler_type (service, CERVER_HANDLER_TYPE_EVENTS)
 	cerver_set_reusable_address_flags (service, True)
 
 	cerver_update_interval_configure (service, cleanup, config.CLEANUP_INTERVAL)

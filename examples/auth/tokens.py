@@ -16,6 +16,7 @@ import tempfile
 import time
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_BAD_REQUEST, HTTP_ROUTE_AUTH_TYPE_BEARER, JWT_ALG_HS256
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group, http_cerver_auth_configuration
 from cerver.http import http_group_set_auth, http_group_set_decode_data_into_json
@@ -56,7 +57,9 @@ def main () -> int:
 	with tempfile.NamedTemporaryFile ("wb", suffix=".key", delete=False) as key:
 		key.write (secrets.token_hex (KEY_BYTES).encode ("utf-8"))
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	# with HS256 the same secret signs and validates
