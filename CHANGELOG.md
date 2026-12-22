@@ -1,21 +1,26 @@
 ## General
-- Binding cerver 2.1b-29 in all the Dockerfiles of the images
-- Binding cerver 2.1b-29 in the CIs & the script of the install
-- Updating releases that already exist from the CI workflows
-- Added the Beta 1.2b-16 changes to the incompatibility file
+- Binding cerver 2.1b-30 in all the Dockerfiles of the images
+- Binding cerver 2.1b-30 in the CIs & the script of the install
+- Added the Beta 1.2b-17 changes to the incompatibility file
 
 ## Bindings
-- Bound the content types for QuickTime & Matroska videos
-- Bound the setter for the max size of the chunks of a video
-- Bound the CORS header from the whitelist of a web cerver
-- Documented the deprecation of the first API for the routes
-- Documented the warning for the web cervers with threads
-- Documented that 0 sets a default for the max url & header
+- Bound the methods for the listeners of a cerver & a helper
+- Bound the getter for the listener that a connection came in
+- Bound the setter for the one listener that a group serves in
+- Added the listener of a group to the methods & decorators
+- Bound the methods for the TLS of each listener of a cerver
+- Bound the redirect to https & the HSTS header of a cerver
+- Bound the method to drain a thread pool before a deadline
+- Documented the drain deadline & the limit of part headers
 
 ## Examples
-- Using the event loops in the web examples & the README
+- Added an example of a web cerver that has many listeners
 
 ## Tests
-- Probing the constants of the new content types for videos
-- Added the e2e tests of the ranges of the videos in chunks
-- Added the e2e tests of the CORS whitelist of a web cerver
+- Probing the constants of the listeners & the https methods
+- Added the integration tests for the listeners of the cervers
+- Added the integration tests for the https redirects & HSTS
+- Added the unit tests for the listener that a group serves in
+- Added the unit test to drain a thread pool until its deadline
+- Added the e2e tests of a web cerver with several listeners
+- Added the e2e tests of the TLS & the pool of a HTTP client
