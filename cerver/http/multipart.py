@@ -12,9 +12,12 @@ __all__ = [
 	"HTTP_MULTI_PART_DIRNAME_SIZE", "HTTP_MULTI_PART_FILENAME_SIZE",
 	"HTTP_MULTI_PART_GENERATED_FILENAME_SIZE", "HTTP_MULTI_PART_SAVED_FILENAME_SIZE",
 	"HTTP_MULTI_PART_VALUE_SIZE", "HTTP_MULTI_PART_DEFAULT_FILENAME",
+	"HTTP_MULTI_PART_FILENAME_NUMBER_SIZE", "HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE",
+	"HTTP_MULTI_PART_SAVED_EXTENSION_MAX_SIZE",
 	"MultiPartType", "MULTI_PART_TYPE_NONE", "MULTI_PART_TYPE_FILE", "MULTI_PART_TYPE_VALUE",
 	"http_multi_part_is_not_empty", "http_multi_part_get_type",
 	"http_multi_part_is_file", "http_multi_part_is_value", "http_multi_part_get_name",
+	"http_multi_part_get_original_filename", "http_multi_part_get_original_filename_len",
 	"http_multi_part_get_filename", "http_multi_part_get_filename_len",
 	"http_multi_part_get_generated_filename", "http_multi_part_get_generated_filename_len",
 	"http_multi_part_set_generated_filename_variadic", "http_multi_part_set_generated_filename",
@@ -29,12 +32,20 @@ __all__ = [
 ]
 
 HTTP_MULTI_PART_DIRNAME_SIZE = 1024
+# deprecated since cerver 2.0b-82: the filename and the value grow in the arena of the request
 HTTP_MULTI_PART_FILENAME_SIZE = 256
 HTTP_MULTI_PART_GENERATED_FILENAME_SIZE = 512
 HTTP_MULTI_PART_SAVED_FILENAME_SIZE = 1024
+# deprecated since cerver 2.0b-82: the filename and the value grow in the arena of the request
 HTTP_MULTI_PART_VALUE_SIZE = 256
 
 HTTP_MULTI_PART_DEFAULT_FILENAME = "file"
+
+# the name of a saved file is shortened to fit in the NAME_MAX of Linux (255)
+# without the room of the number of a name that exists ("-64")
+HTTP_MULTI_PART_FILENAME_NUMBER_SIZE = 4
+HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE = 255 - HTTP_MULTI_PART_FILENAME_NUMBER_SIZE
+HTTP_MULTI_PART_SAVED_EXTENSION_MAX_SIZE = 16
 
 # the format that sets a value as it is
 MULTI_PART_FORMAT = b"%s"
@@ -105,9 +116,36 @@ http_multi_part_get_name = lib_function (
 	"""
 )
 
+http_multi_part_get_original_filename = lib_function (
+	"http_multi_part_get_original_filename", [c_void_p], c_char_p,
+	"""Returns the filename of a file part as the client sent it: without its quotes, byte by byte (UTF-8
+	included) and not sanitized. It is not safe as a path: use http_multi_part_get_filename () or the
+	saved filename for the file system.
+
+	Args:
+		multi_part: The MultiPart.
+
+	Returns:
+		The original filename, as bytes; empty if it has none.
+	"""
+)
+
+http_multi_part_get_original_filename_len = lib_function (
+	"http_multi_part_get_original_filename_len", [c_void_p], c_int,
+	"""Returns the length of the original filename of a file part.
+
+	Args:
+		multi_part: The MultiPart.
+
+	Returns:
+		The length, 0 if it has none.
+	"""
+)
+
 http_multi_part_get_filename = lib_function (
 	"http_multi_part_get_filename", [c_void_p], c_char_p,
-	"""Returns the original filename of a file part, sanitized.
+	"""Returns the original filename of a file part, sanitized. It is whole since cerver 2.0b-82,
+	it was cut at 255 bytes; only the name of the saved file is shortened.
 
 	Args:
 		multi_part: The MultiPart.
@@ -348,12 +386,14 @@ def http_multi_part_get_file (mpart: int) -> dict:
 		mpart: The MultiPart.
 
 	Returns:
-		A dict with "original", "saved" and "generated" (when there is one), empty for a value part.
+		A dict with "original" (the sanitized one), "client" (as the client sent it, since cerver 2.0b-82),
+		"saved" and "generated" (when there is one), empty for a value part.
 	"""
 	values = dict ()
 
 	if (http_multi_part_is_file (mpart)):
 		values["original"] = http_multi_part_filename_text (http_multi_part_get_filename (mpart))
+		values["client"] = http_multi_part_filename_text (http_multi_part_get_original_filename (mpart))
 
 		generated = http_multi_part_filename_text (http_multi_part_get_generated_filename (mpart))
 		if (generated):
