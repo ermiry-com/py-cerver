@@ -14,6 +14,7 @@ import gc
 import pytest
 from unittest.mock import patch
 
+from cerver import CERVER_LISTENER_MAIN
 from cerver.http import HttpAfterMiddleware
 from cerver.http import HttpBeforeMiddleware
 from cerver.http import HttpHandler
@@ -23,6 +24,7 @@ from cerver.http.decorators import HttpGroup
 from cerver.http.decorators import http_after_middleware
 from cerver.http.decorators import http_before_middleware
 from cerver.http.decorators import http_callbacks
+from cerver.http.decorators import http_group
 from cerver.http.decorators import http_group_root_check
 from cerver.http.decorators import http_handler
 
@@ -85,3 +87,47 @@ class TestGroupRoot:
 	def test_group_that_cerver_did_not_create_raises (self):
 		with pytest.raises (ValueError):
 			HttpGroup.create (None, "api")
+
+class TestGroupListener:
+
+	@pytest.fixture
+	def calls (self):
+		"""The order in which cerver creates a group, sets its listener and adds its root."""
+		order = []
+
+		def record (name, result):
+			def function (*args):
+				order.append ((name, *args[:2]))
+				return result
+
+			return function
+
+		with (
+			patch.object (decorators, "http_cerver_group_create", record ("create", 1)),
+			patch.object (decorators, "http_group_create", record ("subgroup", 2)),
+			patch.object (decorators, "http_group_set_listener", record ("listener", None)),
+			patch.object (decorators, "http_group_root_add", record ("root", None))
+		):
+			yield order
+
+	@pytest.mark.parametrize ("create", [HttpGroup.create, http_group])
+	def test_listener_is_set_before_the_root (self, calls, create):
+		create (None, "api", REQUEST_METHOD_GET, _handler, listener=3)
+
+		assert calls == [("create", None, b"api"), ("listener", 1, 3), ("root", 1, REQUEST_METHOD_GET)]
+
+	def test_listener_of_a_subgroup (self, calls):
+		HttpGroup (1).subgroup ("items", listener=4)
+
+		assert calls == [("subgroup", 1, b"items"), ("listener", 2, 4)]
+
+	# the main listener is 0, it is not the same as no listener
+	def test_main_listener_is_set (self, calls):
+		HttpGroup.create (None, "api", listener=CERVER_LISTENER_MAIN)
+
+		assert ("listener", 1, CERVER_LISTENER_MAIN) in calls
+
+	def test_group_without_a_listener_inherits_it (self, calls):
+		HttpGroup.create (None, "api").subgroup ("items")
+
+		assert calls == [("create", None, b"api"), ("subgroup", 1, b"items")]

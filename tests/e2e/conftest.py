@@ -16,6 +16,7 @@ import time
 from pathlib import Path
 
 SERVER_PORT = 8090
+SERVER_INTERNAL_PORT = 8190
 SERVER_ADDRESS = "127.0.0.1"
 
 SERVER_SCRIPT = Path (__file__).parent / "server.py"
@@ -72,7 +73,7 @@ def output (process) -> str:
 
 @pytest.fixture (scope="session")
 def server ():
-	process = start (["python3", "-u", str (SERVER_SCRIPT), str (SERVER_PORT)])
+	process = start (["python3", "-u", str (SERVER_SCRIPT), str (SERVER_PORT), str (SERVER_INTERNAL_PORT)])
 
 	if (not wait_listening (process, SERVER_PORT)):
 		stop (process)
@@ -91,8 +92,10 @@ class E2EResponse:
 		self.headers = headers
 		self.body = body
 
-def e2e_request (method: str, path: str, body: bytes | None = None, headers: dict | None = None) -> E2EResponse:
-	connection = http.client.HTTPConnection (SERVER_ADDRESS, SERVER_PORT, timeout=REQUEST_SECONDS)
+def e2e_request (
+	method: str, path: str, body: bytes | None = None, headers: dict | None = None, port: int = SERVER_PORT
+) -> E2EResponse:
+	connection = http.client.HTTPConnection (SERVER_ADDRESS, port, timeout=REQUEST_SECONDS)
 	connection.request (method, path, body=body, headers=headers or dict ())
 
 	response = connection.getresponse ()

@@ -39,7 +39,8 @@ TYPEDEF_INTEGER = re.compile (r"typedef\s+(u?int\d+_t|unsigned\s+char|u32|u64)\s
 # the headers whose functions the package wraps (service + client)
 INCLUDED_HEADERS = (
 	"auth/auth.h", "auth/hold.h",
-	"core/cerver.h", "core/end.h", "core/handler.h", "core/info.h", "core/report.h",
+	"core/cerver.h", "core/end.h", "core/handler.h", "core/info.h", "core/listener.h",
+	"core/report.h",
 	"core/serialization.h", "core/start.h", "core/data.h", "core/types.h", "core/update.h",
 	"client/client.h", "client/connect.h", "client/events.h", "client/handler.h",
 	"client/requests.h",

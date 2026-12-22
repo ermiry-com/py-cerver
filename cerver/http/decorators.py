@@ -13,6 +13,7 @@ from .routes import HttpHandler
 from .tree import http_cerver_group_create, http_group_create, http_group_route_add
 from .tree import http_group_root_add
 from .tree import http_group_add_before, http_group_add_after
+from .tree import http_group_set_listener
 from .tree import http_endpoint_set_modifier, http_endpoint_set_auth
 from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
@@ -153,7 +154,8 @@ class HttpGroup:
 	@classmethod
 	def create (
 		cls, http_cerver: int, prefix: str | None = None,
-		method: int | None = None, handler: Callable | None = None, **settings
+		method: int | None = None, handler: Callable | None = None,
+		listener: int | None = None, **settings
 	) -> "HttpGroup":
 		"""Creates a top level group, with the endpoint of the group itself when there is a handler.
 
@@ -162,6 +164,7 @@ class HttpGroup:
 			prefix: The prefix of its paths, None for the root.
 			method: The method of the endpoint of the group, like REQUEST_METHOD_GET.
 			handler: The handler of the endpoint of the group.
+			listener: The only listener that serves the group and its subgroups, None for all of them.
 			**settings: The settings of that endpoint (see http_endpoint_configure ()).
 
 		Returns:
@@ -175,13 +178,16 @@ class HttpGroup:
 
 		group = cls (http_cerver_group_create (http_cerver, lib_c_string (prefix)))
 
+		group.listener_set (listener)
+
 		group.root_set (method, handler, **settings)
 
 		return group
 
 	def subgroup (
 		self, prefix: str,
-		method: int | None = None, handler: Callable | None = None, **settings
+		method: int | None = None, handler: Callable | None = None,
+		listener: int | None = None, **settings
 	) -> "HttpGroup":
 		"""Creates a group inside this one, with the endpoint of the group itself when there is a handler.
 
@@ -189,6 +195,7 @@ class HttpGroup:
 			prefix: The prefix relative to this group.
 			method: The method of the endpoint of the group.
 			handler: The handler of the endpoint of the group.
+			listener: The only listener that serves the group, None for the one of this group.
 			**settings: The settings of that endpoint.
 
 		Returns:
@@ -198,9 +205,20 @@ class HttpGroup:
 
 		group = HttpGroup (http_group_create (self.group, lib_c_string (prefix)))
 
+		group.listener_set (listener)
+
 		group.root_set (method, handler, **settings)
 
 		return group
+
+	def listener_set (self, listener: int | None) -> None:
+		"""Serves the group and its subgroups only in one listener, if there is one.
+
+		Args:
+			listener: The id of the listener, None to inherit the one of its parent (every listener without one).
+		"""
+		if (listener is not None):
+			http_group_set_listener (self.group, listener)
 
 	def root (self, method: int, handler: Callable, **settings) -> int | None:
 		"""Adds the handler as the endpoint of the method in the path of the group itself.
@@ -329,7 +347,8 @@ class HttpGroup:
 
 def http_group (
 	http_cerver: int, prefix: str | None = None,
-	method: int | None = None, handler: Callable | None = None, **settings
+	method: int | None = None, handler: Callable | None = None,
+	listener: int | None = None, **settings
 ) -> HttpGroup:
 	"""Creates a top level group, see HttpGroup.create ().
 
@@ -338,9 +357,10 @@ def http_group (
 		prefix: The prefix of its paths, None for the root.
 		method: The method of the endpoint of the group.
 		handler: The handler of the endpoint of the group.
+		listener: The only listener that serves the group and its subgroups, None for all of them.
 		**settings: The settings of that endpoint.
 
 	Returns:
 		The group.
 	"""
-	return HttpGroup.create (http_cerver, prefix, method, handler, **settings)
+	return HttpGroup.create (http_cerver, prefix, method, handler, listener, **settings)

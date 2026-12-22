@@ -19,6 +19,7 @@ import time
 from cerver.http import HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE
 
 from e2e.conftest import SERVER_ADDRESS
+from e2e.conftest import SERVER_INTERNAL_PORT
 from e2e.conftest import SERVER_PORT
 from e2e.conftest import e2e_raw
 from e2e.conftest import e2e_request
@@ -119,6 +120,32 @@ class TestRoutes:
 
 		assert response.status == 403
 		assert json.loads (response.body) == {"error": "blocked"}
+
+class TestListeners:
+
+	@pytest.mark.parametrize ("path", ["/internal/metrics", "/internal/deep/metrics"])
+	def test_route_is_only_served_in_its_listener (self, server, path):
+		response = e2e_request ("GET", path, port=SERVER_INTERNAL_PORT)
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"metrics": True}
+
+		for method in ["GET", "HEAD", "POST", "OPTIONS"]:
+			response = e2e_request (method, path)
+			assert response.status == 404
+			assert "allow" not in response.headers
+
+	def test_route_without_a_listener_is_served_in_all (self, server):
+		assert e2e_request ("GET", f"/api/e2e/items/{OBJECTID}", port=SERVER_INTERNAL_PORT).status == 200
+
+	def test_methods_of_a_path_in_each_listener (self, server):
+		assert e2e_request ("GET", "/shared").status == 200
+		assert e2e_request ("GET", "/shared", port=SERVER_INTERNAL_PORT).status == 200
+		assert e2e_request ("POST", "/shared", port=SERVER_INTERNAL_PORT).status == 200
+
+		response = e2e_request ("POST", "/shared")
+		assert response.status == 405
+		assert "POST" not in response.headers["allow"]
 
 class TestBody:
 

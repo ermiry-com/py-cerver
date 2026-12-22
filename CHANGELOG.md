@@ -1,13 +1,14 @@
 ## General
-- Released pycerver 1.1.8, bound to cerver 2.0b-82: the whole filenames & values of the parts of a multipart
-- Updating the releases that already exist in the release & pre-release workflows instead of failing
+- Released pycerver 1.1.9, bound to cerver 2.0b-83: the listeners of a cerver & the routes of each one
 
 ## Bindings
-- Added http_multi_part_get_original_filename, its length & the "client" filename of http_multi_part_get_file
-- Added the sizes of the saved names, the content types of mov & mkv & the setter of the chunk of videos
-- Added http_response_add_whitelist_cors_header_from_cerver, with the whitelist of the cerver that is given
+- Added the listeners of a cerver in core/listeners.py, with listener_add () that returns the id of the new one
+- Added connection_get_listener, the listener that accepted a connection
+- Added http_group_set_listener & the listener of HttpGroup.create, subgroup & http_group
+- Added thpool_drain_until, a drain with a deadline of CLOCK_MONOTONIC
 
 ## Tests
-- Checking the new content types & the sizes of the saved names in the probe
-- Added the e2e test of a long filename in UTF-8 as the client sends it
-- Pinned cerver 2.0b-82 in the Dockerfiles, the workflows & cerver-install.sh
+- Added the tests of the listeners of a real cerver & of the groups that set their listener
+- Added the e2e tests of the routes that are only served in one of the two ports of a server
+- Checking the prototypes of core/listener.h & CERVER_LISTENER_MAIN in the probe
+- Pinned cerver 2.0b-83 in the Dockerfiles, the workflows & cerver-install.sh

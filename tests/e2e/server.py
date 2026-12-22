@@ -16,6 +16,7 @@ from cerver import cerver_run
 from cerver import cerver_set_handler_type
 from cerver import cerver_set_reusable_address_flags
 from cerver import cerver_set_thpool_n_threads
+from cerver import listener_add
 from cerver.http import HTTP_CONTENT_TYPE_TXT
 from cerver.http import HTTP_HEADER_CONTENT_TYPE
 from cerver.http import HTTP_MIDDLEWARE_RESULT_CONTINUE
@@ -61,6 +62,7 @@ from cerver.http.decorators import HttpGroup
 from cerver import files_create_dir
 
 SERVER_NAME = b"pycerver-e2e"
+SERVER_ADDRESS = "127.0.0.1"
 SERVER_THREADS = 4
 SERVER_CONNECTION_QUEUE = 16
 
@@ -218,7 +220,29 @@ def _features_routes (http_cerver: c_void_p):
 			"ip": http_request_get_client_ip (request).decode ("utf-8")
 		})
 
-def main (port: int) -> int:
+def _internal_routes (http_cerver, listener: int):
+	"""The routes that are only served in the internal listener, & a path with a method in each one."""
+	internal = HttpGroup.create (http_cerver, "internal", listener=listener)
+
+	@internal.get ("metrics")
+	def metrics_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"metrics": True})
+
+	@internal.subgroup ("deep").get ("metrics")
+	def deep_metrics_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"metrics": True})
+
+	shared = HttpGroup.create (http_cerver, "shared")
+
+	@shared.get ("")
+	def shared_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"shared": True})
+
+	@HttpGroup.create (http_cerver, "shared", listener=listener).post ("")
+	def shared_internal_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"shared": True})
+
+def main (port: int, internal_port: int) -> int:
 	files_create_dir (UPLOADS_PATH, UPLOADS_MODE)
 
 	cerver = cerver_create_web (SERVER_NAME, port, SERVER_CONNECTION_QUEUE)
@@ -241,8 +265,9 @@ def main (port: int) -> int:
 	http_cerver_add_origin_to_whitelist (http_cerver, ALLOWED_ORIGIN)
 
 	_routes (http_cerver)
+	_internal_routes (http_cerver, listener_add (cerver, internal_port, SERVER_ADDRESS))
 
 	return cerver_run (cerver)
 
 if __name__ == "__main__":
-	sys.exit (main (int (sys.argv[1])))
+	sys.exit (main (int (sys.argv[1]), int (sys.argv[2])))
