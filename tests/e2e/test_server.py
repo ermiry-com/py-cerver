@@ -31,6 +31,10 @@ REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
 
 OBJECTID = "507f1f77bcf86cd799439011"
 
+# the video of the server and what it sends for a range without an end
+VIDEO_CONTENT = bytes (range (1 << 6))
+VIDEO_CHUNK_SIZE = 1 << 4
+
 BOUNDARY = "----PyCerverBoundary7MA4YWxk"
 
 # longer than the 255 bytes where cerver cut the filename of a part before 2.0b-82
@@ -114,6 +118,29 @@ class TestResponses:
 		connection = [line for line in lines if line.lower ().startswith (b"connection:")]
 		assert connection == [b"Connection: close"]
 		assert lines.index (b"Connection: close") > second
+
+# the bindings of cerver 2.1b-29
+class TestVideo:
+
+	def test_whole_video_with_its_content_type (self, server):
+		response = e2e_request ("GET", "/api/e2e/video")
+
+		assert response.status == 200
+		assert response.headers["content-type"].startswith ("video/x-matroska")
+		assert response.body == VIDEO_CONTENT
+
+	def test_range_without_an_end_sends_the_chunk_size (self, server):
+		response = e2e_request ("GET", "/api/e2e/video", headers={"Range": "bytes=8-"})
+
+		assert response.status == 206
+		assert response.headers["content-range"] == f"bytes 8-{8 + VIDEO_CHUNK_SIZE - 1}/{len (VIDEO_CONTENT)}"
+		assert response.body == VIDEO_CONTENT[8:8 + VIDEO_CHUNK_SIZE]
+
+	def test_range_with_an_end_is_not_cut (self, server):
+		response = e2e_request ("GET", "/api/e2e/video", headers={"Range": "bytes=0-31"})
+
+		assert response.status == 206
+		assert response.body == VIDEO_CONTENT[:32]
 
 class TestRoutes:
 
