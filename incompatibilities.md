@@ -3,6 +3,29 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-15 (from 1.2b-14)
+
+1.2b-15 binds cerver 2.1b-28, the WebSockets over HTTP/2 and the client of HTTP requests (its list is in the
+`incompatibilities.md` of cerver, «2.1b-28»). No name of pycerver changes or goes away:
+
+- **`cerver.http.clients` is new**, and `cerver.http` exports its names: the `http_request_client_*` functions, their
+  `HTTP_REQUEST_CLIENT_*` constants and the helpers `request_client_request`, `request_client_send` and
+  `request_client_body`. A module that does `from cerver.http import *` gets these names too.
+- **New:** the parts of an absolute url (`HttpUrl`, `http_url_parse ()`, `http_url_authority ()`,
+  `http_url_scheme_to_string ()`, `HTTP_URL_SCHEME_*`, and the helpers `url_parse` and `url_authority`);
+  `http_web_socket_client_set_http2 ()`; `http2_request_writer_is_tunnel ()`.
+- **A cerver that serves HTTP/2 takes the WebSockets of its streams** (the extended CONNECT of RFC 8441): their
+  methods, also the ones in Python, run in the thread of their connection of HTTP/2 and block its other streams
+  while they run; only `on_open` runs in the thread of its request.
+- **The WebSocket client rejects a url with user information** (`ws://user@host/`).
+- **The filename and the value of a part of a multipart are whole**, like in pycerver 1.1.8: cerver cut them at 255
+  bytes. The name of a saved file is shortened to `HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE`, and
+  `HTTP_MULTI_PART_FILENAME_SIZE` and `HTTP_MULTI_PART_VALUE_SIZE` are deprecated.
+- **New:** `http_multi_part_get_original_filename ()` and `_len ()`, and the key `"client"` of
+  `http_multi_part_get_file ()` with the filename as the client sent it (`"original"` is still the sanitized one).
+- **1.2b-15 needs 2.1b-28:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`.
+
 ## 1.2b-14 (from 1.2b-13)
 
 1.2b-14 binds cerver 2.1b-27, the sync with the core of the 2.0b-81 (its list is in the `incompatibilities.md` of
