@@ -1,7 +1,7 @@
 """The routes tree: groups of endpoints with settings that their endpoints inherit."""
 
 from ctypes import create_string_buffer
-from ctypes import c_void_p, c_int, c_char_p, c_bool, c_size_t, c_uint8
+from ctypes import c_void_p, c_int, c_char_p, c_bool, c_size_t, c_uint8, c_uint32
 from typing import TypeAlias
 
 from ..lib import lib_function, lib_c_string, lib_text
@@ -24,7 +24,7 @@ __all__ = [
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
 	"http_group_set_max_body_size", "http_group_set_cors", "http_group_set_etag",
-	"http_group_set_compression", "http_group_add_before", "http_group_add_after",
+	"http_group_set_compression", "http_group_set_listener", "http_group_add_before", "http_group_add_after",
 	"http_endpoint_get_path", "http_endpoint_get_method",
 	"http_endpoint_set_modifier", "http_endpoint_set_auth", "http_endpoint_set_decode_data",
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
@@ -323,6 +323,21 @@ http_group_set_compression = lib_function (
 	Args:
 		group: The HttpGroup.
 		compression: True to compress them.
+	"""
+)
+
+http_group_set_listener = lib_function (
+	"http_group_set_listener", [c_void_p, c_uint32], None,
+	"""Serves the endpoints of a group and of its subgroups only in one listener of the cerver.
+
+	In any other listener the routes do not exist: a param or a wildcard that also matches the path is used,
+	and without one the request is answered with 404. A path that has other methods in that listener is answered
+	like any method that is missing (see http_cerver_set_method_not_allowed ()). The cerver does not start if the
+	listener does not exist.
+
+	Args:
+		group: The HttpGroup.
+		listener_id: The id that cerver_listener_add () set, or CERVER_LISTENER_MAIN.
 	"""
 )
 
