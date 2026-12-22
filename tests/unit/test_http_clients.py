@@ -80,13 +80,6 @@ class TestRequest:
 
 class TestClient:
 
-	def test_settings (self, client):
-		clients.http_request_client_set_timeouts (client, 1000, 2000)
-		clients.http_request_client_set_redirects (client, 4)
-		clients.http_request_client_set_max_body_size (client, 1 << 10)
-		clients.http_request_client_set_http2 (client, clients.HTTP_REQUEST_CLIENT_HTTP2_NEVER)
-		clients.http_request_client_set_pool (client, 0, 0)
-
 	def test_tls_without_settings (self, client):
 		assert clients.http_request_client_set_tls (client, None) == 1
 

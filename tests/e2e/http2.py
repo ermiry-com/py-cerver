@@ -9,12 +9,14 @@ HTTP/1.1, the request of a stream is given to them as one of HTTP/1.1:
 - GET /api/h2/trailers streams its body in pieces and ends it with trailers
 - GET /api/h2/stats answers the stats of HTTP/2 of the cerver
 - GET /api/h2/moved is a redirect to /api/h2/hello
+- GET /api/h2/loop is a redirect to itself
 - /ws/echo is a WebSocket that answers each message with itself
 
 Only the threads of a cerver serve HTTP/2: with CERVER_TEST_HANDLER=events the cerver does not start, and the
 process exits with an error.
 
-Usage: http2.py <port> [http1], http1 for the same server without HTTP/2
+Usage: http2.py <port> <http1|http2> [<chain> <key>], http1 for the same server without HTTP/2, and the certificate of
+its TLS, that offers in ALPN what the server speaks
 """
 
 import sys
@@ -36,6 +38,10 @@ from cerver.http import http_response_compile, http_response_send
 from cerver.http import http_send_response
 from cerver.http import websockets as ws
 from cerver.http.decorators import HttpGroup
+from cerver.tls import cerver_set_tls
+from cerver.tls import tls_settings_add_certificate
+from cerver.tls import tls_settings_create
+from cerver.tls import tls_settings_set_alpn
 from cerver.types.string import string_bytes
 
 from handler import handler_type
@@ -45,8 +51,11 @@ HTTP2_NAME = b"pycerver-http2"
 HTTP2_THREADS = 4
 HTTP2_CONNECTION_QUEUE = 16
 
-# the argument of the same server without HTTP/2
-HTTP1_ARGUMENT = "http1"
+# the argument of the server with HTTP/2
+HTTP2_ARGUMENT = "http2"
+
+HTTP2_ALPN = b"h2,http/1.1"
+HTTP1_ALPN = b"http/1.1"
 
 # the streams of a connection, less than the default so the settings of the cerver are the ones that it sends
 HTTP2_MAX_CONCURRENT_STREAMS = 32
@@ -62,6 +71,7 @@ CHECKSUM_FORMAT = "{:08x}"
 
 LOCATION_HEADER = b"Location"
 MOVED_LOCATION = b"/api/h2/hello"
+LOOP_LOCATION = b"/api/h2/loop"
 
 def _checksum () -> bytes:
 	"""The checksum of the pieces of the stream, that is only sent after them."""
@@ -93,10 +103,10 @@ def _stream (http_receive) -> None:
 
 	http_response_return (response)
 
-def _moved (http_receive) -> None:
+def _moved (http_receive, location: bytes) -> None:
 	response = http_response_get ()
 	http_response_set_status (response, HTTP_STATUS_FOUND)
-	http_response_header_add_with_name (response, LOCATION_HEADER, MOVED_LOCATION)
+	http_response_header_add_with_name (response, LOCATION_HEADER, location)
 	http_response_compile (response)
 	http_response_send (response, http_receive)
 	http_response_return (response)
@@ -131,7 +141,11 @@ def _routes (http_cerver: c_void_p) -> None:
 
 	@group.get ("moved")
 	def moved_handler (http_receive, request):
-		_moved (http_receive)
+		_moved (http_receive, MOVED_LOCATION)
+
+	@group.get ("loop")
+	def loop_handler (http_receive, request):
+		_moved (http_receive, LOOP_LOCATION)
 
 	sockets = http_cerver_group_create (http_cerver, b"ws")
 	ws.http_group_web_socket_add (sockets, b"echo", ws.web_socket_handlers (on_message=_socket_message))
@@ -143,7 +157,14 @@ def _http2 (http_cerver: c_void_p) -> int:
 
 	return http_cerver_set_http2 (http_cerver, True) | http_cerver_set_http2_settings (http_cerver, settings)
 
-def main (port: int, http2: bool) -> int:
+def _tls (cerver: c_void_p, http2: bool, chain: bytes, key: bytes) -> int:
+	settings = tls_settings_create ()
+	failed = tls_settings_add_certificate (settings, chain, key)
+	failed |= tls_settings_set_alpn (settings, HTTP2_ALPN if (http2) else HTTP1_ALPN)
+
+	return failed | cerver_set_tls (cerver, settings)
+
+def main (port: int, http2: bool, certificate: list) -> int:
 	cerver = cerver_create_web (HTTP2_NAME, port, HTTP2_CONNECTION_QUEUE)
 	cerver_set_handler_type (cerver, handler_type ())
 	cerver_set_thpool_n_threads (cerver, HTTP2_THREADS)
@@ -156,8 +177,12 @@ def main (port: int, http2: bool) -> int:
 	_routes (http_cerver)
 
 	failed = _http2 (http_cerver) if (http2) else 0
+	if (certificate):
+		failed |= _tls (cerver, http2, *certificate)
 
 	return failed or cerver_run (cerver)
 
 if __name__ == "__main__":
-	sys.exit (main (int (sys.argv[1]), sys.argv[2:] != [HTTP1_ARGUMENT]))
+	sys.exit (main (
+		int (sys.argv[1]), sys.argv[2] == HTTP2_ARGUMENT, [path.encode ("utf-8") for path in sys.argv[3:]]
+	))

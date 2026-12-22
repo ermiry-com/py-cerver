@@ -1,5 +1,6 @@
 """The client of HTTP requests end to end (cerver 2.1b-28), from Python against the servers of e2e/http2.py: HTTP/1.1,
-HTTP/2 with prior knowledge, its redirects, its errors, and the WebSocket of a client over a stream of HTTP/2.
+HTTP/2 with prior knowledge and with ALPN, its redirects, its errors, its pool, and the WebSocket of a client over a
+stream of HTTP/2.
 
 The server without HTTP/2 runs in the two models; the one with HTTP/2 only with threads.
 """
@@ -7,12 +8,18 @@ The server without HTTP/2 runs in the two models; the one with HTTP/2 only with 
 import json
 import os
 import pytest
+import socket
 import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
+from http.server import BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from cerver.http import HTTP_REQUEST_CLIENT_ERROR_CONNECT, HTTP_REQUEST_CLIENT_ERROR_NONE
-from cerver.http import HTTP_REQUEST_CLIENT_ERROR_TOO_LARGE
+from cerver.http import HTTP_REQUEST_CLIENT_ERROR_REDIRECTS, HTTP_REQUEST_CLIENT_ERROR_TIMEOUT
+from cerver.http import HTTP_REQUEST_CLIENT_ERROR_TLS, HTTP_REQUEST_CLIENT_ERROR_TOO_LARGE
+from cerver.http import HTTP_REQUEST_CLIENT_HTTP2_NEVER
 from cerver.http import HTTP_REQUEST_CLIENT_HTTP2_PRIOR_KNOWLEDGE
 from cerver.http import HTTP_REQUEST_CLIENT_PROTOCOL_HTTP1, HTTP_REQUEST_CLIENT_PROTOCOL_HTTP2
 from cerver.http import REQUEST_METHOD_GET, REQUEST_METHOD_POST
@@ -21,9 +28,12 @@ from cerver.http import http_request_client_request_delete, http_request_client_
 from cerver.http import http_request_client_response_header, http_request_client_response_protocol
 from cerver.http import http_request_client_response_status, http_request_client_response_url
 from cerver.http import http_request_client_set_http2, http_request_client_set_max_body_size
-from cerver.http import http_request_client_set_redirects
+from cerver.http import http_request_client_set_pool, http_request_client_set_redirects
+from cerver.http import http_request_client_set_timeouts, http_request_client_set_tls
 from cerver.http import request_client_body, request_client_request, request_client_send
 from cerver.http import websockets as ws
+from cerver.tls import tls_settings_create
+from cerver.tls import tls_settings_set_ca
 
 from e2e.conftest import SERVER_ADDRESS
 from e2e.conftest import output, port_is_open, start, stop, wait_listening
@@ -33,8 +43,10 @@ pytestmark = [pytest.mark.e2e]
 SCRIPT = Path (__file__).parent / "http2.py"
 
 HTTP1_ARGUMENT = "http1"
+HTTP2_ARGUMENT = "http2"
 HTTP1_PORT = 8083
 HTTP2_PORT = 8084
+TLS_PORT = 8081
 
 # nothing listens in it
 CLOSED_PORT = 8082
@@ -45,6 +57,7 @@ HANDLER_EVENTS = "events"
 HELLO_PATH = "/api/h2/hello"
 ECHO_PATH = "/api/h2/echo"
 MOVED_PATH = "/api/h2/moved"
+LOOP_PATH = "/api/h2/loop"
 MISSING_PATH = "/api/h2/missing"
 STATS_PATH = "/api/h2/stats"
 SOCKET_PATH = "/ws/echo"
@@ -59,6 +72,18 @@ LARGE_BODY = "x" * (1 << 15)
 SMALL_BODY_SIZE = 4
 
 SERIAL_REQUESTS = 4
+
+LOOP_REDIRECTS = 4
+
+POOL_SIZE = 1
+POOL_IDLE_TIMEOUT = 16000
+
+# milliseconds
+CONNECT_TIMEOUT = 4000
+REQUEST_TIMEOUT = 200
+
+# less than the timeout of a request by default
+REQUEST_TIMEOUT_MAX_SECONDS = 8
 
 CONCURRENT_THREADS = 4
 CONCURRENT_REQUESTS = 32
@@ -100,6 +125,9 @@ def _stats () -> dict:
 
 	return json.loads (response.body)
 
+def _handler_is_events () -> bool:
+	return os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS
+
 def _server (port: int, arguments: list):
 	process = start (["python3", "-u", str (SCRIPT), str (port)] + arguments)
 
@@ -124,14 +152,60 @@ def http1_server ():
 
 @pytest.fixture (scope="module")
 def http2_server ():
-	if (os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS):
+	if (_handler_is_events ()):
 		pytest.skip ("only the threads of a cerver serve HTTP/2")
 
-	process = _server (HTTP2_PORT, [])
+	process = _server (HTTP2_PORT, [HTTP2_ARGUMENT])
 
 	yield process
 
 	_server_end (process)
+
+@pytest.fixture (scope="module")
+def tls_server (certificate):
+	protocol = HTTP1_ARGUMENT if (_handler_is_events ()) else HTTP2_ARGUMENT
+	process = _server (TLS_PORT, [protocol] + [str (path) for path in certificate])
+
+	yield process
+
+	_server_end (process)
+
+class KeptConnections (BaseHTTPRequestHandler):
+	"""Keeps its connections, and counts them in its server."""
+
+	protocol_version = "HTTP/1.1"
+
+	def setup (self):
+		super ().setup ()
+		self.server.connections.append (self.client_address)
+
+	def do_GET (self):
+		self.send_response (200)
+		self.send_header ("Content-Length", "0")
+		self.end_headers ()
+
+	def log_message (self, *_):
+		pass
+
+@pytest.fixture
+def kept_server ():
+	with ThreadingHTTPServer ((SERVER_ADDRESS, 0), KeptConnections) as server:
+		server.daemon_threads = True
+		server.connections = []
+
+		thread = threading.Thread (target=server.serve_forever)
+		thread.start ()
+
+		yield server
+
+		server.shutdown ()
+		thread.join ()
+
+@pytest.fixture
+def silent_port ():
+	"""A port that takes connections and never answers."""
+	with socket.create_server ((SERVER_ADDRESS, 0)) as listener:
+		yield listener.getsockname ()[1]
 
 @pytest.fixture
 def client ():
@@ -185,6 +259,33 @@ class TestHttp1:
 		assert response.url == _url (HTTP1_PORT, HELLO_PATH).encode ()
 		assert json.loads (response.body) == HELLO_BODY
 
+	def test_redirects_over_their_limit (self, http1_server, client):
+		http_request_client_set_redirects (client, LOOP_REDIRECTS)
+		response = _send (client, REQUEST_METHOD_GET, _url (HTTP1_PORT, LOOP_PATH))
+
+		assert response.error == HTTP_REQUEST_CLIENT_ERROR_REDIRECTS, output (http1_server)
+		assert response.status == 0
+
+	def test_server_that_does_not_answer (self, silent_port, client):
+		http_request_client_set_timeouts (client, CONNECT_TIMEOUT, REQUEST_TIMEOUT)
+
+		start_time = time.monotonic ()
+		response = _send (client, REQUEST_METHOD_GET, _url (silent_port, HELLO_PATH))
+		elapsed = time.monotonic () - start_time
+
+		assert response.error == HTTP_REQUEST_CLIENT_ERROR_TIMEOUT
+		assert response.status == 0
+		assert elapsed < REQUEST_TIMEOUT_MAX_SECONDS
+
+	@pytest.mark.parametrize ("size, connections", [(POOL_SIZE, 1), (0, SERIAL_REQUESTS)], ids=["kept", "closed"])
+	def test_connections_of_the_pool (self, kept_server, client, size, connections):
+		http_request_client_set_pool (client, size, POOL_IDLE_TIMEOUT)
+
+		for _ in range (SERIAL_REQUESTS):
+			assert _send (client, REQUEST_METHOD_GET, _url (kept_server.server_port, HELLO_PATH)).status == 200
+
+		assert len (kept_server.connections) == connections
+
 	def test_body_larger_than_its_limit (self, http1_server, client):
 		http_request_client_set_max_body_size (client, SMALL_BODY_SIZE)
 		response = _send (client, REQUEST_METHOD_GET, _url (HTTP1_PORT, HELLO_PATH))
@@ -204,6 +305,37 @@ class TestHttp1:
 
 		with ThreadPoolExecutor (CONCURRENT_THREADS) as executor:
 			assert list (executor.map (_hello, range (CONCURRENT_REQUESTS))) == [200] * CONCURRENT_REQUESTS
+
+class TestTls:
+
+	def _trust (self, client, certificate) -> None:
+		settings = tls_settings_create ()
+		assert tls_settings_set_ca (settings, str (certificate[0]).encode (), None) == 0
+		assert http_request_client_set_tls (client, settings) == 0
+
+	def test_alpn_chooses_the_protocol_of_the_server (self, tls_server, certificate, client):
+		self._trust (client, certificate)
+		response = _send (client, REQUEST_METHOD_GET, _url (TLS_PORT, HELLO_PATH, "https"))
+
+		expected = HTTP_REQUEST_CLIENT_PROTOCOL_HTTP1 if (_handler_is_events ()) else HTTP_REQUEST_CLIENT_PROTOCOL_HTTP2
+		assert response.error == HTTP_REQUEST_CLIENT_ERROR_NONE, output (tls_server)
+		assert response.status == 200
+		assert response.protocol == expected
+		assert json.loads (response.body) == HELLO_BODY
+
+	def test_client_that_never_uses_http2 (self, tls_server, certificate, client):
+		http_request_client_set_http2 (client, HTTP_REQUEST_CLIENT_HTTP2_NEVER)
+		self._trust (client, certificate)
+		response = _send (client, REQUEST_METHOD_GET, _url (TLS_PORT, HELLO_PATH, "https"))
+
+		assert response.status == 200, output (tls_server)
+		assert response.protocol == HTTP_REQUEST_CLIENT_PROTOCOL_HTTP1
+
+	def test_certificate_that_is_not_trusted (self, tls_server, client):
+		response = _send (client, REQUEST_METHOD_GET, _url (TLS_PORT, HELLO_PATH, "https"))
+
+		assert response.error == HTTP_REQUEST_CLIENT_ERROR_TLS, output (tls_server)
+		assert response.status == 0
 
 class TestHttp2:
 
