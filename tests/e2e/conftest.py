@@ -70,6 +70,22 @@ def output (process) -> str:
 
 	return process.log_file.read ().decode ("utf-8", "replace")[-4000:]
 
+def certificate_create (directory: Path) -> tuple:
+	"""Writes a new self signed certificate of localhost and its key in a directory."""
+	chain, key = directory / "chain.pem", directory / "key.pem"
+
+	subprocess.run ([
+		"openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+		"-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+		"-keyout", str (key), "-out", str (chain)
+	], check=True, capture_output=True)
+
+	return chain, key
+
+@pytest.fixture (scope="session")
+def certificate (tmp_path_factory) -> tuple:
+	return certificate_create (tmp_path_factory.mktemp ("certificate"))
+
 @pytest.fixture (scope="session")
 def server ():
 	process = start (["python3", "-u", str (SERVER_SCRIPT), str (SERVER_PORT)])
