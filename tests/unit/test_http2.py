@@ -511,6 +511,27 @@ class TestBridge:
 		self._fields (writer, [(b":method", b"CONNECT"), (b":authority", b"localhost:443")])
 		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_CONNECT
 
+	# cerver 2.1b-28: the extended CONNECT of a WebSocket (RFC 8441) is the GET of its upgrade
+	def test_the_connect_of_a_websocket_is_a_tunnel (self, writer):
+		fields = [
+			(b":method", b"CONNECT"), (b":protocol", b"websocket"), (b":scheme", b"http"),
+			(b":path", b"/ws/echo"), (b":authority", b"localhost"), (b"sec-websocket-version", b"13")
+		]
+		assert set (self._fields (writer, fields)) == {http2.HTTP2_BRIDGE_ERROR_NONE}
+		assert http2.http2_request_writer_head_end (writer, False) == http2.HTTP2_BRIDGE_ERROR_NONE
+		assert http2.http2_request_writer_is_tunnel (writer)
+
+		request = http2.http2_request_writer_text (writer)
+		assert request.startswith (b"GET /ws/echo HTTP/1.1\r\n")
+		assert b"upgrade: websocket\r\n" in request.lower ()
+		assert b"sec-websocket-key: " in request.lower ()
+
+	def test_a_get_is_not_a_tunnel (self, writer):
+		self._fields (writer, REQUEST_FIELDS)
+
+		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_NONE
+		assert not http2.http2_request_writer_is_tunnel (writer)
+
 	def test_data_before_the_head (self, writer):
 		assert http2.http2_request_writer_data (writer, POST_BODY, len (POST_BODY)) == http2.HTTP2_BRIDGE_ERROR_STATE
 
