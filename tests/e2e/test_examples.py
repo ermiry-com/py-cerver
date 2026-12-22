@@ -35,6 +35,7 @@ STATUS_ACCEPTED = 202
 STATUS_MULTI_STATUS = 207
 STATUS_BAD_REQUEST = 400
 STATUS_UNAUTHORIZED = 401
+STATUS_NOT_FOUND = 404
 STATUS_METHOD_NOT_ALLOWED = 405
 STATUS_UPGRADE_REQUIRED = 426
 
@@ -55,6 +56,8 @@ WEB_EXAMPLES = [
 	("basics/version.py", "GET", "/version", None, STATUS_OK),
 	("routing/groups.py", "GET", "/api/items/507f1f77bcf86cd799439011", None, STATUS_OK),
 	("routing/groups.py", "GET", "/api/files/a/b/c.txt", None, STATUS_OK),
+	("routing/listeners.py", "GET", "/api/items", None, STATUS_OK),
+	("routing/listeners.py", "GET", "/api/admin/status", None, STATUS_NOT_FOUND),
 	("requests/values.py", "GET", "/api/search?page=0", None, STATUS_BAD_REQUEST),
 	("requests/values.py", "POST", "/api/orders", {"product": "chair", "quantity": 2, "date": "2026-11-09"}, STATUS_CREATED),
 	("requests/proxied.py", "GET", "/api/client", None, STATUS_OK),
