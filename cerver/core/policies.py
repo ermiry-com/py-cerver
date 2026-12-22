@@ -128,6 +128,9 @@ cerver_set_drain_timeout = lib_function (
 	"cerver_set_drain_timeout", [c_void_p, c_uint32], None,
 	"""Sets the seconds that the cerver waits for its connections when it is drained.
 
+	Since cerver 2.1b-30 all the steps of the drain share them; the connections that did not finish have 4 seconds
+	more (CERVER_DRAIN_GRACE_TIMEOUT).
+
 	Args:
 		cerver: The cerver.
 		drain_timeout: The seconds, 0 waits for every connection, CERVER_DEFAULT_DRAIN_TIMEOUT by default.
