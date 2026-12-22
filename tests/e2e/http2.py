@@ -8,6 +8,8 @@ HTTP/1.1, the request of a stream is given to them as one of HTTP/1.1:
 - POST /api/h2/echo answers the body that it got and its length
 - GET /api/h2/trailers streams its body in pieces and ends it with trailers
 - GET /api/h2/stats answers the stats of HTTP/2 of the cerver
+- GET /api/h2/moved is a redirect to /api/h2/hello
+- /ws/echo is a WebSocket that answers each message with itself
 
 Only the threads of a cerver serve HTTP/2: with CERVER_TEST_HANDLER=events the cerver does not start, and the
 process exits with an error.
@@ -21,8 +23,8 @@ from ctypes import c_void_p
 
 from cerver import cerver_create_web, cerver_run, cerver_set_handler_type
 from cerver import cerver_set_reusable_address_flags, cerver_set_thpool_n_threads
-from cerver.http import HTTP_CONTENT_TYPE_TXT, HTTP_STATUS_OK
-from cerver.http import http_cerver_get, http_cerver_set_not_found_handler
+from cerver.http import HTTP_CONTENT_TYPE_TXT, HTTP_STATUS_FOUND, HTTP_STATUS_OK
+from cerver.http import http_cerver_get, http_cerver_group_create, http_cerver_set_not_found_handler
 from cerver.http import http_cerver_set_http2, http_cerver_set_http2_settings
 from cerver.http import http2_settings, http2_stats
 from cerver.http import http_request_get_body
@@ -30,7 +32,9 @@ from cerver.http import http_response_add_content_type_header, http_response_get
 from cerver.http import http_response_header_add_with_name, http_response_set_status
 from cerver.http import http_response_stream_begin, http_response_stream_end_with_trailers
 from cerver.http import http_response_stream_write
+from cerver.http import http_response_compile, http_response_send
 from cerver.http import http_send_response
+from cerver.http import websockets as ws
 from cerver.http.decorators import HttpGroup
 from cerver.types.string import string_bytes
 
@@ -55,6 +59,9 @@ STATUS_HEADER = b"X-Stream-Status"
 STATUS_VALUE = b"complete"
 
 CHECKSUM_FORMAT = "{:08x}"
+
+LOCATION_HEADER = b"Location"
+MOVED_LOCATION = b"/api/h2/hello"
 
 def _checksum () -> bytes:
 	"""The checksum of the pieces of the stream, that is only sent after them."""
@@ -86,6 +93,17 @@ def _stream (http_receive) -> None:
 
 	http_response_return (response)
 
+def _moved (http_receive) -> None:
+	response = http_response_get ()
+	http_response_set_status (response, HTTP_STATUS_FOUND)
+	http_response_header_add_with_name (response, LOCATION_HEADER, MOVED_LOCATION)
+	http_response_compile (response)
+	http_response_send (response, http_receive)
+	http_response_return (response)
+
+def _socket_message (web_socket, opcode, data) -> None:
+	ws.http_web_socket_send (web_socket, opcode, data, len (data))
+
 def _stats (http_cerver: c_void_p) -> dict:
 	stats = http2_stats (http_cerver)
 
@@ -110,6 +128,13 @@ def _routes (http_cerver: c_void_p) -> None:
 	@group.get ("stats")
 	def stats_handler (http_receive, request):
 		http_send_response (http_receive, HTTP_STATUS_OK, _stats (http_cerver))
+
+	@group.get ("moved")
+	def moved_handler (http_receive, request):
+		_moved (http_receive)
+
+	sockets = http_cerver_group_create (http_cerver, b"ws")
+	ws.http_group_web_socket_add (sockets, b"echo", ws.web_socket_handlers (on_message=_socket_message))
 
 def _http2 (http_cerver: c_void_p) -> int:
 	"""Serves HTTP/2 with the default settings, and less streams in a connection."""
