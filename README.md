@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2b-15 | 2.1b-28 or newer of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-14 | 2.1b-27 or newer of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-13 | 2.1b-26 or newer of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-12 | 2.1b-25 or newer of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -95,7 +96,7 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers and the worker manager |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
 | `cerver.client` | The cerver client: connections, events, errors and files |

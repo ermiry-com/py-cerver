@@ -23,8 +23,8 @@ __all__ = [
 	"http2_bridge_error_to_string", "http2_bridge_error_description",
 	"http2_request_writer_create", "http2_request_writer_delete", "http2_request_writer_field",
 	"http2_request_writer_head_end", "http2_request_writer_data", "http2_request_writer_end",
-	"http2_request_writer_fields_error", "http2_request_writer_is_head", "http2_request_writer_bytes",
-	"http2_request_writer_text"
+	"http2_request_writer_fields_error", "http2_request_writer_is_head", "http2_request_writer_is_tunnel",
+	"http2_request_writer_bytes", "http2_request_writer_text"
 ]
 
 # an error of the bridge, a row of HTTP2_BRIDGE_ERROR_MAP
@@ -76,8 +76,8 @@ http2_request_writer_field = lib_function (
 	"""Takes the next field of the header block of the request, in its order.
 
 	The field is checked with http2_request_fields_check (); the method must be a token, the path start with /
-	(or *) without spaces or control bytes, and the authority have none of them. The cookie fields are joined in
-	one header, and a host field is left out when the request has an :authority.
+	(or *) with only visible ASCII bytes, and the authority have no spaces or control bytes. The cookie fields are
+	joined in one header, and a host field is left out when the request has an :authority.
 
 	Returns:
 		HTTP2_BRIDGE_ERROR_NONE when it was taken; FIELDS for a malformed field
@@ -90,7 +90,8 @@ http2_request_writer_head_end = lib_function (
 	"""Ends the head of the request: its request line and its headers are written.
 
 	A request with a content-length keeps it; one without it whose stream goes on is written with
-	Transfer-Encoding: chunked, and its data as chunks.
+	Transfer-Encoding: chunked, and its data as chunks. An extended CONNECT with :protocol websocket (RFC 8441)
+	whose stream goes on is written as the GET of the upgrade to a WebSocket (since cerver 2.1b-28).
 
 	Args:
 		writer: The writer.
@@ -98,8 +99,8 @@ http2_request_writer_head_end = lib_function (
 
 	Returns:
 		HTTP2_BRIDGE_ERROR_NONE when the head was written; FIELDS for a pseudo-header that is missing or forbidden,
-		CONNECT for a CONNECT request, LENGTH for a stream that ended with a content-length that is not 0, SIZE,
-		MEMORY, or STATE after the end of the head.
+		CONNECT for a CONNECT request that is not the one of a WebSocket, LENGTH for a stream that ended with a
+		content-length that is not 0, SIZE, MEMORY, or STATE after the end of the head.
 	"""
 )
 
@@ -131,6 +132,12 @@ http2_request_writer_fields_error = lib_function (
 http2_request_writer_is_head = lib_function (
 	"http2_request_writer_is_head", [c_void_p], c_bool,
 	"""Returns True when the method of the request is HEAD, after the end of its head: its response has no data."""
+)
+
+http2_request_writer_is_tunnel = lib_function (
+	"http2_request_writer_is_tunnel", [c_void_p], c_bool,
+	"""Returns True when the request is the extended CONNECT of a WebSocket (RFC 8441), after the end of its head: the
+	data of its stream are the frames of the WebSocket (since cerver 2.1b-28)."""
 )
 
 http2_request_writer_bytes = lib_function (

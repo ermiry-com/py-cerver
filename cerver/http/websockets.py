@@ -107,7 +107,7 @@ __all__ = [
 	"http_web_socket_send_begin", "http_web_socket_send_write", "http_web_socket_send_end",
 	"http_web_socket_ping", "http_web_socket_close",
 	"http_web_socket_client_create", "http_web_socket_client_delete", "http_web_socket_client_set_url",
-	"http_web_socket_client_set_tls",
+	"http_web_socket_client_set_http2", "http_web_socket_client_set_tls",
 	"http_web_socket_client_add_header", "http_web_socket_client_get_settings",
 	"http_web_socket_client_set_handlers", "http_web_socket_client_set_data", "http_web_socket_client_get_data",
 	"http_web_socket_client_set_connect_timeout_milliseconds",
@@ -751,6 +751,12 @@ http_web_socket_client_set_url = lib_function (
 	"http_web_socket_client_set_url", [c_void_p, c_char_p], c_uint8,
 	"""Sets the URL, ws://host[:port][/path][?query] or wss://... (TLS, since cerver 2.1b-22), returns 0 on
 	success."""
+)
+
+http_web_socket_client_set_http2 = lib_function (
+	"http_web_socket_client_set_http2", [c_void_p, c_bool], None,
+	"""Opens the WebSocket of a client over a stream of HTTP/2 (RFC 8441, since cerver 2.1b-28): a wss:// url offers
+	h2 in ALPN, a ws:// url uses HTTP/2 with prior knowledge. It goes before http_web_socket_client_set_tls ()."""
 )
 
 http_web_socket_client_set_tls = lib_function (
