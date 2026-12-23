@@ -61,7 +61,9 @@ def http_cerver_configuration (
 	accept to its response (CERVER_HANDLER_TYPE_THREADS).
 
 	The threads of a web cerver are deprecated since cerver 2.1b-29: one without HTTP/2 logs a warning each
-	time that it starts, CERVER_HANDLER_TYPE_EVENTS replaces them.
+	time that it starts, CERVER_HANDLER_TYPE_EVENTS replaces them. The event loops also serve HTTP/2 since
+	cerver 2.1b-32, but only the threads open WebSockets over it, and only they give the body of a request of
+	HTTP/1.1 by pieces.
 
 	Args:
 		name: The name of the service, its cerver is "<name>-service" and its alias the name.

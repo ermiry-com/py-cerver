@@ -1,7 +1,8 @@
 """The handler type of the web servers of the e2e tier, and whether they keep their connections.
 
-CERVER_TEST_HANDLER=threads|events picks it, like in the tests of cerver: a thread of the thpool for
-each connection (the default), or the event loops. The tier runs once with each one.
+CERVER_TEST_HANDLER=threads|events|poll picks it, like in the tests of cerver: a thread of the thpool for
+each connection (the default), or the event loops. The tier runs once with each one;
+the single thread of poll is only for the tests that ask for it.
 
 The servers of the tier close each connection after its response, also with event loops (that keep
 them by default): their clients read each response until the server closes the connection.
@@ -11,11 +12,15 @@ CERVER_TEST_KEEP_ALIVE=1 makes a server keep its connections, for the tests of t
 import os
 
 from cerver import CERVER_HANDLER_TYPE_EVENTS
+from cerver import CERVER_HANDLER_TYPE_POLL
 from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver.http import http_cerver_set_keep_alive
 
 HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
 HANDLER_EVENTS = "events"
+HANDLER_POLL = "poll"
+
+HANDLER_TYPES = {HANDLER_EVENTS: CERVER_HANDLER_TYPE_EVENTS, HANDLER_POLL: CERVER_HANDLER_TYPE_POLL}
 
 KEEP_ALIVE_VARIABLE = "CERVER_TEST_KEEP_ALIVE"
 KEEP_ALIVE_ENABLED = "1"
@@ -26,9 +31,7 @@ POOLS_ENABLED = "1"
 
 def handler_type () -> int:
 	"""Returns the handler type that the run of the suite asked for."""
-	events = (os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS)
-
-	return CERVER_HANDLER_TYPE_EVENTS if (events) else CERVER_HANDLER_TYPE_THREADS
+	return HANDLER_TYPES.get (os.environ.get (HANDLER_VARIABLE), CERVER_HANDLER_TYPE_THREADS)
 
 def keep_alive () -> bool:
 	"""Returns whether the server keeps its connections between requests."""

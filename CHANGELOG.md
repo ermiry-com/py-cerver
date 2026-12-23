@@ -1,18 +1,12 @@
 ## General
-- Binding cerver 2.1b-31 in all the Dockerfiles for the images
-- Binding cerver 2.1b-31 in the CIs & the script for the install
-- Added the Beta 1.2b-18 changes to the incompatibility file
+- Binding cerver 2.1b-32 in all the Dockerfiles of the images
+- Binding cerver 2.1b-32 in the CIs & the script of the install
+- Added the Beta 1.2b-19 changes to the incompatibility file
 
 ## Bindings
-- Removed the HTTP/2 bridge & the max size of its requests
-- Loading libcerver with the errno of the last calls for ctypes
-- Bound the methods for the protocol & trailers of a request
-- Bound the setters to read the bodies of requests by pieces
-- Bound the methods to read a body by its pieces & a helper
-- Added the body streaming to all the methods & decorators
-
-## Examples
-- Added an example of a cerver that reads a body by pieces
+- Added the settings for the memory of HTTP/2 connections
+- Documented what the event loops of a cerver do not have
 
 ## Tests
-- Added the e2e tests for the bodies that are read by pieces
+- Added the e2e tests for the event loops that serve HTTP/2
+- Added the e2e tests of a client of HTTP/2 with event loops

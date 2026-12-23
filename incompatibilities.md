@@ -3,6 +3,32 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-19 (from 1.2b-18)
+
+1.2b-19 binds cerver 2.1b-32, HTTP/2 in the event loops (its list is in the `incompatibilities.md` of cerver,
+«2.1b-32»):
+
+- **A cerver with `CERVER_HANDLER_TYPE_EVENTS` serves HTTP/2:** until now it did not start with
+  `http_cerver_set_http2 ()`. One with `CERVER_HANDLER_TYPE_POLL` still does not start.
+- **The event loops do not open WebSockets over HTTP/2 yet,** only the ones of HTTP/1.1: a client that asks for one in a
+  stream gets a 501. A service that needs them keeps `CERVER_HANDLER_TYPE_THREADS`, that is still the default of
+  `http_cerver_configuration ()`.
+- **`Http2Settings` has three more fields,** `max_buffered_size`, `max_stream_output` and `max_output`, with the
+  `HTTP2_DEFAULT_*` of each one: settings that are not created with `http2_settings ()` have to set them, the last two
+  can not be 0, and a `max_buffered_size` of 0 has no limit.
+- **The largest body of HTTP/2 that is kept in memory is `max_buffered_size`,** 2^25 bytes by default, instead of 2^24:
+  a larger one is a 413, unless its endpoint has `body_streaming`. It is the limit of all the requests of a connection,
+  in both models: a client that uploads several bodies at once can see some of them wait, and one that waits longer than
+  the request timeout is reset.
+- **In the event loops a send that returned does not mean that the client has the bytes:** they wait in memory for it. A
+  handler that sends more than `max_stream_output` waits until its client takes a part, and its send fails when the send
+  timeout ends.
+- **A request of HTTP/2 that waits too long for a place in its pool is a 503** in the event loops, like one of HTTP/1.1.
+- **With the event loops, cerver releases the sockets of the requests of `http_auth_request ()` when the loop ends its
+  step.**
+- **1.2b-19 needs 2.1b-32:** `Http2Settings` has another size, so against an older `libcerver.so` its last fields are
+  not filled, and 1.2b-18 can not be used with 2.1b-32: cerver writes out of its `Http2Settings`.
+
 ## 1.2b-18 (from 1.2b-17)
 
 1.2b-18 binds cerver 2.1b-31, HTTP/2 without its bridge and the bodies that are read by pieces (its list is in the

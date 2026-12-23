@@ -1,8 +1,8 @@
 """HTTP/2 end to end (cerver 2.1b-26): the server of e2e/http2.py, that serves HTTP/2 with prior knowledge and
 HTTP/1.1 on the same port, with a client of the h2 package of Python over a plain socket.
 
-The tier runs it with threads, where cerver serves HTTP/2, and with event loops, where a cerver that was asked for
-HTTP/2 does not start: the server exits with an error before it listens.
+The tier runs it with threads and with event loops, that serve HTTP/2 since cerver 2.1b-32. A cerver with poll that
+was asked for HTTP/2 does not start: the server exits with an error before it listens.
 """
 
 import json
@@ -39,8 +39,9 @@ HTTP2_PREFACE = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 
 HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
 HANDLER_EVENTS = "events"
+HANDLER_POLL = "poll"
 
-# the seconds that the server of an event loop has to fail its start
+# the seconds that the server with poll has to fail its start
 FAILED_START_SECONDS = 16
 
 AUTHORITY = "localhost"
@@ -51,6 +52,8 @@ ECHO_PATH = "/api/h2/echo"
 UPLOAD_PATH = "/api/h2/upload"
 UPLOAD_ERROR_PATH = "/api/h2/upload/error"
 TRAILERS_PATH = "/api/h2/trailers"
+LARGE_PATH = "/api/h2/large"
+SOCKET_PATH = "/ws/echo"
 STATS_PATH = "/api/h2/stats"
 MISSING_PATH = "/api/h2/missing"
 
@@ -61,6 +64,13 @@ ECHO_TEXT = "ñandú, añejo y café"
 # a body larger than a frame of the default size, in more than one DATA frame
 LARGE_BODY_SIZE = 1 << 15
 LARGE_BODY_CHARACTER = "x"
+
+# the text of the large response and the max_buffered_size of the settings of e2e/http2.py
+LARGE_TEXT_SIZE = 1 << 20
+MAX_BUFFERED_SIZE = 1 << 18
+
+# the errors of an upload in each model: only a thread gives the body of HTTP/1.1 by pieces
+NO_ERROR = {}
 
 # the limit and the pieces of the upload of e2e/http2.py
 UPLOAD_MAX_BODY_SIZE = 1 << 20
@@ -80,6 +90,8 @@ MAX_CONCURRENT_STREAMS = 32
 
 STATUS_OK = b"200"
 STATUS_NOT_FOUND = b"404"
+STATUS_TOO_LARGE = b"413"
+STATUS_NOT_IMPLEMENTED = b"501"
 
 # the pieces and the trailers of e2e/http2.py
 STREAM_PIECES = [b"first piece\n", b"second piece\n", b"last piece\n"]
@@ -127,6 +139,9 @@ class Http2Client:
 		pieces = [body[start:start + size] for start in range (0, len (body), size)] or [b""]
 
 		for position, piece in enumerate (pieces):
+			while (self.connection.local_flow_control_window (stream_id) < len (piece)):
+				self._receive ()
+
 			self.connection.send_data (stream_id, piece, end_stream=(position == (len (pieces) - 1)))
 
 	def request (self, method: str, path: str, body: bytes | None = None, headers: list | None = None) -> int:
@@ -137,10 +152,23 @@ class Http2Client:
 		if (body is not None):
 			fields.append (("content-length", str (len (body))))
 
+		self.responses[stream_id] = Http2Response ()
 		self.connection.send_headers (stream_id, fields, end_stream=(body is None))
 		if (body is not None):
 			self._data (stream_id, body)
 
+		self._flush ()
+
+		return stream_id
+
+	def announce (self, path: str, length: int) -> int:
+		"""Sends only the head of a request, with the length of a body that does not follow."""
+		stream_id = self.connection.get_next_available_stream_id ()
+
+		self.connection.send_headers (stream_id, [
+			(":method", "POST"), (":scheme", SCHEME), (":authority", AUTHORITY), (":path", path),
+			("content-length", str (length))
+		])
 		self._flush ()
 		self.responses[stream_id] = Http2Response ()
 
@@ -183,16 +211,40 @@ class Http2Client:
 		elif (isinstance (event, h2.events.RemoteSettingsChanged)):
 			self.settings.update ({setting: value.new_value for setting, value in event.changed_settings.items ()})
 
+	def _receive (self) -> None:
+		"""Sends what is ready and reads once."""
+		self._flush ()
+
+		data = self.socket.recv (RESPONSE_SIZE)
+		assert data, "the cerver closed the connection"
+
+		for event in self.connection.receive_data (data):
+			self._event (event)
+
+		self._flush ()
+
+	def web_socket (self, path: str) -> int:
+		"""Asks for a WebSocket over a stream (RFC 8441), also when the cerver did not announce them."""
+		stream_id = self.connection.get_next_available_stream_id ()
+
+		self.connection.send_headers (stream_id, [
+			(":method", "CONNECT"), (":protocol", "websocket"), (":scheme", SCHEME), (":authority", AUTHORITY),
+			(":path", path), ("sec-websocket-version", "13")
+		])
+		self._flush ()
+		self.responses[stream_id] = Http2Response ()
+
+		return stream_id
+
+	def reset (self, stream_id: int) -> None:
+		"""Leaves a stream before its end."""
+		self.connection.reset_stream (stream_id)
+		self._flush ()
+
 	def wait (self) -> dict:
 		"""Reads until every stream ended, returns the responses by their stream."""
 		while (not all (response.ended for response in self.responses.values ())):
-			data = self.socket.recv (RESPONSE_SIZE)
-			assert data, "the cerver closed the connection"
-
-			for event in self.connection.receive_data (data):
-				self._event (event)
-
-			self._flush ()
+			self._receive ()
 
 		return self.responses
 
@@ -245,11 +297,18 @@ def stats () -> dict:
 	"""The stats of HTTP/2 of the cerver, asked with HTTP/1.1 so they do not count."""
 	return json.loads (http1_body (http1_get (STATS_PATH)))
 
+def uploads_wait (expected: int) -> bool:
+	"""Waits until the handler of the upload ran a number of times."""
+	for _ in range (ERROR_TRIES):
+		if (stats ()["uploads"] == expected):
+			return True
+
+		time.sleep (ERROR_WAIT_SECONDS)
+
+	return False
+
 @pytest.fixture (scope="module")
 def http2_server ():
-	if (_events ()):
-		pytest.skip ("a cerver with event loops does not serve HTTP/2, test_an_event_loop_does_not_start checks it")
-
 	process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP2_PORT), HTTP2_ARGUMENT])
 
 	if (not wait_listening (process, HTTP2_PORT)):
@@ -305,6 +364,40 @@ class TestHttp2:
 		client.close ()
 
 		assert client.settings.get (h2.settings.SettingCodes.MAX_CONCURRENT_STREAMS) == MAX_CONCURRENT_STREAMS
+
+	def test_only_the_threads_announce_web_sockets (self, http2_server):
+		client = Http2Client (HTTP2_PORT)
+		client.request ("GET", HELLO_PATH)
+		client.wait ()
+		client.close ()
+
+		assert bool (client.settings.get (h2.settings.SettingCodes.ENABLE_CONNECT_PROTOCOL)) == (not _events ())
+
+	def test_an_event_loop_answers_501_to_a_web_socket (self, http2_server):
+		if (not _events ()):
+			pytest.skip ("the threads of a cerver open it, test_echo_over_a_stream checks it")
+
+		client = Http2Client (HTTP2_PORT)
+		stream_id = client.web_socket (SOCKET_PATH)
+		response = client.wait ()[stream_id]
+		client.close ()
+
+		assert response.status == STATUS_NOT_IMPLEMENTED, output (http2_server)
+
+	def test_a_body_over_the_buffered_size (self, http2_server):
+		client = Http2Client (HTTP2_PORT)
+		stream_id = client.announce (ECHO_PATH, MAX_BUFFERED_SIZE + 1)
+		response = client.wait ()[stream_id]
+		client.close ()
+
+		assert response.status == STATUS_TOO_LARGE, output (http2_server)
+
+	def test_a_response_larger_than_the_output_of_its_stream (self, http2_server):
+		response = http2_request ("GET", LARGE_PATH)
+
+		assert response.status == STATUS_OK, output (http2_server)
+		assert response.reset is None
+		assert len (json.loads (response.body)["text"]) == LARGE_TEXT_SIZE
 
 	def test_streams_of_one_connection (self, http2_server):
 		before = stats ()
@@ -375,6 +468,27 @@ class TestBodyByPieces:
 		assert (result["length"], result["checksum"]) == (len (body), CHECKSUM_FORMAT.format (zlib.crc32 (body)))
 		assert 0 < result["largest"] <= UPLOAD_PIECE_SIZE
 
+	def test_a_body_over_the_buffered_size_of_http_2 (self, http2_server):
+		body = UPLOAD_CHUNK * ((MAX_BUFFERED_SIZE // len (UPLOAD_CHUNK)) * 2)
+
+		response = http2_request ("POST", UPLOAD_PATH, body)
+
+		assert response.status == STATUS_OK, output (http2_server)
+		result = json.loads (response.body)
+		assert (result["length"], result["checksum"]) == (len (body), CHECKSUM_FORMAT.format (zlib.crc32 (body)))
+
+	def test_a_client_of_http_2_that_leaves (self, http2_server):
+		client = Http2Client (HTTP2_PORT)
+		uploads = stats ()["uploads"]
+		stream_id = client.announce (UPLOAD_PATH, len (UPLOAD_CHUNK))
+
+		# the stream ends when its handler already reads, one that ends before does not get to it
+		assert uploads_wait (uploads + 1), output (http2_server)
+		client.reset (stream_id)
+
+		assert upload_error () == {"type": "ConnectionResetError", "errno": "ECONNRESET"}, output (http2_server)
+		client.close ()
+
 	def test_a_request_of_http_2_with_a_trailer (self, http2_server):
 		checksum = CHECKSUM_FORMAT.format (zlib.crc32 (UPLOAD_CHUNK))
 
@@ -415,13 +529,19 @@ class TestBodyByPieces:
 		response = e2e_raw (http1_chunked (UPLOAD_PATH, chunks), HTTP2_PORT)
 
 		assert response.startswith (b"HTTP/1.1 413"), output (http2_server)
-		assert upload_error () == {"type": "OSError", "errno": "EFBIG"}
+		assert upload_error () == (NO_ERROR if (_events ()) else {"type": "OSError", "errno": "EFBIG"})
 
 	def test_a_client_that_leaves (self, http2_server):
+		uploads = stats ()["uploads"]
+
 		with socket.create_connection ((SERVER_ADDRESS, HTTP2_PORT), timeout=REQUEST_SECONDS) as client:
 			client.sendall (http1_chunked (UPLOAD_PATH, [UPLOAD_CHUNK], end=False))
 
-		assert upload_error () == {"type": "ConnectionResetError", "errno": "ECONNRESET"}, output (http2_server)
+		expected = NO_ERROR if (_events ()) else {"type": "ConnectionResetError", "errno": "ECONNRESET"}
+		assert upload_error () == expected, output (http2_server)
+
+		# an event loop does not run the handler with a body that is not complete
+		assert stats ()["uploads"] == (uploads + (0 if (_events ()) else 1))
 
 class TestBodyByPiecesHttp1:
 
@@ -443,13 +563,11 @@ class TestBodyByPiecesHttp1:
 			len (UPLOAD_CHUNK) * 2, CHECKSUM_FORMAT.format (zlib.crc32 (UPLOAD_CHUNK * 2))
 		)
 
-class TestHttp2Events:
+class TestHttp2Poll:
 
-	def test_an_event_loop_does_not_start (self):
-		if (not _events ()):
-			pytest.skip ("only a cerver with event loops refuses HTTP/2")
-
-		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP2_PORT), HTTP2_ARGUMENT])
+	def test_a_cerver_with_poll_does_not_start (self):
+		environment = {HANDLER_VARIABLE: HANDLER_POLL}
+		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP2_ARGUMENT], env=environment)
 
 		try:
 			code = process.wait (timeout=FAILED_START_SECONDS)
@@ -458,7 +576,20 @@ class TestHttp2Events:
 			stop (process)
 
 		assert code != 0, output (process)
-		assert not port_is_open (HTTP2_PORT)
+		assert not port_is_open (HTTP1_PORT)
+
+	# HTTP/2 is the reason why the one above does not start
+	def test_a_cerver_with_poll_starts_without_http2 (self):
+		environment = {HANDLER_VARIABLE: HANDLER_POLL}
+		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP1_ARGUMENT], env=environment)
+
+		try:
+			assert wait_listening (process, HTTP1_PORT), output (process)
+
+		finally:
+			stop (process)
+
+class TestHttp1:
 
 	def test_the_same_server_without_http2_starts (self):
 		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP1_ARGUMENT])

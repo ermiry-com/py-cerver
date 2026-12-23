@@ -753,6 +753,7 @@ static void probe_constants_http2 (void) {
 	CONSTANT (HTTP2_DEFAULT_MAX_CONCURRENT_STREAMS) CONSTANT (HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE)
 	CONSTANT (HTTP2_DEFAULT_SETTINGS_TIMEOUT)
 	CONSTANT (HTTP2_DEFAULT_ABUSE_WINDOW) CONSTANT (HTTP2_DEFAULT_MAX_RESETS) CONSTANT (HTTP2_DEFAULT_MAX_CONTROL_FRAMES)
+	CONSTANT (HTTP2_DEFAULT_MAX_BUFFERED_SIZE) CONSTANT (HTTP2_DEFAULT_MAX_STREAM_OUTPUT) CONSTANT (HTTP2_DEFAULT_MAX_OUTPUT)
 
 	probe_constants_http2_frame ();
 
@@ -796,6 +797,8 @@ static void probe_structures_http2 (void) {
 	OFFSET (Http2Settings, Http2Settings, max_header_list_size)
 	OFFSET (Http2Settings, Http2Settings, settings_timeout) OFFSET (Http2Settings, Http2Settings, abuse_window)
 	OFFSET (Http2Settings, Http2Settings, max_resets) OFFSET (Http2Settings, Http2Settings, max_control_frames)
+	OFFSET (Http2Settings, Http2Settings, max_buffered_size) OFFSET (Http2Settings, Http2Settings, max_stream_output)
+	OFFSET (Http2Settings, Http2Settings, max_output)
 
 	SIZE (Http2Stats, Http2Stats)
 	OFFSET (Http2Stats, Http2Stats, n_connections) OFFSET (Http2Stats, Http2Stats, n_active_connections)

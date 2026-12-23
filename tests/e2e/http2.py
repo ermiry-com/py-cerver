@@ -9,13 +9,14 @@ HTTP/1.1:
 - POST /api/h2/upload reads its body by pieces (cerver 2.1b-31) and answers what it got, with its trailer
 - GET /api/h2/upload/error answers the last error of a body that was read by pieces
 - GET /api/h2/trailers streams its body in pieces and ends it with trailers
-- GET /api/h2/stats answers the stats of HTTP/2 of the cerver
+- GET /api/h2/large answers a body that does not fit in the output of its stream (cerver 2.1b-32)
+- GET /api/h2/stats answers the stats of HTTP/2 of the cerver, and how many times the handler of the upload ran
 - GET /api/h2/moved is a redirect to /api/h2/hello
 - GET /api/h2/loop is a redirect to itself
 - /ws/echo is a WebSocket that answers each message with itself
 
-Only the threads of a cerver serve HTTP/2: with CERVER_TEST_HANDLER=events the cerver does not start, and the
-process exits with an error.
+The threads and the event loops serve HTTP/2 (cerver 2.1b-32): with CERVER_TEST_HANDLER=poll the cerver does not
+start, and the process exits with an error.
 
 Usage: http2.py <port> <http1|http2> [<chain> <key>], http1 for the same server without HTTP/2, and the certificate of
 its TLS, that offers in ALPN what the server speaks
@@ -68,6 +69,12 @@ HTTP1_ALPN = b"http/1.1"
 
 # the streams of a connection, less than the default so the settings of the cerver are the ones that it sends
 HTTP2_MAX_CONCURRENT_STREAMS = 32
+
+# the largest body that is kept in memory for its handler, and what waits for its client in a stream
+HTTP2_MAX_BUFFERED_SIZE = 1 << 18
+HTTP2_MAX_STREAM_OUTPUT = 1 << 14
+
+LARGE_TEXT = "x" * (1 << 20)
 
 STREAM_PIECES = [b"first piece\n", b"second piece\n", b"last piece\n"]
 
@@ -164,10 +171,13 @@ def _routes (http_cerver: c_void_p) -> None:
 		http_send_response (http_receive, HTTP_STATUS_OK, {"body": body.decode ("utf-8"), "length": len (body)})
 
 	errors = {}
+	uploads = []
 
 	# after an error of the body cerver answers the request, a 413 for the one over the limit
 	@group.post ("upload", body_streaming=True, max_body_size=UPLOAD_MAX_BODY_SIZE)
 	def upload_handler (http_receive, request):
+		uploads.append (http_request_get_protocol_version (request))
+
 		try:
 			http_send_response (http_receive, HTTP_STATUS_OK, _upload (request))
 
@@ -182,9 +192,13 @@ def _routes (http_cerver: c_void_p) -> None:
 	def trailers_handler (http_receive, request):
 		_stream (http_receive)
 
+	@group.get ("large")
+	def large_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"text": LARGE_TEXT})
+
 	@group.get ("stats")
 	def stats_handler (http_receive, request):
-		http_send_response (http_receive, HTTP_STATUS_OK, _stats (http_cerver))
+		http_send_response (http_receive, HTTP_STATUS_OK, {**_stats (http_cerver), "uploads": len (uploads)})
 
 	@group.get ("moved")
 	def moved_handler (http_receive, request):
@@ -198,9 +212,11 @@ def _routes (http_cerver: c_void_p) -> None:
 	ws.http_group_web_socket_add (sockets, b"echo", ws.web_socket_handlers (on_message=_socket_message))
 
 def _http2 (http_cerver: c_void_p) -> int:
-	"""Serves HTTP/2 with the default settings, and less streams in a connection."""
+	"""Serves HTTP/2 with less streams in a connection and less bytes in memory than the default settings."""
 	settings = http2_settings ()
 	settings.max_concurrent_streams = HTTP2_MAX_CONCURRENT_STREAMS
+	settings.max_buffered_size = HTTP2_MAX_BUFFERED_SIZE
+	settings.max_stream_output = HTTP2_MAX_STREAM_OUTPUT
 
 	return http_cerver_set_http2 (http_cerver, True) | http_cerver_set_http2_settings (http_cerver, settings)
 

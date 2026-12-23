@@ -4,14 +4,18 @@ A cerver serves HTTP/2 only after http_cerver_set_http2 (http_cerver, True), bef
 h2 in its ALPN, and without TLS it takes the connections that start with the preface of HTTP/2 (prior knowledge).
 The handlers are the same as the ones of HTTP/1.1, http_request_get_protocol_version () tells them apart.
 
-Only a cerver with CERVER_HANDLER_TYPE_THREADS serves HTTP/2: with CERVER_HANDLER_TYPE_EVENTS the cerver does not
-start. The body of a request is kept whole in memory before its handler runs, up to the max body size of its
-endpoint and 2^24 bytes (a larger one is answered with 413), unless its endpoint reads it by pieces
+The threads and, since cerver 2.1b-32, the event loops serve it; a cerver with CERVER_HANDLER_TYPE_POLL that serves
+HTTP/2 does not start. The requests of a connection use at most a half of the threads of a pool, and at least one. In an
+event loop a response waits in memory for its client: a send that returned does not mean that the client has it. Only
+CERVER_HANDLER_TYPE_THREADS opens WebSockets over a stream, an event loop answers them with 501.
+
+The body of a request is kept whole in memory before its handler runs, up to the max body size of its endpoint and
+the max_buffered_size of the settings (a larger one is answered with 413), unless its endpoint reads it by pieces
 (http_endpoint_set_body_streaming ()).
 """
 
 from ctypes import POINTER, Structure
-from ctypes import c_void_p, c_bool, c_uint, c_uint8, c_uint32, c_uint64
+from ctypes import c_void_p, c_bool, c_size_t, c_uint, c_uint8, c_uint32, c_uint64
 from typing import Any, TypeAlias
 
 from ...lib import lib_function
@@ -20,6 +24,7 @@ __all__ = [
 	"HTTP2_DEFAULT_MAX_CONCURRENT_STREAMS", "HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE",
 	"HTTP2_DEFAULT_SETTINGS_TIMEOUT", "HTTP2_DEFAULT_ABUSE_WINDOW", "HTTP2_DEFAULT_MAX_RESETS",
 	"HTTP2_DEFAULT_MAX_CONTROL_FRAMES",
+	"HTTP2_DEFAULT_MAX_BUFFERED_SIZE", "HTTP2_DEFAULT_MAX_STREAM_OUTPUT", "HTTP2_DEFAULT_MAX_OUTPUT",
 	"Http2Settings", "Http2SettingsPointer", "Http2Stats", "Http2StatsPointer",
 	"http2_settings_init",
 	"http_cerver_set_http2", "http_cerver_get_http2",
@@ -45,6 +50,15 @@ HTTP2_DEFAULT_MAX_RESETS = 512
 # the control frames (PING, SETTINGS, PRIORITY, empty ones) that a client can send in a window: 2^11
 HTTP2_DEFAULT_MAX_CONTROL_FRAMES = 2048
 
+# the bytes of the requests that a connection keeps in memory: 2^25
+HTTP2_DEFAULT_MAX_BUFFERED_SIZE = 33554432
+
+# the bytes of a response that wait in its stream before its handler waits: 2^18
+HTTP2_DEFAULT_MAX_STREAM_OUTPUT = 262144
+
+# the bytes of all the responses that wait in a connection before their handlers wait: 2^20
+HTTP2_DEFAULT_MAX_OUTPUT = 1048576
+
 class Http2Settings (Structure):
 	"""How a cerver serves HTTP/2, ``Http2Settings``: what it tells its clients in its SETTINGS frame, and its limits.
 
@@ -61,6 +75,13 @@ class Http2Settings (Structure):
 		abuse_window: The seconds of the window in which the frames of an attack are counted.
 		max_resets: The streams that a client can reset in a window, one more ends its connection.
 		max_control_frames: The control frames that a client can send in a window, one more ends its connection.
+		max_buffered_size: The bytes of the requests that a connection keeps in memory before only the oldest one
+			that is incomplete gets more window, and the largest body that is kept for its handler; 0 for no limit
+			(cerver 2.1b-32).
+		max_stream_output: The bytes of a response that wait in its stream for its client before its handler waits,
+			only in the event loops (cerver 2.1b-32).
+		max_output: The bytes of all the responses that wait in a connection before their handlers wait, only in the
+			event loops (cerver 2.1b-32).
 	"""
 
 	_fields_ = [
@@ -72,7 +93,10 @@ class Http2Settings (Structure):
 		("settings_timeout", c_uint),
 		("abuse_window", c_uint),
 		("max_resets", c_uint),
-		("max_control_frames", c_uint)
+		("max_control_frames", c_uint),
+		("max_buffered_size", c_size_t),
+		("max_stream_output", c_size_t),
+		("max_output", c_size_t)
 	]
 
 Http2SettingsPointer: TypeAlias = POINTER (Http2Settings) # type: ignore
@@ -118,7 +142,7 @@ http_cerver_set_http2 = lib_function (
 	"""Makes a cerver serve HTTP/2, or stop serving it; it is called before the cerver starts.
 
 	With TLS the cerver adds h2 to its ALPN, before http/1.1; without TLS it takes the connections that start
-	with the preface of HTTP/2. A cerver with CERVER_HANDLER_TYPE_EVENTS that serves HTTP/2 does not start, and
+	with the preface of HTTP/2. A cerver with CERVER_HANDLER_TYPE_POLL that serves HTTP/2 does not start, and
 	neither does one whose own ALPN has h2 without this call.
 
 	Args:
@@ -153,7 +177,7 @@ http_cerver_set_http2_settings = lib_function (
 	Returns:
 		0 on success, 1 for a NULL argument, a cerver that does not serve HTTP/2, or a value out of its range:
 		a window above 2^31 - 1, a frame size out of 2^14 to 2^24 - 1, a header table above
-		HTTP2_HPACK_MAX_TABLE_SIZE, no streams, no request size or no abuse window.
+		HTTP2_HPACK_MAX_TABLE_SIZE, no streams, no abuse window, no max_stream_output or no max_output.
 	"""
 )
 
