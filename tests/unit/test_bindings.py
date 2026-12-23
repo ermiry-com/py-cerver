@@ -67,7 +67,7 @@ INCLUDED_HEADERS = (
 	"http/routes/validator.h",
 	"http/security/auth.h", "http/security/origin.h", "http/security/proxy.h",
 	"http/jwt/alg.h", "http/parser/parser.h",
-	"http/http2/bridge.h", "http/http2/frame.h", "http/http2/headers.h", "http/http2/hpack.h",
+	"http/http2/frame.h", "http/http2/headers.h", "http/http2/hpack.h",
 	"http/http2/http2.h", "http/http2/huffman.h", "http/http2/stream.h",
 	"http/websockets/client.h", "http/websockets/registry.h", "http/websockets/settings.h",
 	"http/websockets/websocket.h",
@@ -88,14 +88,7 @@ EXCLUDED = {
 	"http2_frame_parser_end": "the parser of the frames of a connection, that cerver runs in its connections",
 	"http2_frame_parser_execute": "the parser of the frames of a connection, that cerver runs in its connections",
 	"http2_response_head_encode": "takes the HttpHeaders of a response, a struct that is not mirrored",
-	"http2_response_trailers_encode": "takes the HttpHeaders of a response, a struct that is not mirrored",
-	"http2_response_reader_create": "its sink gets the HttpHeaders of a response, a struct that is not mirrored",
-	"http2_response_reader_set_tunnel": "the reader of a response, http2_response_reader_create () is not bound",
-	"http2_response_reader_delete": "the reader of a response, http2_response_reader_create () is not bound",
-	"http2_response_reader_feed": "the reader of a response, http2_response_reader_create () is not bound",
-	"http2_response_reader_finish": "the reader of a response, http2_response_reader_create () is not bound",
-	"http2_response_reader_is_complete": "the reader of a response, http2_response_reader_create () is not bound",
-	"http2_response_reader_has_head": "the reader of a response, http2_response_reader_create () is not bound"
+	"http2_response_trailers_encode": "takes the HttpHeaders of a response, a struct that is not mirrored"
 }
 
 # a C type of 1, 2, 4 or 8 bytes by its name, after the qualifiers are removed

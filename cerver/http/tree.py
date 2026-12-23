@@ -23,14 +23,15 @@ __all__ = [
 	"http_group_set_modifier", "http_group_set_auth", "http_group_set_decode_data",
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
-	"http_group_set_max_body_size", "http_group_set_cors", "http_group_set_etag",
+	"http_group_set_max_body_size", "http_group_set_body_streaming", "http_group_set_cors", "http_group_set_etag",
 	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener",
 	"http_group_add_before", "http_group_add_after",
 	"http_endpoint_get_path", "http_endpoint_get_method",
 	"http_endpoint_set_modifier", "http_endpoint_set_auth", "http_endpoint_set_decode_data",
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
 	"http_endpoint_set_authentication_with_body", "http_endpoint_set_custom_data",
-	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_cors",
+	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_body_streaming",
+	"http_endpoint_set_cors",
 	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool",
 	"http_endpoint_add_before", "http_endpoint_add_after",
 	"http_tree_path_validate", "http_tree_print", "http_tree_get_n_endpoints",
@@ -308,6 +309,23 @@ http_group_set_max_body_size = lib_function (
 	"""
 )
 
+http_group_set_body_streaming = lib_function (
+	"http_group_set_body_streaming", [c_void_p, c_bool], None,
+	"""Sets whether the handlers of the endpoints of a group read the body of their requests by pieces.
+
+	The handler runs when the headers are complete and reads the body with http_request_body_stream () while it
+	arrives, up to the max body size. An event loop ignores it for the requests of HTTP/1.1.
+
+	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
+	multi-parts are not parsed. The timeout is the one of each read, not of the whole body: a client that is slow keeps
+	a thread while it sends, a handler that needs a total time measures it between the pieces.
+
+	Args:
+		group: The HttpGroup.
+		streaming: True to read the body by pieces.
+	"""
+)
+
 http_group_set_cors = lib_function (
 	"http_group_set_cors", [c_void_p, c_bool], None,
 	"""Adds Access-Control-Allow-Origin (from the whitelist) to the responses of the endpoints of a group.
@@ -513,6 +531,23 @@ http_endpoint_set_max_body_size = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		max_body_size: The size in bytes.
+	"""
+)
+
+http_endpoint_set_body_streaming = lib_function (
+	"http_endpoint_set_body_streaming", [c_void_p, c_bool], None,
+	"""Sets whether the handler of an endpoint reads the body of its requests by pieces.
+
+	The handler runs when the headers are complete and reads the body with http_request_body_stream () while it
+	arrives, up to the max body size. An event loop ignores it for the requests of HTTP/1.1.
+
+	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
+	multi-parts are not parsed. The timeout is the one of each read, not of the whole body: a client that is slow keeps
+	a thread while it sends, a handler that needs a total time measures it between the pieces.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		streaming: True to read the body by pieces.
 	"""
 )
 

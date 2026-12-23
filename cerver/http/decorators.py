@@ -17,6 +17,7 @@ from .tree import http_group_set_pool
 from .tree import http_group_set_listener
 from .tree import http_endpoint_set_modifier, http_endpoint_set_auth
 from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
+from .tree import http_endpoint_set_body_streaming
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
 from .tree import http_endpoint_set_pool
 from .tree import http_endpoint_set_authentication_with_body
@@ -73,7 +74,7 @@ def http_endpoint_configure (
 	max_body_size: int | None = None, cors: bool | None = None,
 	authentication_with_body: bool | None = None,
 	etag: bool | None = None, compression: bool | None = None,
-	pool: str | bytes | None = None,
+	pool: str | bytes | None = None, body_streaming: bool | None = None,
 	before: tuple = (), after: tuple = ()
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
@@ -88,6 +89,8 @@ def http_endpoint_configure (
 		etag: True to add a strong ETag.
 		compression: True to compress with gzip.
 		pool: The name of the pool of threads that handles its requests (http_cerver_pool_create ()).
+		body_streaming: True to read the body by pieces with http_request_body_stream (), up to max_body_size; the
+			request has no body in memory, and its JSON, form and multi-parts are not parsed.
 		before: Python functions that run before the handler.
 		after: Python functions that run after the handler.
 	"""
@@ -98,7 +101,8 @@ def http_endpoint_configure (
 		(cors, http_endpoint_set_cors),
 		(authentication_with_body, http_endpoint_set_authentication_with_body),
 		(etag, http_endpoint_set_etag),
-		(compression, http_endpoint_set_compression)
+		(compression, http_endpoint_set_compression),
+		(body_streaming, http_endpoint_set_body_streaming)
 	)
 
 	for value, setter in settings:

@@ -12,7 +12,6 @@
 
 #include <cerver/http/http.h>
 #include <cerver/http/clients/client.h>
-#include <cerver/http/http2/bridge.h>
 
 #define CONSTANT(name) printf ("constant %s %lld\n", #name, (long long) (name));
 
@@ -748,8 +747,11 @@ static void probe_constants_http2_frame (void) {
 
 static void probe_constants_http2 (void) {
 
+	CONSTANT (HTTP_PROTOCOL_VERSION_NONE) CONSTANT (HTTP_PROTOCOL_VERSION_1_0)
+	CONSTANT (HTTP_PROTOCOL_VERSION_1_1) CONSTANT (HTTP_PROTOCOL_VERSION_2)
+
 	CONSTANT (HTTP2_DEFAULT_MAX_CONCURRENT_STREAMS) CONSTANT (HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE)
-	CONSTANT (HTTP2_DEFAULT_MAX_REQUEST_SIZE) CONSTANT (HTTP2_DEFAULT_SETTINGS_TIMEOUT)
+	CONSTANT (HTTP2_DEFAULT_SETTINGS_TIMEOUT)
 	CONSTANT (HTTP2_DEFAULT_ABUSE_WINDOW) CONSTANT (HTTP2_DEFAULT_MAX_RESETS) CONSTANT (HTTP2_DEFAULT_MAX_CONTROL_FRAMES)
 
 	probe_constants_http2_frame ();
@@ -784,11 +786,6 @@ static void probe_constants_http2 (void) {
 	CONSTANT (HTTP2_FIELD_KIND_AUTHORITY) CONSTANT (HTTP2_FIELD_KIND_PATH) CONSTANT (HTTP2_FIELD_KIND_PROTOCOL)
 	CONSTANT (HTTP2_FIELD_KINDS)
 
-	CONSTANT (HTTP2_BRIDGE_ERROR_NONE) CONSTANT (HTTP2_BRIDGE_ERROR_FIELDS) CONSTANT (HTTP2_BRIDGE_ERROR_TARGET)
-	CONSTANT (HTTP2_BRIDGE_ERROR_SIZE) CONSTANT (HTTP2_BRIDGE_ERROR_LENGTH) CONSTANT (HTTP2_BRIDGE_ERROR_CONNECT)
-	CONSTANT (HTTP2_BRIDGE_ERROR_MEMORY) CONSTANT (HTTP2_BRIDGE_ERROR_STATE) CONSTANT (HTTP2_BRIDGE_ERROR_RESPONSE)
-	CONSTANT (HTTP2_BRIDGE_ERROR_SINK)
-
 }
 
 static void probe_structures_http2 (void) {
@@ -796,7 +793,7 @@ static void probe_structures_http2 (void) {
 	SIZE (Http2Settings, Http2Settings)
 	OFFSET (Http2Settings, Http2Settings, max_concurrent_streams) OFFSET (Http2Settings, Http2Settings, initial_window_size)
 	OFFSET (Http2Settings, Http2Settings, max_frame_size) OFFSET (Http2Settings, Http2Settings, header_table_size)
-	OFFSET (Http2Settings, Http2Settings, max_header_list_size) OFFSET (Http2Settings, Http2Settings, max_request_size)
+	OFFSET (Http2Settings, Http2Settings, max_header_list_size)
 	OFFSET (Http2Settings, Http2Settings, settings_timeout) OFFSET (Http2Settings, Http2Settings, abuse_window)
 	OFFSET (Http2Settings, Http2Settings, max_resets) OFFSET (Http2Settings, Http2Settings, max_control_frames)
 

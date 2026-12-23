@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2b-18 | 2.1b-31 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-17 | 2.1b-30 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-16 | 2.1b-29 to 2.1b-30 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-15 | 2.1b-28 to 2.1b-30 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -17,8 +18,8 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 | 1.2b-9 | 2.1b-22 or newer of the nightly line | 3.10 to 3.14 |
 | 1.2b-8 | 2.1b-21 of the nightly line | 3.10 to 3.14 |
 | 1.2b-7 | 2.1b-20 of the nightly line | 3.10 to 3.14 |
-| 1.2b-6 | 2.1b-19 or newer of the nightly line | 3.10 to 3.14 |
-| 1.2b-5 | 2.1b-18 or newer of the nightly line | 3.10 to 3.14 |
+| 1.2b-6 | 2.1b-19 to 2.1b-20 of the nightly line | 3.10 to 3.14 |
+| 1.2b-5 | 2.1b-18 to 2.1b-20 of the nightly line | 3.10 to 3.14 |
 | 1.2b-4 | 2.1b-17 of the nightly line | 3.10 to 3.14 |
 | 1.2b-3 | 2.1b-16 of the nightly line | 3.10 to 3.14 |
 | 1.2b-2 | 2.1b-15 of the nightly line | 3.10 to 3.14 |
@@ -115,7 +116,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 |---|---|
 | `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), static files and the version |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
-| `requests` | Query, JSON body, headers, typed validators, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, and the clients that leave with the timeouts in milliseconds |
+| `requests` | Query, JSON body, headers, typed validators, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, the bodies that are read by pieces, and the clients that leave with the timeouts in milliseconds |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip |
 | `auth` | JWTs, a custom authentication and the admin routes with their metrics |
 | `uploads` | Multipart uploads, a validated image and the files deleted when the request ends |

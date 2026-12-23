@@ -2,10 +2,12 @@
 
 Its HttpCerver serves HTTP/2 with http_cerver_set_http2 (): without TLS it takes the connections that start with
 the preface of HTTP/2 (prior knowledge), and the ones of HTTP/1.1 on the same port. Its handlers are the ones of
-HTTP/1.1, the request of a stream is given to them as one of HTTP/1.1:
+HTTP/1.1:
 
 - GET /api/h2/hello answers JSON
 - POST /api/h2/echo answers the body that it got and its length
+- POST /api/h2/upload reads its body by pieces (cerver 2.1b-31) and answers what it got, with its trailer
+- GET /api/h2/upload/error answers the last error of a body that was read by pieces
 - GET /api/h2/trailers streams its body in pieces and ends it with trailers
 - GET /api/h2/stats answers the stats of HTTP/2 of the cerver
 - GET /api/h2/moved is a redirect to /api/h2/hello
@@ -19,6 +21,7 @@ Usage: http2.py <port> <http1|http2> [<chain> <key>], http1 for the same server 
 its TLS, that offers in ALPN what the server speaks
 """
 
+import errno
 import sys
 import zlib
 from ctypes import c_void_p
@@ -29,7 +32,13 @@ from cerver.http import HTTP_CONTENT_TYPE_TXT, HTTP_STATUS_FOUND, HTTP_STATUS_OK
 from cerver.http import http_cerver_get, http_cerver_group_create, http_cerver_set_not_found_handler
 from cerver.http import http_cerver_set_http2, http_cerver_set_http2_settings
 from cerver.http import http2_settings, http2_stats
+from cerver.http import http_request_body_is_streaming
+from cerver.http import http_request_body_stream
 from cerver.http import http_request_get_body
+from cerver.http import http_request_get_protocol_version
+from cerver.http import http_request_get_scheme
+from cerver.http import http_request_get_trailers_count
+from cerver.http import http_request_trailer
 from cerver.http import http_response_add_content_type_header, http_response_get, http_response_return
 from cerver.http import http_response_header_add_with_name, http_response_set_status
 from cerver.http import http_response_stream_begin, http_response_stream_end_with_trailers
@@ -68,6 +77,10 @@ STATUS_HEADER = b"X-Stream-Status"
 STATUS_VALUE = b"complete"
 
 CHECKSUM_FORMAT = "{:08x}"
+
+# the limit of a body that is read by pieces, and the most bytes of each piece
+UPLOAD_MAX_BODY_SIZE = 1 << 20
+UPLOAD_PIECE_SIZE = 1 << 12
 
 LOCATION_HEADER = b"Location"
 MOVED_LOCATION = b"/api/h2/hello"
@@ -114,6 +127,25 @@ def _moved (http_receive, location: bytes) -> None:
 def _socket_message (web_socket, opcode, data) -> None:
 	ws.http_web_socket_send (web_socket, opcode, data, len (data))
 
+def _upload (request) -> dict:
+	"""Reads a body by pieces, only its length and its checksum are kept."""
+	length, checksum, largest = 0, 0, 0
+	for piece in http_request_body_stream (request, UPLOAD_PIECE_SIZE):
+		length += len (piece)
+		checksum = zlib.crc32 (piece, checksum)
+		largest = max (largest, len (piece))
+
+	return {
+		"streaming": http_request_body_is_streaming (request),
+		"body": string_bytes (http_request_get_body (request)) is not None,
+		"version": http_request_get_protocol_version (request),
+		"scheme": http_request_get_scheme (request).decode ("utf-8"),
+		"length": length, "checksum": CHECKSUM_FORMAT.format (checksum), "largest": largest,
+		"trailers": http_request_get_trailers_count (request),
+		"trailer": (http_request_trailer (request, CHECKSUM_HEADER) or b"").decode ("utf-8"),
+		"missing": http_request_trailer (request, STATUS_HEADER) is None
+	}
+
 def _stats (http_cerver: c_void_p) -> dict:
 	stats = http2_stats (http_cerver)
 
@@ -130,6 +162,21 @@ def _routes (http_cerver: c_void_p) -> None:
 	def echo_handler (http_receive, request):
 		body = string_bytes (http_request_get_body (request)) or b""
 		http_send_response (http_receive, HTTP_STATUS_OK, {"body": body.decode ("utf-8"), "length": len (body)})
+
+	errors = {}
+
+	# after an error of the body cerver answers the request, a 413 for the one over the limit
+	@group.post ("upload", body_streaming=True, max_body_size=UPLOAD_MAX_BODY_SIZE)
+	def upload_handler (http_receive, request):
+		try:
+			http_send_response (http_receive, HTTP_STATUS_OK, _upload (request))
+
+		except OSError as error:
+			errors["last"] = {"type": type (error).__name__, "errno": errno.errorcode[error.errno]}
+
+	@group.get ("upload/error")
+	def upload_error_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, errors.pop ("last", {}))
 
 	@group.get ("trailers")
 	def trailers_handler (http_receive, request):

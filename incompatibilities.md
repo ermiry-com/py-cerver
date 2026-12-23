@@ -3,6 +3,27 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-18 (from 1.2b-17)
+
+1.2b-18 binds cerver 2.1b-31, HTTP/2 without its bridge and the bodies that are read by pieces (its list is in the
+`incompatibilities.md` of cerver, «2.1b-31»). **Names of pycerver go away, the ones that cerver removed:**
+
+- **`cerver.http.http2.bridge` is gone:** `Http2BridgeError`, `HTTP2_BRIDGE_ERROR_*`, `http2_bridge_error_to_string ()`,
+  `http2_bridge_error_description ()` and `http2_request_writer_*`. Nothing replaces them.
+- **`HTTP2_DEFAULT_MAX_REQUEST_SIZE` and `Http2Settings.max_request_size` are gone:** the limit of the body of a request
+  of HTTP/2 is the one of its endpoint, `max_body_size`, like in HTTP/1.1. A field that is set by its old name is only
+  an attribute of the Python object, cerver never gets it.
+- **New:** `body_streaming` in `http_endpoint_configure ()` and in the decorators, `http_request_body_stream ()`, that
+  gives the pieces of a body, with `http_request_body_read ()`, `http_request_body_is_streaming ()`,
+  `http_endpoint_set_body_streaming ()`, `http_group_set_body_streaming ()` and `HTTP_REQUEST_BODY_PIECE_SIZE`. In
+  HTTP/1.1 it needs `CERVER_HANDLER_TYPE_THREADS`: with event loops the body is whole, in one piece.
+- **New:** the trailers of a request, `http_request_get_trailers_count ()`, `http_request_get_trailer ()` and its helper
+  `http_request_trailer ()`; `http_request_get_protocol_version ()` and `http_request_get_scheme ()`.
+- **`libcerver.so` is loaded with `use_errno`:** `ctypes.get_errno ()` has the errno of the last call to cerver.
+- **1.2b-18 needs 2.1b-31:** the package binds every function when it is imported, so against an older
+  `libcerver.so` without the new functions `import cerver` fails with an `AttributeError`. It is the same for 1.2b-13 to
+  1.2b-17 with 2.1b-31, that does not have the functions of the bridge: cerver and pycerver are updated together.
+
 ## 1.2b-17 (from 1.2b-16)
 
 1.2b-17 binds cerver 2.1b-30, the listeners of a cerver with their own TLS (its list is in the `incompatibilities.md`
