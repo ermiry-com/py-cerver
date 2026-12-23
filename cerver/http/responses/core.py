@@ -74,11 +74,13 @@ http_response_set_status = lib_function (
 
 http_response_set_header = lib_function (
 	"http_response_set_header", [c_void_p, c_void_p, c_size_t], None,
-	"""Sets a compiled header of a response, replacing the previous one; it is released with the response.
+	"""Sets a compiled header of a response, replacing the previous one.
+
+	The response owns it from now on and frees it: the bytes of Python can not be used.
 
 	Args:
 		response: The HttpResponse.
-		header: The bytes of the header.
+		header: The address of the header, allocated with malloc (); None only releases the current one.
 		header_len: Their length.
 	"""
 )
@@ -318,11 +320,14 @@ http_response_add_cors_allow_methods_header = lib_function (
 
 http_response_set_data = lib_function (
 	"http_response_set_data", [c_void_p, c_void_p, c_size_t], None,
-	"""Sets a copy of the body of a response, replacing the previous one.
+	"""Sets the body of a response, that owns it from now on and frees it, replacing the previous one.
+
+	It is not copied: the bytes of Python can not be used, the process ends when the response frees them.
+	http_response_set_data_ref () takes them, and http_response_create () copies them.
 
 	Args:
 		response: The HttpResponse.
-		data: The body, as bytes.
+		data: The address of the body, allocated with malloc (); None leaves the response without a body.
 		data_len: Its length.
 	"""
 )
