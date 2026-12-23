@@ -8,6 +8,7 @@ HTTP/2 does not start: the server exits with an error before it listens.
 import json
 import os
 import socket
+import time
 import pytest
 import zlib
 from pathlib import Path
@@ -16,6 +17,9 @@ import h2.config
 import h2.connection
 import h2.events
 import h2.settings
+
+from cerver.http import HTTP_PROTOCOL_VERSION_1_1
+from cerver.http import HTTP_PROTOCOL_VERSION_2
 
 from e2e.conftest import SERVER_ADDRESS, REQUEST_SECONDS, RESPONSE_SIZE
 from e2e.conftest import e2e_raw, output, port_is_open, start, stop, wait_listening
@@ -44,6 +48,8 @@ SCHEME = "http"
 
 HELLO_PATH = "/api/h2/hello"
 ECHO_PATH = "/api/h2/echo"
+UPLOAD_PATH = "/api/h2/upload"
+UPLOAD_ERROR_PATH = "/api/h2/upload/error"
 TRAILERS_PATH = "/api/h2/trailers"
 STATS_PATH = "/api/h2/stats"
 MISSING_PATH = "/api/h2/missing"
@@ -55,6 +61,16 @@ ECHO_TEXT = "ñandú, añejo y café"
 # a body larger than a frame of the default size, in more than one DATA frame
 LARGE_BODY_SIZE = 1 << 15
 LARGE_BODY_CHARACTER = "x"
+
+# the limit and the pieces of the upload of e2e/http2.py
+UPLOAD_MAX_BODY_SIZE = 1 << 20
+UPLOAD_PIECE_SIZE = 1 << 12
+
+UPLOAD_CHUNK = b"0123456789abcdef" * (1 << 10)
+
+# the tries to read the error of a client that left, and the seconds between them
+ERROR_TRIES = 40
+ERROR_WAIT_SECONDS = 0.1
 
 # the streams sent at once in one connection
 CONCURRENT_STREAMS = 8
@@ -130,6 +146,20 @@ class Http2Client:
 
 		return stream_id
 
+	def upload (self, path: str, body: bytes, trailers: list) -> int:
+		"""Sends a body of one frame, whose stream ends with trailers."""
+		stream_id = self.connection.get_next_available_stream_id ()
+
+		self.responses[stream_id] = Http2Response ()
+		self.connection.send_headers (
+			stream_id, [(":method", "POST"), (":scheme", SCHEME), (":authority", AUTHORITY), (":path", path)]
+		)
+		self.connection.send_data (stream_id, body)
+		self.connection.send_headers (stream_id, trailers, end_stream=True)
+		self._flush ()
+
+		return stream_id
+
 	def _event (self, event) -> None:
 		response = self.responses.get (getattr (event, "stream_id", None))
 
@@ -188,6 +218,28 @@ def http1_get (path: str, port: int = HTTP2_PORT) -> bytes:
 
 def http1_body (response: bytes) -> bytes:
 	return response.split (b"\r\n\r\n", 1)[1]
+
+def http1_chunked (path: str, chunks: list, trailers: bytes = b"", end: bool = True) -> bytes:
+	"""A request of HTTP/1.1 without its length, whose client can leave before its end."""
+	request = f"POST {path} HTTP/1.1\r\nHost: {AUTHORITY}\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n"
+
+	parts = [request.encode ("utf-8")] + [f"{len (chunk):x}\r\n".encode ("utf-8") + chunk + b"\r\n" for chunk in chunks]
+	if (end):
+		parts.append (b"0\r\n" + trailers + b"\r\n")
+
+	return b"".join (parts)
+
+def upload_error () -> dict:
+	"""The error of the last body that was read by pieces, waits until its handler has it."""
+	result = {}
+	for _ in range (ERROR_TRIES):
+		result = json.loads (http1_body (http1_get (UPLOAD_ERROR_PATH)))
+		if (result):
+			break
+
+		time.sleep (ERROR_WAIT_SECONDS)
+
+	return result
 
 def stats () -> dict:
 	"""The stats of HTTP/2 of the cerver, asked with HTTP/1.1 so they do not count."""
@@ -308,6 +360,88 @@ class TestHttp2:
 		assert current["n_streams"] >= 1
 		assert current["n_connection_errors"] == 0
 		assert current["n_abuse_connections"] == 0
+
+class TestBodyByPieces:
+
+	def test_a_request_of_http_2 (self, http2_server):
+		body = (LARGE_BODY_CHARACTER * LARGE_BODY_SIZE).encode ("utf-8")
+
+		response = http2_request ("POST", UPLOAD_PATH, body)
+
+		assert response.status == STATUS_OK, output (http2_server)
+		result = json.loads (response.body)
+		assert result["streaming"] and not result["body"]
+		assert (result["version"], result["scheme"]) == (HTTP_PROTOCOL_VERSION_2, SCHEME)
+		assert (result["length"], result["checksum"]) == (len (body), CHECKSUM_FORMAT.format (zlib.crc32 (body)))
+		assert 0 < result["largest"] <= UPLOAD_PIECE_SIZE
+
+	def test_a_request_of_http_2_with_a_trailer (self, http2_server):
+		checksum = CHECKSUM_FORMAT.format (zlib.crc32 (UPLOAD_CHUNK))
+
+		client = Http2Client (HTTP2_PORT)
+		stream_id = client.upload (UPLOAD_PATH, UPLOAD_CHUNK, [("x-checksum", checksum)])
+		response = client.wait ()[stream_id]
+		client.close ()
+
+		assert response.status == STATUS_OK, output (http2_server)
+		result = json.loads (response.body)
+		assert (result["length"], result["checksum"]) == (len (UPLOAD_CHUNK), checksum)
+		assert (result["trailers"], result["trailer"], result["missing"]) == (1, checksum, True)
+
+	def test_a_request_of_http_1_1_with_a_trailer (self, http2_server):
+		chunks = [UPLOAD_CHUNK] * 8
+		checksum = CHECKSUM_FORMAT.format (zlib.crc32 (b"".join (chunks)))
+
+		response = e2e_raw (http1_chunked (UPLOAD_PATH, chunks, f"X-Checksum: {checksum}\r\n".encode ()), HTTP2_PORT)
+
+		assert response.startswith (b"HTTP/1.1 200"), output (http2_server)
+		result = json.loads (http1_body (response))
+		assert result["version"] == HTTP_PROTOCOL_VERSION_1_1
+		assert (result["length"], result["checksum"]) == (len (UPLOAD_CHUNK) * len (chunks), checksum)
+		assert (result["trailers"], result["trailer"], result["missing"]) == (1, checksum, True)
+
+	def test_a_request_without_a_body (self, http2_server):
+		request = f"POST {UPLOAD_PATH} HTTP/1.1\r\nHost: {AUTHORITY}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n"
+
+		response = e2e_raw (request.encode ("utf-8"), HTTP2_PORT)
+
+		assert response.startswith (b"HTTP/1.1 200"), output (http2_server)
+		result = json.loads (http1_body (response))
+		assert (result["length"], result["largest"]) == (0, 0)
+
+	def test_a_body_over_the_limit (self, http2_server):
+		chunks = [UPLOAD_CHUNK] * ((UPLOAD_MAX_BODY_SIZE // len (UPLOAD_CHUNK)) + 1)
+
+		response = e2e_raw (http1_chunked (UPLOAD_PATH, chunks), HTTP2_PORT)
+
+		assert response.startswith (b"HTTP/1.1 413"), output (http2_server)
+		assert upload_error () == {"type": "OSError", "errno": "EFBIG"}
+
+	def test_a_client_that_leaves (self, http2_server):
+		with socket.create_connection ((SERVER_ADDRESS, HTTP2_PORT), timeout=REQUEST_SECONDS) as client:
+			client.sendall (http1_chunked (UPLOAD_PATH, [UPLOAD_CHUNK], end=False))
+
+		assert upload_error () == {"type": "ConnectionResetError", "errno": "ECONNRESET"}, output (http2_server)
+
+class TestBodyByPiecesHttp1:
+
+	# an event loop keeps the body of HTTP/1.1 whole, and the same handler gets it
+	def test_the_same_handler_in_both_models (self):
+		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP1_ARGUMENT])
+
+		try:
+			assert wait_listening (process, HTTP1_PORT), output (process)
+			response = e2e_raw (http1_chunked (UPLOAD_PATH, [UPLOAD_CHUNK] * 2), HTTP1_PORT)
+
+		finally:
+			stop (process)
+
+		assert response.startswith (b"HTTP/1.1 200"), output (process)
+		result = json.loads (http1_body (response))
+		assert result["streaming"] == (not _events ())
+		assert (result["length"], result["checksum"]) == (
+			len (UPLOAD_CHUNK) * 2, CHECKSUM_FORMAT.format (zlib.crc32 (UPLOAD_CHUNK * 2))
+		)
 
 class TestHttp2Events:
 
