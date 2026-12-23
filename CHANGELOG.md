@@ -1,14 +1,17 @@
 ## General
-- Released pycerver 1.1.9, bound to cerver 2.0b-83: the listeners of a cerver & the routes of each one
+- Released pycerver 1.1.10, bound to cerver 2.0b-84: the headers of a response without a fixed size
+- Installing the pycerver of the tree in the Dockerfile, Dockerfile.beta & Dockerfile.test, they installed the 1.0
+- Checking out the wiki as a submodule in the docs workflow
 
 ## Bindings
-- Added the listeners of a cerver in core/listeners.py, with listener_add () that returns the id of the new one
-- Added connection_get_listener, the listener that accepted a connection
-- Added http_group_set_listener & the listener of HttpGroup.create, subgroup & http_group
-- Added thpool_drain_until, a drain with a deadline of CLOCK_MONOTONIC
+- Added http_response_header_add, that keeps the headers with the same type, for more than one Set-Cookie
+- Added http_cerver_set_max_response_headers_size & HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE
+- Returning an error in redirect () when its Location does not fit, without sending the redirect
+- Raising ValueError in redirect () for a location with a NUL
+- Fixed the docstrings of http_response_set_data & http_response_set_header: the response owns their values and frees them
 
 ## Tests
-- Added the tests of the listeners of a real cerver & of the groups that set their listener
-- Added the e2e tests of the routes that are only served in one of the two ports of a server
-- Checking the prototypes of core/listener.h & CERVER_LISTENER_MAIN in the probe
-- Pinned cerver 2.0b-83 in the Dockerfiles, the workflows & cerver-install.sh
+- Added the e2e tests of a long cookie, of two cookies & of a long redirect
+- Added the e2e tests of the redirects without a location & of the connections that a listener accepted
+- Checking HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE in the probe
+- Pinned cerver 2.0b-84 in the Dockerfiles, the workflows & cerver-install.sh
