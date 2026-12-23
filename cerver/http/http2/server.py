@@ -2,21 +2,22 @@
 
 A cerver serves HTTP/2 only after http_cerver_set_http2 (http_cerver, True), before it starts: with TLS it offers
 h2 in its ALPN, and without TLS it takes the connections that start with the preface of HTTP/2 (prior knowledge).
-The handlers are the same as the ones of HTTP/1.1: the request of a stream is given to them as one of HTTP/1.1.
+The handlers are the same as the ones of HTTP/1.1, http_request_get_protocol_version () tells them apart.
 
 Only a cerver with CERVER_HANDLER_TYPE_THREADS serves HTTP/2: with CERVER_HANDLER_TYPE_EVENTS the cerver does not
-start. The request of a stream is kept whole in memory before its handler runs, up to max_request_size of its
-settings (a larger one is answered with 413), and its trailers are checked and not given to its handler.
+start. The body of a request is kept whole in memory before its handler runs, up to the max body size of its
+endpoint and 2^24 bytes (a larger one is answered with 413), unless its endpoint reads it by pieces
+(http_endpoint_set_body_streaming ()).
 """
 
 from ctypes import POINTER, Structure
-from ctypes import c_void_p, c_bool, c_size_t, c_uint, c_uint8, c_uint32, c_uint64
+from ctypes import c_void_p, c_bool, c_uint, c_uint8, c_uint32, c_uint64
 from typing import Any, TypeAlias
 
 from ...lib import lib_function
 
 __all__ = [
-	"HTTP2_DEFAULT_MAX_CONCURRENT_STREAMS", "HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE", "HTTP2_DEFAULT_MAX_REQUEST_SIZE",
+	"HTTP2_DEFAULT_MAX_CONCURRENT_STREAMS", "HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE",
 	"HTTP2_DEFAULT_SETTINGS_TIMEOUT", "HTTP2_DEFAULT_ABUSE_WINDOW", "HTTP2_DEFAULT_MAX_RESETS",
 	"HTTP2_DEFAULT_MAX_CONTROL_FRAMES",
 	"Http2Settings", "Http2SettingsPointer", "Http2Stats", "Http2StatsPointer",
@@ -31,9 +32,6 @@ HTTP2_DEFAULT_MAX_CONCURRENT_STREAMS = 128
 
 # the largest decoded size of the fields of a request: 2^16
 HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE = 65536
-
-# the largest request that is kept before its handler runs: 2^24
-HTTP2_DEFAULT_MAX_REQUEST_SIZE = 16777216
 
 # the seconds that a client has to acknowledge the settings: 2^3
 HTTP2_DEFAULT_SETTINGS_TIMEOUT = 8
@@ -59,7 +57,6 @@ class Http2Settings (Structure):
 		max_frame_size: SETTINGS_MAX_FRAME_SIZE, the largest payload of a frame that the cerver takes.
 		header_table_size: SETTINGS_HEADER_TABLE_SIZE, the bytes of the dynamic table of HPACK of the requests.
 		max_header_list_size: SETTINGS_MAX_HEADER_LIST_SIZE, the largest decoded size of the fields of a request.
-		max_request_size: The largest request (its head and its data) that is kept before its handler runs.
 		settings_timeout: The seconds that a client has to acknowledge the settings, 0 waits forever.
 		abuse_window: The seconds of the window in which the frames of an attack are counted.
 		max_resets: The streams that a client can reset in a window, one more ends its connection.
@@ -72,7 +69,6 @@ class Http2Settings (Structure):
 		("max_frame_size", c_uint32),
 		("header_table_size", c_uint32),
 		("max_header_list_size", c_uint32),
-		("max_request_size", c_size_t),
 		("settings_timeout", c_uint),
 		("abuse_window", c_uint),
 		("max_resets", c_uint),

@@ -1,5 +1,5 @@
 """The bindings of HTTP/2 (cerver 2.1b-26) that do not need a cerver: the default settings, the frames, the
-streams and their windows, the Huffman code, HPACK, the fields of a request and the writer of the bridge.
+streams and their windows, the Huffman code, HPACK, and the fields of a request.
 
 The values of the RFCs are the ones of their examples: RFC 7541 Appendix C for the integers, the Huffman code and
 the static table.
@@ -74,7 +74,6 @@ class TestSettings:
 		assert settings.max_frame_size == C_CONSTANTS["HTTP2_FRAME_DEFAULT_MAX_SIZE"]
 		assert settings.header_table_size == C_CONSTANTS["HTTP2_HPACK_DEFAULT_TABLE_SIZE"]
 		assert settings.max_header_list_size == C_CONSTANTS["HTTP2_DEFAULT_MAX_HEADER_LIST_SIZE"]
-		assert settings.max_request_size == C_CONSTANTS["HTTP2_DEFAULT_MAX_REQUEST_SIZE"]
 		assert settings.settings_timeout == C_CONSTANTS["HTTP2_DEFAULT_SETTINGS_TIMEOUT"]
 		assert settings.abuse_window == C_CONSTANTS["HTTP2_DEFAULT_ABUSE_WINDOW"]
 		assert settings.max_resets == C_CONSTANTS["HTTP2_DEFAULT_MAX_RESETS"]
@@ -450,98 +449,3 @@ class TestRequestFields:
 		assert http2.http2_fields_error_to_string (http2.HTTP2_FIELDS_ERROR_PSEUDO_MISSING) == b"Pseudo Missing"
 		assert http2.http2_fields_error_description (http2.HTTP2_FIELDS_ERROR_NONE) == b"No error"
 		assert http2.http2_fields_error_to_string (OUT_OF_TABLE) == b"Undefined"
-
-@pytest.fixture
-def writer ():
-	writer = http2.http2_request_writer_create (0)
-
-	yield writer
-
-	http2.http2_request_writer_delete (writer)
-
-class TestBridge:
-
-	def _fields (self, writer, fields: list) -> list:
-		return [http2.http2_request_writer_field (writer, http2.http2_hpack_field (*field)) for field in fields]
-
-	def test_a_get_is_a_request_of_http_1_1 (self, writer):
-		assert set (self._fields (writer, REQUEST_FIELDS)) == {http2.HTTP2_BRIDGE_ERROR_NONE}
-		assert http2.http2_request_writer_text (writer) is None
-
-		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert http2.http2_request_writer_end (writer) == http2.HTTP2_BRIDGE_ERROR_NONE
-
-		request = http2.http2_request_writer_text (writer)
-		assert request.startswith (b"GET /api/h2?a=1 HTTP/1.1\r\n")
-		assert b"Host: localhost\r\n" in request
-		assert b"user-agent: pycerver\r\n" in request
-		assert request.endswith (b"\r\n\r\n")
-		assert not http2.http2_request_writer_is_head (writer)
-
-	def test_a_post_with_its_length (self, writer):
-		fields = [(b":method", b"POST")] + REQUEST_FIELDS[1:4] + [(b"content-length", str (len (POST_BODY)).encode ())]
-		assert set (self._fields (writer, fields)) == {http2.HTTP2_BRIDGE_ERROR_NONE}
-
-		assert http2.http2_request_writer_head_end (writer, False) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert http2.http2_request_writer_data (writer, POST_BODY, len (POST_BODY)) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert http2.http2_request_writer_end (writer) == http2.HTTP2_BRIDGE_ERROR_NONE
-
-		request = http2.http2_request_writer_text (writer)
-		assert request.startswith (b"POST /api/h2?a=1 HTTP/1.1\r\n")
-		assert request.endswith (b"\r\n\r\n" + POST_BODY)
-
-	def test_more_data_than_its_length (self, writer):
-		fields = [(b":method", b"POST")] + REQUEST_FIELDS[1:4] + [(b"content-length", b"1")]
-		self._fields (writer, fields)
-
-		assert http2.http2_request_writer_head_end (writer, False) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert http2.http2_request_writer_data (writer, POST_BODY, len (POST_BODY)) == http2.HTTP2_BRIDGE_ERROR_LENGTH
-
-	def test_a_malformed_field (self, writer):
-		assert self._fields (writer, [(b"Bad-Name", b"x")]) == [http2.HTTP2_BRIDGE_ERROR_FIELDS]
-		assert http2.http2_request_writer_fields_error (writer) == http2.HTTP2_FIELDS_ERROR_NAME
-
-	def test_a_head_without_its_path (self, writer):
-		self._fields (writer, REQUEST_FIELDS[:2])
-
-		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_FIELDS
-		assert http2.http2_request_writer_fields_error (writer) == http2.HTTP2_FIELDS_ERROR_PSEUDO_MISSING
-
-	def test_connect_is_not_served (self, writer):
-		self._fields (writer, [(b":method", b"CONNECT"), (b":authority", b"localhost:443")])
-		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_CONNECT
-
-	# cerver 2.1b-28: the extended CONNECT of a WebSocket (RFC 8441) is the GET of its upgrade
-	def test_the_connect_of_a_websocket_is_a_tunnel (self, writer):
-		fields = [
-			(b":method", b"CONNECT"), (b":protocol", b"websocket"), (b":scheme", b"http"),
-			(b":path", b"/ws/echo"), (b":authority", b"localhost"), (b"sec-websocket-version", b"13")
-		]
-		assert set (self._fields (writer, fields)) == {http2.HTTP2_BRIDGE_ERROR_NONE}
-		assert http2.http2_request_writer_head_end (writer, False) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert http2.http2_request_writer_is_tunnel (writer)
-
-		request = http2.http2_request_writer_text (writer)
-		assert request.startswith (b"GET /ws/echo HTTP/1.1\r\n")
-		assert b"upgrade: websocket\r\n" in request.lower ()
-		assert b"sec-websocket-key: " in request.lower ()
-
-	def test_a_get_is_not_a_tunnel (self, writer):
-		self._fields (writer, REQUEST_FIELDS)
-
-		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert not http2.http2_request_writer_is_tunnel (writer)
-
-	def test_data_before_the_head (self, writer):
-		assert http2.http2_request_writer_data (writer, POST_BODY, len (POST_BODY)) == http2.HTTP2_BRIDGE_ERROR_STATE
-
-	def test_a_head_request (self, writer):
-		self._fields (writer, [(b":method", b"HEAD")] + REQUEST_FIELDS[1:4])
-
-		assert http2.http2_request_writer_head_end (writer, True) == http2.HTTP2_BRIDGE_ERROR_NONE
-		assert http2.http2_request_writer_is_head (writer)
-
-	def test_names (self):
-		assert http2.http2_bridge_error_to_string (http2.HTTP2_BRIDGE_ERROR_CONNECT) == b"Connect"
-		assert http2.http2_bridge_error_description (http2.HTTP2_BRIDGE_ERROR_NONE) == b"No error"
-		assert http2.http2_bridge_error_to_string (OUT_OF_TABLE) == b"Undefined"

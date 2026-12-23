@@ -24,7 +24,6 @@ INITIAL_WINDOW_SIZE = 1 << 20
 MAX_FRAME_SIZE = 1 << 15
 HEADER_TABLE_SIZE = 1 << 10
 MAX_HEADER_LIST_SIZE = 1 << 12
-MAX_REQUEST_SIZE = 1 << 18
 SETTINGS_TIMEOUT = 2
 ABUSE_WINDOW = 4
 MAX_RESETS = 8
@@ -46,7 +45,6 @@ def _settings ():
 	settings.max_frame_size = MAX_FRAME_SIZE
 	settings.header_table_size = HEADER_TABLE_SIZE
 	settings.max_header_list_size = MAX_HEADER_LIST_SIZE
-	settings.max_request_size = MAX_REQUEST_SIZE
 	settings.settings_timeout = SETTINGS_TIMEOUT
 	settings.abuse_window = ABUSE_WINDOW
 	settings.max_resets = MAX_RESETS
@@ -104,7 +102,6 @@ class TestHttp2:
 		("max_frame_size", HTTP2_FRAME_DEFAULT_MAX_SIZE - 1),
 		("max_frame_size", HTTP2_FRAME_MAX_SIZE + 1),
 		("header_table_size", HTTP2_HPACK_MAX_TABLE_SIZE + 1),
-		("max_request_size", 0),
 		("abuse_window", 0)
 	])
 	def test_invalid_settings_are_rejected (self, http_cerver, name, value):
