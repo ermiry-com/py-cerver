@@ -14,6 +14,7 @@ from ..utils import BytesRangePointer
 __all__ = [
 	"http_response_delete", "http_response_get", "http_response_return",
 	"http_response_set_status", "http_response_set_header", "http_response_add_header",
+	"http_response_header_add",
 	"http_response_add_custom_header_variadic", "http_response_add_custom_header_value",
 	"http_response_add_content_type_header", "http_response_add_content_length_header",
 	"http_response_add_json_headers", "http_response_add_content_range_header",
@@ -84,15 +85,34 @@ http_response_set_header = lib_function (
 
 http_response_add_header = lib_function (
 	"http_response_add_header", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
-	"""Adds a header to a response, it is compiled by http_response_compile ().
+	"""Sets a header of a response, it is compiled by http_response_compile ().
+
+	It replaces the ones with the same type; http_response_header_add () keeps them.
 
 	Args:
 		response: The HttpResponse.
 		type: An HTTP_HEADER_* value.
-		actual_header: The value, as bytes.
+		actual_header: The value, as bytes; it ends in its first NUL.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error: a value with a line break or that does not fit, see
+		http_cerver_set_max_response_headers_size ().
+	"""
+)
+
+http_response_header_add = lib_function (
+	"http_response_header_add", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
+	"""Adds a header to a response and keeps the ones with the same type (since cerver 2.0b-84).
+
+	A response with two cookies has two HTTP_HEADER_SET_COOKIE.
+
+	Args:
+		response: The HttpResponse.
+		type: An HTTP_HEADER_* value.
+		value: The value, as bytes; it ends in its first NUL.
+
+	Returns:
+		0 on success, 1 on error, like http_response_add_header ().
 	"""
 )
 
