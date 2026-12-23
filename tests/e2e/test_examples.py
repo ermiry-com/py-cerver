@@ -4,6 +4,7 @@ stops when its client leaves, and the WebSocket examples talk with the websocket
 with the client of cerver.
 """
 
+import hashlib
 import json
 import os
 import pytest
@@ -37,6 +38,7 @@ STATUS_BAD_REQUEST = 400
 STATUS_UNAUTHORIZED = 401
 STATUS_NOT_FOUND = 404
 STATUS_METHOD_NOT_ALLOWED = 405
+STATUS_TOO_LARGE = 413
 STATUS_UPGRADE_REQUIRED = 426
 
 READY_SECONDS = 16
@@ -47,6 +49,9 @@ CLIENT_SECONDS = 60
 # the report of the abandoned example takes 8 seconds, its client leaves after the first step
 ABANDONED_STEPS = 64
 ABANDONED_STEP_SECONDS = 0.125
+
+# more than one piece of the body
+STREAMING_BODY_SIZE = 1 << 18
 
 # an example, the request that it answers, the body of the request and the status
 WEB_EXAMPLES = [
@@ -75,6 +80,7 @@ WEB_EXAMPLES = [
 	("requests/methods.py", "MKCOL", "/api/files/archive", None, STATUS_CREATED),
 	("requests/methods.py", "DELETE", "/api/items", None, STATUS_METHOD_NOT_ALLOWED),
 	("requests/methods.py", "GET", "/api/lenient", None, STATUS_OK),
+	("requests/streaming.py", "POST", "/api/digests", {"name": "chair"}, STATUS_OK),
 	("requests/abandoned.py", "GET", "/api/stage", None, STATUS_OK),
 	("websockets/echo.py", "GET", "/api/connections", None, STATUS_OK),
 	("websockets/chat.py", "GET", "/api/rooms/lobby", None, STATUS_OK),
@@ -103,6 +109,34 @@ def test_web_example (example, method, path, body, status):
 		code = stop (process)
 
 	assert code == 0, f"{example} exited {code}:\n{output (process)}"
+
+@pytest.mark.parametrize ("size, status", [
+	(STREAMING_BODY_SIZE, STATUS_OK),
+	(STREAMING_BODY_SIZE + 1, STATUS_TOO_LARGE)
+])
+def test_streaming_limit (size, status):
+	process = start (
+		[sys.executable, "-u", str (EXAMPLES / "requests/streaming.py")], PACKAGE_ROOT,
+		{"PORT": str (EXAMPLE_PORT), "MAX_BODY_SIZE": str (STREAMING_BODY_SIZE)}
+	)
+
+	try:
+		assert wait_listening (process, EXAMPLE_PORT), output (process)
+
+		connection = http.client.HTTPConnection (SERVER_ADDRESS, EXAMPLE_PORT, timeout=REQUEST_SECONDS)
+		connection.request ("POST", "/api/digests", body=b"x" * size)
+		response = connection.getresponse ()
+		body = response.read ()
+		connection.close ()
+
+		assert response.status == status, output (process)
+		if (status == STATUS_OK):
+			assert json.loads (body) == {"sha256": hashlib.sha256 (b"x" * size).hexdigest (), "length": size}
+
+	finally:
+		code = stop (process)
+
+	assert code == 0, output (process)
 
 def test_tokens_login_and_profile ():
 	process = start ([sys.executable, "-u", str (EXAMPLES / "auth" / "tokens.py")], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
