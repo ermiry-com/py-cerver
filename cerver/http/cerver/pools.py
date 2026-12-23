@@ -104,7 +104,8 @@ http_pool_set_wait_timeout = lib_function (
 
 	Args:
 		pool: The HttpPool.
-		seconds: The seconds, with 0 a request does not wait.
+		seconds: The seconds, with 0 a request does not wait; one of HTTP/2 that waits for its turn in its connection
+			still has CERVER_DEFAULT_OVERLOAD_WAIT_TIMEOUT (cerver 2.1b-32).
 	"""
 )
 

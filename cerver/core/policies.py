@@ -109,7 +109,8 @@ cerver_set_overload_wait_timeout = lib_function (
 	Args:
 		cerver: The cerver.
 		seconds: The seconds, 0 answers 503 as soon as the thpool has no place,
-			CERVER_DEFAULT_OVERLOAD_WAIT_TIMEOUT by default.
+			CERVER_DEFAULT_OVERLOAD_WAIT_TIMEOUT by default. With 0, a request of HTTP/2 that waits for its turn in
+			its connection still has the default wait (cerver 2.1b-32).
 	"""
 )
 
