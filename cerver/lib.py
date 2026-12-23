@@ -57,7 +57,8 @@ def lib_load () -> ctypes.CDLL:
 	library = None
 	for candidate in lib_candidates ():
 		try:
-			library = ctypes.CDLL (candidate)
+			# the errno of a call is read with ctypes.get_errno ()
+			library = ctypes.CDLL (candidate, use_errno=True)
 			break
 
 		except OSError as error:
