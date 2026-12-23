@@ -16,6 +16,9 @@ __all__ = [
 
 REDIRECT_LINE_BREAKS = ("\r", "\n")
 
+# cerver reads the location until its first NUL
+REDIRECT_NUL = "\0"
+
 TEXT_ENCODING = "utf-8"
 
 def redirect (http_receive: int, status: int, location: str) -> int:
@@ -29,13 +32,17 @@ def redirect (http_receive: int, status: int, location: str) -> int:
 		location: The url of the redirect.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error. A location that does not fit in the headers of a response is
+		an error and nothing is sent, so cerver answers the request with 500.
 
 	Raises:
-		ValueError: If the location has a line break, that would add headers.
+		ValueError: If the location has a line break, that would add headers, or a NUL, that would cut it.
 	"""
 	if (any (line_break in location for line_break in REDIRECT_LINE_BREAKS)):
 		raise ValueError ("The location of a redirect can not have line breaks")
+
+	if (REDIRECT_NUL in location):
+		raise ValueError ("The location of a redirect can not have a NUL")
 
 	result = 1
 
@@ -54,9 +61,11 @@ def redirect (http_receive: int, status: int, location: str) -> int:
 	if (response):
 		http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_HTML)
 		http_response_add_content_length_header (response, len (body))
-		http_response_add_header (response, HTTP_HEADER_LOCATION, location.encode (TEXT_ENCODING))
 
-		if (not http_response_compile (response)):
+		# a redirect without its location is never sent
+		located = not http_response_add_header (response, HTTP_HEADER_LOCATION, location.encode (TEXT_ENCODING))
+
+		if (located and (not http_response_compile (response))):
 			result = http_response_send (response, http_receive)
 
 		http_response_delete (response)

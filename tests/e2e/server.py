@@ -5,6 +5,7 @@ signal is handled by python and the cerver stops with cerver_shutdown () and cer
 the process exits 0 only when the start, the shutdown and the teardown succeeded.
 """
 
+import json
 import sys
 import threading
 import time
@@ -12,13 +13,16 @@ from ctypes import c_void_p
 
 from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver import cerver_create_web
+from cerver import cerver_listener_get_accepted
 from cerver import cerver_run
 from cerver import cerver_set_handler_type
 from cerver import cerver_set_reusable_address_flags
 from cerver import cerver_set_thpool_n_threads
 from cerver import listener_add
+from cerver.http import HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE
 from cerver.http import HTTP_CONTENT_TYPE_TXT
 from cerver.http import HTTP_HEADER_CONTENT_TYPE
+from cerver.http import HTTP_HEADER_SET_COOKIE
 from cerver.http import HTTP_MIDDLEWARE_RESULT_CONTINUE
 from cerver.http import HTTP_MIDDLEWARE_RESULT_STOP
 from cerver.http import HTTP_ROUTE_MODIFIER_MULTI_PART
@@ -47,9 +51,15 @@ from cerver.http import http_cerver_set_trusted_proxies
 from cerver.http import http_group_set_cors
 from cerver.http import http_request_get_client_ip
 from cerver.http import http_request_get_id
+from cerver.http import http_response_add_content_length_header
 from cerver.http import http_response_add_content_type_header
+from cerver.http import http_response_add_custom_header_value
+from cerver.http import http_response_compile
 from cerver.http import http_response_get
+from cerver.http import http_response_header_add
 from cerver.http import http_response_return
+from cerver.http import http_response_send
+from cerver.http import http_response_set_data_ref
 from cerver.http import http_response_set_status
 from cerver.http import http_response_stream_begin
 from cerver.http import http_response_stream_write
@@ -81,6 +91,12 @@ STREAM_PIECES = [b"first", b"second"]
 ALLOWED_ORIGIN = b"http://allowed.com"
 
 REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
+
+# longer than the 255 bytes of a line and the 127 of a value with a format, the most of cerver before 2.0b-84
+LONG_VALUE = "v" * 4096
+
+# more than all the headers of a response
+HUGE_LOCATION = "/" + ("h" * HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE)
 
 # the gone handler waits for its client to leave
 GONE_WAIT_SECONDS = 4
@@ -131,6 +147,38 @@ def _routes (http_cerver: c_void_p):
 	@api.get ("redirect")
 	def redirect_handler (http_receive, request):
 		redirect (http_receive, HTTP_STATUS_SEE_OTHER, REDIRECT_LOCATION)
+
+	@api.get ("redirect/long")
+	def redirect_long_handler (http_receive, request):
+		redirect (http_receive, HTTP_STATUS_SEE_OTHER, f"/{LONG_VALUE}")
+
+	@api.get ("redirect/huge")
+	def redirect_huge_handler (http_receive, request):
+		redirect (http_receive, HTTP_STATUS_SEE_OTHER, HUGE_LOCATION)
+
+	@api.get ("redirect/nul")
+	def redirect_nul_handler (http_receive, request):
+		redirect (http_receive, HTTP_STATUS_SEE_OTHER, "/next\0other")
+
+	@api.get ("cookies")
+	def cookies_handler (http_receive, request):
+		response = http_response_get ()
+		http_response_set_status (response, HTTP_STATUS_OK)
+
+		results = [
+			http_response_add_custom_header_value (response, HTTP_HEADER_SET_COOKIE, f"token={LONG_VALUE}"),
+			http_response_header_add (response, HTTP_HEADER_SET_COOKIE, b"theme=dark"),
+			http_response_header_add (response, HTTP_HEADER_SET_COOKIE, b"a=1\r\nX-Injected: yes")
+		]
+
+		body = json.dumps (results).encode ("utf-8")
+		http_response_add_content_length_header (response, len (body))
+		http_response_set_data_ref (response, body, len (body))
+
+		if (not http_response_compile (response)):
+			http_response_send (response, http_receive)
+
+		http_response_return (response)
 
 	@api.get ("raise")
 	def raise_handler (http_receive, request):
@@ -220,13 +268,17 @@ def _features_routes (http_cerver: c_void_p):
 			"ip": http_request_get_client_ip (request).decode ("utf-8")
 		})
 
-def _internal_routes (http_cerver, listener: int):
+def _internal_routes (cerver, http_cerver, listener: int):
 	"""The routes that are only served in the internal listener, & a path with a method in each one."""
 	internal = HttpGroup.create (http_cerver, "internal", listener=listener)
 
 	@internal.get ("metrics")
 	def metrics_handler (http_receive, request):
 		http_send_response (http_receive, HTTP_STATUS_OK, {"metrics": True})
+
+	@internal.get ("accepted")
+	def accepted_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"accepted": cerver_listener_get_accepted (cerver, listener)})
 
 	@internal.subgroup ("deep").get ("metrics")
 	def deep_metrics_handler (http_receive, request):
@@ -265,7 +317,7 @@ def main (port: int, internal_port: int) -> int:
 	http_cerver_add_origin_to_whitelist (http_cerver, ALLOWED_ORIGIN)
 
 	_routes (http_cerver)
-	_internal_routes (http_cerver, listener_add (cerver, internal_port, SERVER_ADDRESS))
+	_internal_routes (cerver, http_cerver, listener_add (cerver, internal_port, SERVER_ADDRESS))
 
 	return cerver_run (cerver)
 

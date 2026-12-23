@@ -14,6 +14,7 @@ from ..utils import BytesRangePointer
 __all__ = [
 	"http_response_delete", "http_response_get", "http_response_return",
 	"http_response_set_status", "http_response_set_header", "http_response_add_header",
+	"http_response_header_add",
 	"http_response_add_custom_header_variadic", "http_response_add_custom_header_value",
 	"http_response_add_content_type_header", "http_response_add_content_length_header",
 	"http_response_add_json_headers", "http_response_add_content_range_header",
@@ -73,26 +74,47 @@ http_response_set_status = lib_function (
 
 http_response_set_header = lib_function (
 	"http_response_set_header", [c_void_p, c_void_p, c_size_t], None,
-	"""Sets a compiled header of a response, replacing the previous one; it is released with the response.
+	"""Sets a compiled header of a response, replacing the previous one.
+
+	The response owns it from now on and frees it: the bytes of Python can not be used.
 
 	Args:
 		response: The HttpResponse.
-		header: The bytes of the header.
+		header: The address of the header, allocated with malloc (); None only releases the current one.
 		header_len: Their length.
 	"""
 )
 
 http_response_add_header = lib_function (
 	"http_response_add_header", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
-	"""Adds a header to a response, it is compiled by http_response_compile ().
+	"""Sets a header of a response, it is compiled by http_response_compile ().
+
+	It replaces the ones with the same type; http_response_header_add () keeps them.
 
 	Args:
 		response: The HttpResponse.
 		type: An HTTP_HEADER_* value.
-		actual_header: The value, as bytes.
+		actual_header: The value, as bytes; it ends in its first NUL.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error: a value with a line break or that does not fit, see
+		http_cerver_set_max_response_headers_size ().
+	"""
+)
+
+http_response_header_add = lib_function (
+	"http_response_header_add", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
+	"""Adds a header to a response and keeps the ones with the same type (since cerver 2.0b-84).
+
+	A response with two cookies has two HTTP_HEADER_SET_COOKIE.
+
+	Args:
+		response: The HttpResponse.
+		type: An HTTP_HEADER_* value.
+		value: The value, as bytes; it ends in its first NUL.
+
+	Returns:
+		0 on success, 1 on error, like http_response_add_header ().
 	"""
 )
 
@@ -298,11 +320,14 @@ http_response_add_cors_allow_methods_header = lib_function (
 
 http_response_set_data = lib_function (
 	"http_response_set_data", [c_void_p, c_void_p, c_size_t], None,
-	"""Sets a copy of the body of a response, replacing the previous one.
+	"""Sets the body of a response, that owns it from now on and frees it, replacing the previous one.
+
+	It is not copied: the bytes of Python can not be used, the process ends when the response frees them.
+	http_response_set_data_ref () takes them, and http_response_create () copies them.
 
 	Args:
 		response: The HttpResponse.
-		data: The body, as bytes.
+		data: The address of the body, allocated with malloc (); None leaves the response without a body.
 		data_len: Its length.
 	"""
 )

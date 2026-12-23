@@ -15,14 +15,14 @@ __all__ = [
 	"pycerver_version_print_version_name"
 ]
 
-PYCERVER_VERSION = "1.1.9"
-PYCERVER_VERSION_NAME = "Release 1.1.9"
+PYCERVER_VERSION = "1.1.10"
+PYCERVER_VERSION_NAME = "Release 1.1.10"
 PYCERVER_VERSION_DATE = "22/12/2026"
-PYCERVER_VERSION_TIME = "09:03 CST"
+PYCERVER_VERSION_TIME = "19:45 CST"
 PYCERVER_VERSION_AUTHOR = "Erick Salas"
 
 # the version of cerver whose API this release binds
-PYCERVER_CERVER_VERSION = "2.0b-83"
+PYCERVER_CERVER_VERSION = "2.0b-84"
 
 version = {
 	"id": PYCERVER_VERSION,

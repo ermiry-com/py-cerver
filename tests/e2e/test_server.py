@@ -30,6 +30,8 @@ UNICODE_TEXT = "ñandú, añejo y café"
 
 REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
 
+LONG_VALUE = "v" * 4096
+
 OBJECTID = "507f1f77bcf86cd799439011"
 
 BOUNDARY = "----PyCerverBoundary7MA4YWxk"
@@ -85,6 +87,31 @@ class TestResponses:
 		assert response.headers["location"] == REDIRECT_LOCATION
 		assert b"&amp;" in response.body
 
+	def test_redirect_with_a_long_location (self, server):
+		response = e2e_request ("GET", "/api/e2e/redirect/long")
+
+		assert response.status == 303
+		assert response.headers["location"] == f"/{LONG_VALUE}"
+
+	@pytest.mark.parametrize ("location", ["huge", "nul"])
+	def test_redirect_is_never_sent_without_its_location (self, server, location):
+		response = e2e_request ("GET", f"/api/e2e/redirect/{location}")
+
+		assert response.status == 500
+		assert "location" not in response.headers
+
+	def test_more_than_one_cookie (self, server):
+		raw = e2e_raw (b"GET /api/e2e/cookies HTTP/1.1\r\nHost: localhost\r\n\r\n")
+
+		head, body = raw.split (b"\r\n\r\n", 1)
+		cookies = [line for line in head.split (b"\r\n") if line.startswith (b"Set-Cookie: ")]
+
+		assert cookies == [f"Set-Cookie: token={LONG_VALUE}".encode ("utf-8"), b"Set-Cookie: theme=dark"]
+		assert b"X-Injected" not in head
+
+		# the last one has a line break
+		assert json.loads (body) == [0, 0, 1]
+
 	def test_handler_that_raises_is_answered_with_500 (self, server):
 		response = e2e_request ("GET", "/api/e2e/raise")
 
@@ -137,6 +164,16 @@ class TestListeners:
 
 	def test_route_without_a_listener_is_served_in_all (self, server):
 		assert e2e_request ("GET", f"/api/e2e/items/{OBJECTID}", port=SERVER_INTERNAL_PORT).status == 200
+
+	def test_accepted_connections_of_a_listener (self, server):
+		first = json.loads (e2e_request ("GET", "/internal/accepted", port=SERVER_INTERNAL_PORT).body)["accepted"]
+		assert first > 0
+
+		# the connections of the main listener are not of the internal one
+		assert e2e_request ("GET", "/api/e2e/json").status == 200
+
+		second = json.loads (e2e_request ("GET", "/internal/accepted", port=SERVER_INTERNAL_PORT).body)["accepted"]
+		assert second == (first + 1)
 
 	def test_methods_of_a_path_in_each_listener (self, server):
 		assert e2e_request ("GET", "/shared").status == 200

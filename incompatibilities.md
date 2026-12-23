@@ -3,6 +3,22 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.10 (from 1.1.9)
+
+1.1.10 binds cerver 2.0b-84 (its list is in the `incompatibilities.md` of cerver, «2.0b-84»). pycerver does not mirror
+`HttpResponse` nor `HttpCerver`, so their new layouts do not change the bindings.
+
+- **A header of a response has the size that it needs,** up to 16 KB for all of them together; before, a value with more
+  than 127 or about 240 bytes was not added. A value with a line break is rejected: the function returns 1.
+- **New:** `http_response_header_add ()`, that keeps the headers with the same type, for more than one `Set-Cookie`;
+  `http_response_add_header ()` replaces them.
+- **New:** `http_cerver_set_max_response_headers_size ()` and `HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE`.
+- **`redirect ()` never sends a redirect without its `Location`:** one that does not fit returns 1 without sending anything, and
+  cerver answers the request with 500. A location with a NUL raises `ValueError`; before, it was cut.
+- **The docker images install the pycerver of their tree;** they installed the 1.0 of PyPI, that does not work with the
+  cerver that they have.
+- **1.1.10 needs 2.0b-84:** against an older `libcerver.so`, `import cerver` fails with an `AttributeError`.
+
 ## 1.1.9 (from 1.1.8)
 
 1.1.9 binds cerver 2.0b-83 (its list is in the `incompatibilities.md` of cerver, «2.0b-83»).
