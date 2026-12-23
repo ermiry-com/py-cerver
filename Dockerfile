@@ -33,6 +33,8 @@ COPY --from=builder /opt/cerver/cerver-${CERVER_VERSION}/include/cerver /usr/loc
 
 # pycerver
 WORKDIR /home/pycerver
-RUN pip install --no-cache-dir pycerver==1.0
+COPY pyproject.toml README.md LICENSE ./
+COPY cerver cerver
+RUN pip install --no-cache-dir . && rm -rf ./*
 
 CMD ["/bin/bash"]
