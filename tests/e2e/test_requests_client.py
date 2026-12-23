@@ -2,7 +2,7 @@
 HTTP/2 with prior knowledge and with ALPN, its redirects, its errors, its pool, and the WebSocket of a client over a
 stream of HTTP/2.
 
-The server without HTTP/2 runs in the two models; the one with HTTP/2 only with threads.
+The two servers run in the two models; only the threads of a cerver open WebSockets over HTTP/2.
 """
 
 import json
@@ -152,9 +152,6 @@ def http1_server ():
 
 @pytest.fixture (scope="module")
 def http2_server ():
-	if (_handler_is_events ()):
-		pytest.skip ("only the threads of a cerver serve HTTP/2")
-
 	process = _server (HTTP2_PORT, [HTTP2_ARGUMENT])
 
 	yield process
@@ -163,8 +160,7 @@ def http2_server ():
 
 @pytest.fixture (scope="module")
 def tls_server (certificate):
-	protocol = HTTP1_ARGUMENT if (_handler_is_events ()) else HTTP2_ARGUMENT
-	process = _server (TLS_PORT, [protocol] + [str (path) for path in certificate])
+	process = _server (TLS_PORT, [HTTP2_ARGUMENT] + [str (path) for path in certificate])
 
 	yield process
 
@@ -317,10 +313,9 @@ class TestTls:
 		self._trust (client, certificate)
 		response = _send (client, REQUEST_METHOD_GET, _url (TLS_PORT, HELLO_PATH, "https"))
 
-		expected = HTTP_REQUEST_CLIENT_PROTOCOL_HTTP1 if (_handler_is_events ()) else HTTP_REQUEST_CLIENT_PROTOCOL_HTTP2
 		assert response.error == HTTP_REQUEST_CLIENT_ERROR_NONE, output (tls_server)
 		assert response.status == 200
-		assert response.protocol == expected
+		assert response.protocol == HTTP_REQUEST_CLIENT_PROTOCOL_HTTP2
 		assert json.loads (response.body) == HELLO_BODY
 
 	def test_client_that_never_uses_http2 (self, tls_server, certificate, client):
@@ -372,7 +367,21 @@ class TestHttp2:
 
 class TestWebSocketHttp2:
 
+	def test_an_event_loop_does_not_open_it (self, http2_server):
+		if (not _handler_is_events ()):
+			pytest.skip ("the threads of a cerver open it, test_echo_over_a_stream checks it")
+
+		client = ws.http_web_socket_client_create ()
+		assert ws.http_web_socket_client_set_url (client, _url (HTTP2_PORT, SOCKET_PATH, "ws").encode ()) == 0
+		ws.http_web_socket_client_set_http2 (client, True)
+
+		assert ws.http_web_socket_client_connect (client) != 0, output (http2_server)
+		ws.http_web_socket_client_delete (client)
+
 	def test_echo_over_a_stream (self, http2_server):
+		if (_handler_is_events ()):
+			pytest.skip ("only the threads of a cerver open WebSockets over HTTP/2")
+
 		received = []
 		event = threading.Event ()
 
