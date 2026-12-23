@@ -78,6 +78,9 @@ class TestSettings:
 		assert settings.abuse_window == C_CONSTANTS["HTTP2_DEFAULT_ABUSE_WINDOW"]
 		assert settings.max_resets == C_CONSTANTS["HTTP2_DEFAULT_MAX_RESETS"]
 		assert settings.max_control_frames == C_CONSTANTS["HTTP2_DEFAULT_MAX_CONTROL_FRAMES"]
+		assert settings.max_buffered_size == C_CONSTANTS["HTTP2_DEFAULT_MAX_BUFFERED_SIZE"]
+		assert settings.max_stream_output == C_CONSTANTS["HTTP2_DEFAULT_MAX_STREAM_OUTPUT"]
+		assert settings.max_output == C_CONSTANTS["HTTP2_DEFAULT_MAX_OUTPUT"]
 
 	def test_init_of_a_null_settings_does_nothing (self):
 		http2.http2_settings_init (None)
