@@ -86,8 +86,8 @@ http_request_body_is_streaming = lib_function (
 	"http_request_body_is_streaming", [c_void_p], c_bool,
 	"""Returns whether the handler of a request reads its body by pieces, since cerver 2.1b-31.
 
-	Its endpoint asked for it with http_endpoint_set_body_streaming (), but an event loop ignores it for the
-	requests of HTTP/1.1, that keep their body like without it.
+	Its endpoint asked for it with http_endpoint_set_body_streaming (); an event loop ignored it for the requests of
+	HTTP/1.1 before cerver 2.1b-34.
 
 	Args:
 		http_request: The request.
@@ -114,8 +114,8 @@ http_request_body_read = lib_function (
 def http_request_body_stream (request: int, size: int = HTTP_REQUEST_BODY_PIECE_SIZE) -> Iterator[bytes]:
 	"""Reads the body of a request by pieces while it arrives, inside its handler.
 
-	The endpoint needs body_streaming=True, and its max body size is the limit of what is read. A request that
-	keeps its body whole (one of HTTP/1.1 in an event loop) gives it as one piece, and one without a body gives none.
+	The endpoint needs body_streaming=True, and its max body size is the limit of what is read. The request of another
+	endpoint, that keeps its body whole, gives it as one piece, and one without a body gives none.
 
 	Example:
 		for piece in http_request_body_stream (request):
@@ -130,8 +130,8 @@ def http_request_body_stream (request: int, size: int = HTTP_REQUEST_BODY_PIECE_
 
 	Raises:
 		OSError: With the errno of cerver: EFBIG for a body over the limit, EBADMSG for one that is not valid,
-			ECANCELED when the cerver stops. TimeoutError when no bytes arrived in time, and
-			ConnectionResetError when the client left.
+			ENOMEM without memory to receive it, ECANCELED when the cerver stops. TimeoutError when no bytes arrived in
+			time, and ConnectionResetError when the client left.
 	"""
 	if (not http_request_body_is_streaming (request)):
 		body = string_bytes (http_request_get_body (request))

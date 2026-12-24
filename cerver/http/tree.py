@@ -316,11 +316,16 @@ http_group_set_body_streaming = lib_function (
 	"""Sets whether the handlers of the endpoints of a group read the body of their requests by pieces.
 
 	The handler runs when the headers are complete and reads the body with http_request_body_stream () while it
-	arrives, up to the max body size. An event loop ignores it for the requests of HTTP/1.1.
+	arrives, up to the max body size. An event loop also does it for the requests of HTTP/1.1 since cerver 2.1b-34,
+	the versions before it gave them their body whole.
 
 	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
 	multi-parts are not parsed. The timeout is the one of each read, not of the whole body: a client that is slow keeps
-	a thread while it sends, a handler that needs a total time measures it between the pieces.
+	a thread while it sends, a handler that needs a total time measures it between the pieces. With event loops, the
+	endpoints with slow uploads go in a pool of their own (http_cerver_pool_create ()).
+
+	The authentication runs before the body arrives, also when it asks for the body. A connection of HTTP/1.1 is closed
+	after the response of a handler that did not read the body to its end.
 
 	Args:
 		group: The HttpGroup.
@@ -554,11 +559,16 @@ http_endpoint_set_body_streaming = lib_function (
 	"""Sets whether the handler of an endpoint reads the body of its requests by pieces.
 
 	The handler runs when the headers are complete and reads the body with http_request_body_stream () while it
-	arrives, up to the max body size. An event loop ignores it for the requests of HTTP/1.1.
+	arrives, up to the max body size. An event loop also does it for the requests of HTTP/1.1 since cerver 2.1b-34,
+	the versions before it gave them their body whole.
 
 	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
 	multi-parts are not parsed. The timeout is the one of each read, not of the whole body: a client that is slow keeps
-	a thread while it sends, a handler that needs a total time measures it between the pieces.
+	a thread while it sends, a handler that needs a total time measures it between the pieces. With event loops, the
+	endpoints with slow uploads go in a pool of their own (http_cerver_pool_create ()).
+
+	The authentication runs before the body arrives, also when it asks for the body. A connection of HTTP/1.1 is closed
+	after the response of a handler that did not read the body to its end.
 
 	Args:
 		endpoint: The HttpEndpoint.
