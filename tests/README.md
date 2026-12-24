@@ -20,6 +20,7 @@ sources (`CERVER_DIR`, the `http` line), and the working tree of the package is 
 ./build.sh                          # ermiry/pycerver:tests
 ./run.sh                            # every tier
 ./run.sh unit -k url                # a tier forwards what follows it to pytest
+CERVER_TEST_HANDLER=events ./run.sh e2e    # the servers of the tier with event loops, with threads by default
 
 SANITIZER=address,undefined ./build.sh
 ./run.sh asan                       # every tier with libcerver instrumented, the servers and clients inherit the preload

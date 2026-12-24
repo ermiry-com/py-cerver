@@ -8,14 +8,17 @@ The two servers run in the two models, that open WebSockets over HTTP/2 (the eve
 import json
 import pytest
 import socket
+import ssl
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from http.server import BaseHTTPRequestHandler
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
 from cerver.http import HTTP_REQUEST_CLIENT_ERROR_CONNECT, HTTP_REQUEST_CLIENT_ERROR_NONE
+from cerver.http import HTTP_REQUEST_CLIENT_ERROR_RECEIVE
 from cerver.http import HTTP_REQUEST_CLIENT_ERROR_REDIRECTS, HTTP_REQUEST_CLIENT_ERROR_TIMEOUT
 from cerver.http import HTTP_REQUEST_CLIENT_ERROR_TLS, HTTP_REQUEST_CLIENT_ERROR_TOO_LARGE
 from cerver.http import HTTP_REQUEST_CLIENT_HTTP2_NEVER
@@ -29,6 +32,7 @@ from cerver.http import http_request_client_response_status, http_request_client
 from cerver.http import http_request_client_set_http2, http_request_client_set_max_body_size
 from cerver.http import http_request_client_set_pool, http_request_client_set_redirects
 from cerver.http import http_request_client_set_timeouts, http_request_client_set_tls
+from cerver.http import http_request_client_set_unclean_close
 from cerver.http import request_client_body, request_client_request, request_client_send
 from cerver.http import websockets as ws
 from cerver.tls import tls_settings_create
@@ -67,6 +71,11 @@ LARGE_BODY = "x" * (1 << 15)
 
 SMALL_BODY_SIZE = 4
 
+# a response without its length ends with its connection
+UNSIZED_BODY = b"the body ends with its connection"
+UNSIZED_RESPONSE = b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n" + UNSIZED_BODY
+REQUEST_END = b"\r\n\r\n"
+
 SERIAL_REQUESTS = 4
 
 LOOP_REDIRECTS = 4
@@ -85,6 +94,8 @@ CONCURRENT_THREADS = 4
 CONCURRENT_REQUESTS = 32
 
 TIMEOUT_SECONDS = 16
+
+SOCKET_READ_SIZE = 4096
 
 def _url (port: int, path: str, scheme: str = "http") -> str:
 	return f"{scheme}://{SERVER_ADDRESS}:{port}{path}"
@@ -189,6 +200,48 @@ def kept_server ():
 
 		server.shutdown ()
 		thread.join ()
+
+def _unsized_response_send (listener, context, notify: bool) -> None:
+	"""Answers one request over TLS without the length of the body, and closes with or without a close_notify."""
+	connection, _ = listener.accept ()
+
+	with context.wrap_socket (connection, server_side=True) as stream:
+		stream.settimeout (TIMEOUT_SECONDS)
+
+		request = b""
+		while (REQUEST_END not in request):
+			chunk = stream.recv (SOCKET_READ_SIZE)
+
+			# the client left without its request, the test fails with its response
+			if (not chunk):
+				return
+
+			request += chunk
+
+		stream.sendall (UNSIZED_RESPONSE)
+
+		if (notify):
+			# the client can close its side without its own close_notify
+			with suppress (OSError):
+				stream.unwrap ()
+
+@pytest.fixture
+def unsized_port (certificate, request):
+	"""A port of TLS that sends one response without its length; its param tells if it sends the close_notify."""
+	context = ssl.SSLContext (ssl.PROTOCOL_TLS_SERVER)
+	context.load_cert_chain (*certificate)
+
+	with socket.create_server ((SERVER_ADDRESS, 0)) as listener:
+		listener.settimeout (TIMEOUT_SECONDS)
+
+		thread = threading.Thread (
+			target=_unsized_response_send, args=(listener, context, request.param), daemon=True
+		)
+		thread.start ()
+
+		yield listener.getsockname ()[1]
+
+		thread.join (TIMEOUT_SECONDS)
 
 @pytest.fixture
 def silent_port ():
@@ -324,6 +377,21 @@ class TestTls:
 
 		assert response.error == HTTP_REQUEST_CLIENT_ERROR_TLS, output (tls_server)
 		assert response.status == 0
+
+	@pytest.mark.parametrize ("unsized_port, tolerated, error, body", [
+		(True, None, HTTP_REQUEST_CLIENT_ERROR_NONE, UNSIZED_BODY),
+		(False, None, HTTP_REQUEST_CLIENT_ERROR_RECEIVE, b""),
+		(False, False, HTTP_REQUEST_CLIENT_ERROR_RECEIVE, b""),
+		(False, True, HTTP_REQUEST_CLIENT_ERROR_NONE, UNSIZED_BODY)
+	], ids=["notified", "default", "strict", "tolerated"], indirect=["unsized_port"])
+	def test_body_that_ends_with_its_connection (self, unsized_port, certificate, client, tolerated, error, body):
+		self._trust (client, certificate)
+		if (tolerated is not None):
+			http_request_client_set_unclean_close (client, tolerated)
+
+		response = _send (client, REQUEST_METHOD_GET, _url (unsized_port, HELLO_PATH, "https"))
+
+		assert (response.error, response.body) == (error, body)
 
 class TestHttp2:
 

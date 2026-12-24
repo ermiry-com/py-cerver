@@ -250,6 +250,8 @@ http_group_set_decode_data = lib_function (
 	"http_group_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how the bearer endpoints of a group create the decoded data of the JWT.
 
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
+
 	Args:
 		group: The HttpGroup.
 		decode_data: An HttpDecodeData kept by the caller.
@@ -480,6 +482,8 @@ http_endpoint_set_auth = lib_function (
 http_endpoint_set_decode_data = lib_function (
 	"http_endpoint_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how a bearer endpoint creates the decoded data of the JWT.
+
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
 
 	Args:
 		endpoint: The HttpEndpoint.

@@ -89,6 +89,8 @@ http_cerver_set_uploads_filename_generator = lib_function (
 	It is called while the request is parsed, it gets the part with
 	http_request_get_current_mpart () and sets its name with http_multi_part_set_generated_filename ().
 
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
+
 	Args:
 		http_cerver: The HttpCerver.
 		uploads_filename_generator: An UploadsFilenameGenerator kept by the caller.
@@ -129,6 +131,8 @@ http_cerver_set_uploads_dirname_generator = lib_function (
 	"""Sets the method that gives a directory to the uploads of each request.
 
 	It sets the directory with http_request_set_dirname ().
+
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
 
 	Args:
 		http_cerver: The HttpCerver.

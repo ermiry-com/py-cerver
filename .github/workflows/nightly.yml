@@ -7,7 +7,7 @@ on:
 
 env:
   CERVER_REPOSITORY: ermiry/cerver
-  CERVER_REF: 2.1b-34
+  CERVER_REF: 2.1b-35
 
 jobs:
   nightly:
@@ -36,4 +36,10 @@ jobs:
         run: ./tests/run.sh fuzz
 
       - name: Flaky hunter
+        run: ./tests/run.sh repeat e2e/ 20
+
+      - name: Flaky hunter with event loops
+        if: ${{ !cancelled () }}
+        env:
+          CERVER_TEST_HANDLER: events
         run: ./tests/run.sh repeat e2e/ 20

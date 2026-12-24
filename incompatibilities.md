@@ -3,6 +3,45 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-22 (from 1.2b-21)
+
+1.2b-22 binds cerver 2.1b-35: the files of the static paths, the files that are received, the HTTP client and the
+remote authentication (its list is in the `incompatibilities.md` of cerver, «2.1b-35»). No name of pycerver changes or
+goes away:
+
+- **`http_cerver_configuration ()` creates a cerver with `CERVER_HANDLER_TYPE_EVENTS`,** and not with
+  `CERVER_HANDLER_TYPE_THREADS`, when it does not get a `handler_type`. `handler_type=CERVER_HANDLER_TYPE_THREADS` keeps
+  the cerver of before, that logs a warning each time that it starts. For a service that did not give one:
+  - `http_auth_request ()` can return `HTTP_AUTHENTICATION_PENDING`, and not the result of the authentication: its
+    `on_response` runs later, after the handler returned, it and its data are kept until then;
+  - its connections are kept after their responses, a client that read until the end of the connection waits for the
+    keep alive timeout; `http_cerver_set_keep_alive (http_cerver, False)` closes them like before;
+  - it does not start with `n_threads=0`: the handlers need the threads of the thpool;
+  - `n_threads` are the handlers that run at once, not the connections, that are `CERVER_DEFAULT_MAX_CONNECTIONS` at
+    most;
+  - a request that waits `CERVER_DEFAULT_OVERLOAD_WAIT_TIMEOUT` seconds for a place in a full thpool is a 503
+    (`cerver_set_overload_wait_timeout ()`), the cerver does not stop accepting. With
+    `CERVER_OVERLOAD_POLICY_REJECT` the 503 is the answer of a request, and not of a connection that was only accepted;
+  - the requests take their places in the thpool when they are complete, not in the order of their connections;
+  - the methods that decode the data of a JWT and the ones that generate the names and the directories of the uploads
+    can run in the I/O thread, that reads no other connection until they return: they must not wait;
+  - the named pools start their threads, the event loop answers the health and the ready routes, and a WebSocket does
+    not have a thread of its own;
+  - with HTTP/2 a send that returned does not mean that the client has the bytes, they wait in memory for it
+    (`max_stream_output` and `max_output` of `Http2Settings`).
+- **An authentication handler must return the value of `http_auth_request ()` as it is,** also in a service that already
+  used the event loops: when it is `HTTP_AUTHENTICATION_PENDING`, with any other value the request is rejected with 401.
+- **New:** `http_request_client_set_unclean_close ()`. A response over TLS without Content-Length nor chunks, whose
+  server closed the connection without a close_notify, is now a `HTTP_REQUEST_CLIENT_ERROR_RECEIVE`; `True` takes it as
+  complete, like before.
+- **A file of a static path is not served when its path is the one of an endpoint** for the method of the request, nor
+  with a url that has an empty segment, "." or "..".
+- **A file that is received and fails with bytes still to come ends its connection.**
+- **`CERVER_EVENT_CLIENT_FAILED_AUTH` and `CERVER_EVENT_ADMIN_FAILED_AUTH` do not have a connection when it used the
+  last of its tries:** a method of `cerver_event_on ()` gets `None`, and checks it before it gives it to a function.
+- **1.2b-22 needs 2.1b-35:** against an older `libcerver.so` without the new function `import cerver` fails with an
+  `AttributeError`.
+
 ## 1.2b-21 (from 1.2b-20)
 
 1.2b-21 binds cerver 2.1b-34, the bodies of HTTP/1.1 that are read by pieces in the event loops (its list is in the

@@ -7,7 +7,7 @@ on:
 
 env:
   CERVER_REPOSITORY: ermiry/cerver
-  CERVER_REF: 2.1b-34
+  CERVER_REF: 2.1b-35
 
 jobs:
   suite:
@@ -41,9 +41,21 @@ jobs:
         if: ${{ matrix.sanitizer == '' }}
         run: ./tests/run.sh
 
+      - name: End to end tier with event loops
+        if: ${{ matrix.sanitizer == '' }}
+        env:
+          CERVER_TEST_HANDLER: events
+        run: ./tests/run.sh e2e
+
       - name: Every tier with sanitizers
         if: ${{ matrix.sanitizer != '' }}
         run: ./tests/run.sh asan
+
+      - name: End to end tier with event loops and sanitizers
+        if: ${{ matrix.sanitizer != '' }}
+        env:
+          CERVER_TEST_HANDLER: events
+        run: ./tests/run.sh asan e2e
 
   test:
     name: PyCerver tests
@@ -60,7 +72,7 @@ jobs:
 
       - name: Compile Cerver
         env:
-          CERVER_VERSION: 2.1b-34
+          CERVER_VERSION: 2.1b-35
         run: |
           mkdir /opt/cerver && cd /opt/cerver
           wget -q --no-check-certificate https://github.com/ermiry/cerver/archive/$CERVER_VERSION.zip

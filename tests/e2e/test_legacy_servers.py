@@ -25,7 +25,8 @@ SETTLE_SECONDS = 1
 
 HTTP_STATUS_LINE = b"HTTP/1.1 "
 
-HTTP_REQUEST = b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
+# the answer is read until the server closes the connection, that the event loops keep by default
+HTTP_REQUEST = b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
 
 # the modules of legacy/web/ that the servers import, they are not servers
 WEB_HELPERS = ("users.py",)

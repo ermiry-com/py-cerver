@@ -5,6 +5,7 @@ Authorization of the request to a service: the one of api/remote asks e2e/servic
 port where nothing listens. The service decides with its status: a request is authenticated only when it answers 200, any other
 status, or no answer, is a 401 of cerver. With an event loop the handler returns HTTP_AUTHENTICATION_PENDING and
 the answer is decided in a thread of the pool; with threads it is decided inside the call.
+The handler of api/ignored also asks the service, but it does not return the value of http_auth_request ().
 
 Usage: authentication.py <port> <port of the service> <port without a service>
 """
@@ -67,11 +68,22 @@ def _authentication (url: bytes):
 
 	return callback_wrap (authenticate, HttpAuthenticationHandler)
 
-def _group (http_cerver, path: str, port: int) -> None:
+def _ignored_authentication (url: bytes):
+	"""An authentication handler that asks the service, and that does not use what http_auth_request () returned."""
+	def authenticate (http_receive, request) -> int:
+		_ask (http_receive, request, url)
+
+		return AUTHENTICATED
+
+	return callback_wrap (authenticate, HttpAuthenticationHandler)
+
+def _group (http_cerver, path: str, port: int, authentication=_authentication) -> None:
 	"""A group whose endpoints are authenticated by the service of the port."""
 	group = HttpGroup.create (http_cerver, path)
 	http_group_set_auth (group.group, HTTP_ROUTE_AUTH_TYPE_CUSTOM)
-	http_group_set_authentication_handler (group.group, _authentication (SERVICE_URL.format (port=port).encode ("utf-8")))
+
+	url = SERVICE_URL.format (port=port).encode ("utf-8")
+	http_group_set_authentication_handler (group.group, authentication (url))
 
 	@group.get ("private")
 	def private_handler (http_receive, request):
@@ -80,6 +92,7 @@ def _group (http_cerver, path: str, port: int) -> None:
 def _routes (http_cerver, service_port: int, down_port: int) -> None:
 	_group (http_cerver, "api/remote", service_port)
 	_group (http_cerver, "api/down", down_port)
+	_group (http_cerver, "api/ignored", service_port, _ignored_authentication)
 
 def main (port: int, service_port: int, down_port: int) -> int:
 	cerver = cerver_create_web (AUTHENTICATION_NAME, port, AUTHENTICATION_CONNECTION_QUEUE)

@@ -4,7 +4,7 @@ from ctypes import c_void_p, c_char_p, c_uint8
 
 from ...lib import lib_function, lib_c_string
 
-from ...core.cerver import CERVER_DEFAULT_CONNECTION_QUEUE, CERVER_HANDLER_TYPE_THREADS
+from ...core.cerver import CERVER_DEFAULT_CONNECTION_QUEUE, CERVER_HANDLER_TYPE_EVENTS
 from ...core.cerver import cerver_create_web, cerver_set_alias, cerver_set_receive_buffer_size
 from ...core.cerver import cerver_set_thpool_n_threads, cerver_set_handler_type
 from ...core.cerver import cerver_set_reusable_address_flags
@@ -53,16 +53,17 @@ def http_cerver_configuration (
 	buffer_size: int = HTTP_CERVER_DEFAULT_BUFFER_SIZE,
 	n_threads: int = HTTP_CERVER_DEFAULT_THREADS,
 	reusable_address_flags: bool = True,
-	handler_type: int = CERVER_HANDLER_TYPE_THREADS
+	handler_type: int = CERVER_HANDLER_TYPE_EVENTS
 ) -> int | None:
 	"""Creates a web cerver with the configuration of a service.
 
-	Its requests are handled by a thpool; by default each connection takes one of its threads from its
-	accept to its response (CERVER_HANDLER_TYPE_THREADS).
+	Its event loops read the requests, and a thpool runs their handlers (CERVER_HANDLER_TYPE_EVENTS, the default since
+	pycerver 1.2b-22): a connection does not take a thread while it waits, and it is kept after its response
+	(http_cerver_set_keep_alive ()). Their authentication handlers return the value of http_auth_request () as it is,
+	also when it is HTTP_AUTHENTICATION_PENDING, and the methods that decode a JWT or name an upload must not wait.
 
-	The threads of a web cerver are deprecated since cerver 2.1b-29: it logs a warning each time that it starts,
-	also with HTTP/2 since cerver 2.1b-33, CERVER_HANDLER_TYPE_EVENTS replaces them. The event loops serve HTTP/2,
-	with its WebSockets since cerver 2.1b-33, and the bodies of HTTP/1.1 by pieces since cerver 2.1b-34.
+	The threads of a web cerver, where each connection takes one of the thpool from its accept to its response, are
+	deprecated since cerver 2.1b-29: it logs a warning each time that it starts.
 
 	Args:
 		name: The name of the service, its cerver is "<name>-service" and its alias the name.
@@ -71,9 +72,9 @@ def http_cerver_configuration (
 		buffer_size: The size of the receive buffer.
 		n_threads: The threads of the thpool, the requests that it handles at once.
 		reusable_address_flags: True to set SO_REUSEADDR.
-		handler_type: CERVER_HANDLER_TYPE_THREADS, or CERVER_HANDLER_TYPE_EVENTS for the event loops:
-			the I/O threads of cerver_set_io_threads () read the requests and the thpool only runs
-			the custom authentication and the handlers.
+		handler_type: CERVER_HANDLER_TYPE_EVENTS for the event loops: the I/O threads of cerver_set_io_threads ()
+			read the requests and the thpool only runs the custom authentication and the handlers; or
+			CERVER_HANDLER_TYPE_THREADS.
 
 	Returns:
 		The cerver, None on error.
@@ -122,13 +123,16 @@ http_static_path_set_authentication_handler = lib_function (
 	Args:
 		static_path: The HttpStaticPath.
 		authentication_handler: An HttpAuthenticationHandler kept by the caller, it returns 0 on success
-			and 1 on error.
+			and 1 on error, or the value of http_auth_request () as it is.
 	"""
 )
 
 http_cerver_static_path_add = lib_function (
 	"http_cerver_static_path_add", [c_void_p, c_char_p], c_void_p,
 	"""Adds a directory whose files are served when no endpoint matches.
+
+	A file whose path is the one of an endpoint, for the method of the request, is not served; to protect a file
+	with all of its names, set the authentication of every static path that has it (http_static_path_set_auth ()).
 
 	Args:
 		http_cerver: The HttpCerver.
