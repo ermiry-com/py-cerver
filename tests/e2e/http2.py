@@ -7,6 +7,7 @@ HTTP/1.1:
 - GET /api/h2/hello answers JSON
 - POST /api/h2/echo answers the body that it got and its length
 - POST /api/h2/upload reads its body by pieces (cerver 2.1b-31) and answers what it got, with its trailer
+- POST /api/h2/upload/ignored answers without reading its body
 - GET /api/h2/upload/error answers the last error of a body that was read by pieces
 - GET /api/h2/trailers streams its body in pieces and ends it with trailers
 - GET /api/h2/large answers a body that does not fit in the output of its stream (cerver 2.1b-32)
@@ -234,6 +235,10 @@ def _routes (http_cerver: c_void_p) -> None:
 
 		except OSError as error:
 			errors["last"] = {"type": type (error).__name__, "errno": errno.errorcode[error.errno]}
+
+	@group.post ("upload/ignored", body_streaming=True)
+	def upload_ignored_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"msg": "The body was not read"})
 
 	@group.get ("upload/error")
 	def upload_error_handler (http_receive, request):
