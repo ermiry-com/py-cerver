@@ -567,7 +567,7 @@ cerver_set_cerver_data = lib_function (
 
 cerver_set_thpool_n_threads = lib_function (
 	"cerver_set_thpool_n_threads", [c_void_p, c_uint16], None,
-	"""Sets the threads of the thpool that handles the connections.
+	"""Sets the threads of the thpool, that handles the connections, or only the requests with event loops.
 
 	Args:
 		cerver: The cerver.
@@ -577,7 +577,7 @@ cerver_set_thpool_n_threads = lib_function (
 
 cerver_set_thpool_queue_size = lib_function (
 	"cerver_set_thpool_queue_size", [c_void_p, c_uint], None,
-	"""Sets how many accepted connections can wait in the queue of the thpool.
+	"""Sets how many accepted connections, or requests with event loops, can wait in the queue of the thpool.
 
 	Args:
 		cerver: The cerver.

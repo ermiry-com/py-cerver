@@ -89,12 +89,13 @@ cerver_drain_policy_description = lib_function (
 
 cerver_set_overload_policy = lib_function (
 	"cerver_set_overload_policy", [c_void_p, CerverOverloadPolicy], None,
-	"""Sets what happens with a new connection when the queue of the thpool is full.
+	"""Sets what happens with a new connection, or a request with event loops, when the queue of the thpool is full.
 
 	Args:
 		cerver: The cerver.
-		policy: CERVER_OVERLOAD_POLICY_WAIT (the default) stops accepting until there is space,
-			CERVER_OVERLOAD_POLICY_REJECT closes the connection (503 in web cervers).
+		policy: CERVER_OVERLOAD_POLICY_WAIT (the default) stops accepting until there is space, or with event loops
+			keeps the request waiting (cerver_set_overload_wait_timeout ()), CERVER_OVERLOAD_POLICY_REJECT closes
+			the connection (503 in web cervers).
 	"""
 )
 

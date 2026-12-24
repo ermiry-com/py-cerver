@@ -3,10 +3,13 @@ part, the metrics, the HEAD and OPTIONS decorators and the routes of the first A
 """
 
 import pytest
+from unittest.mock import patch
 
 from cerver import cerver_create_web, cerver_teardown, cerver_set_bind_address, cerver_set_ipv6_only
 from cerver import cerver_set_overload_policy, cerver_set_drain_policy, cerver_set_drain_timeout
 from cerver import CERVER_OVERLOAD_POLICY_REJECT, CERVER_DRAIN_POLICY_REJECT
+from cerver import CERVER_HANDLER_TYPE_EVENTS
+from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver.http import http_cerver_get, http_cerver_configuration
 from cerver.http import http_cerver_set_max_body_size, http_cerver_set_headers_timeout
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_request_timeout_milliseconds
@@ -40,6 +43,7 @@ from cerver.http import HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT_MILLISECONDS, HTT
 from cerver.http import http_cerver_set_keep_alive_follow
 from cerver.http import HTTP_CERVER_DEFAULT_KEEP_ALIVE_FOLLOW, HTTP_CERVER_KEEP_ALIVE_FOLLOW_SHORT
 from cerver.http import http_cerver_set_keep_alive_pool_read, HTTP_CERVER_DEFAULT_KEEP_ALIVE_POOL_READ
+from cerver.http.cerver import server
 
 pytestmark = [pytest.mark.integration]
 
@@ -176,6 +180,17 @@ class TestConfiguration:
 	def test_service_configuration (self):
 		service = http_cerver_configuration ("configuration", port=CERVER_PORT + 1)
 		assert service
+		cerver_teardown (service)
+
+	@pytest.mark.parametrize ("options, expected", [
+		({}, CERVER_HANDLER_TYPE_EVENTS),
+		({"handler_type": CERVER_HANDLER_TYPE_THREADS}, CERVER_HANDLER_TYPE_THREADS)
+	])
+	def test_service_handler_type (self, options, expected):
+		with patch.object (server, "cerver_set_handler_type") as handler_type_set:
+			service = http_cerver_configuration ("configuration", port=CERVER_PORT + 1, **options)
+
+		handler_type_set.assert_called_once_with (service, expected)
 		cerver_teardown (service)
 
 	def test_parser_and_clients (self, cerver):
