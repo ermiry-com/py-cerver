@@ -1,12 +1,16 @@
 ## General
-- Binding cerver 2.1b-32 in all the Dockerfiles of the images
-- Binding cerver 2.1b-32 in the CIs & the script of the install
-- Added the Beta 1.2b-19 changes to the incompatibility file
+- Binding cerver 2.1b-33 in all the Dockerfiles of the images
+- Binding cerver 2.1b-33 in the CIs & the script of the install
+- Added the Beta 1.2b-20 changes to the incompatibility file
 
 ## Bindings
-- Added the settings for the memory of HTTP/2 connections
-- Documented what the event loops of a cerver do not have
+- Added the time between the two GOAWAY of a connection
+- Fixed the setters whose memory is freed by the responses
+- Bound the setters for the priority of the HTTP/2 responses
+- Added the priorities of an endpoint to all of the decorators
+- Documented the event loops with the HTTP/2 WebSockets
 
 ## Tests
-- Added the e2e tests for the event loops that serve HTTP/2
-- Added the e2e tests of a client of HTTP/2 with event loops
+- Probing the constants for the priorities & the two GOAWAY
+- Added the e2e tests of the WebSockets in the event loops
+- Added the e2e tests for the priorities & the end of HTTP/2
