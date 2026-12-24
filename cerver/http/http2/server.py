@@ -6,8 +6,8 @@ The handlers are the same as the ones of HTTP/1.1, http_request_get_protocol_ver
 
 The threads and, since cerver 2.1b-32, the event loops serve it; a cerver with CERVER_HANDLER_TYPE_POLL that serves
 HTTP/2 does not start. The requests of a connection use at most a half of the threads of a pool, and at least one. In an
-event loop a response waits in memory for its client: a send that returned does not mean that the client has it. Only
-CERVER_HANDLER_TYPE_THREADS opens WebSockets over a stream, an event loop answers them with 501.
+event loop a response waits in memory for its client: a send that returned does not mean that the client has it. Both
+open WebSockets over a stream, the event loops since cerver 2.1b-33.
 
 The responses of a connection leave in the order of their priorities (RFC 9218, since cerver 2.1b-33): the one of the
 response, http_response_set_priority (), then the one of its endpoint, and then the one that the client asked for.
