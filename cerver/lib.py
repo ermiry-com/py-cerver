@@ -80,7 +80,7 @@ def lib_check_version (library: Any, path: str) -> None:
 		path: The path where it was found, for the error.
 
 	Raises:
-		CerverLibraryError: If it is older than CERVER_MINIMUM_VERSION.
+		CerverLibraryError: If it is older than CERVER_MINIMUM_VERSION, or its version is not one of cerver.
 	"""
 	needed = f"pycerver needs cerver {CERVER_MINIMUM_VERSION} or newer"
 
@@ -93,9 +93,16 @@ def lib_check_version (library: Any, path: str) -> None:
 	version_get.argtypes = []
 	version_get.restype = ctypes.c_char_p
 
-	version = version_get ().decode (TEXT_ENCODING)
-	if (lib_version_key (version) < lib_version_key (CERVER_MINIMUM_VERSION)):
-		raise CerverLibraryError (f"{needed}, the one in {path} is {version}")
+	version = version_get ()
+
+	try:
+		is_older = lib_version_key (version.decode (TEXT_ENCODING)) < lib_version_key (CERVER_MINIMUM_VERSION)
+
+	except (AttributeError, ValueError) as error:
+		raise CerverLibraryError (f"{needed}, the one in {path} has an unknown version: {version}") from error
+
+	if (is_older):
+		raise CerverLibraryError (f"{needed}, the one in {path} is {version.decode (TEXT_ENCODING)}")
 
 def lib_load () -> ctypes.CDLL:
 	"""Loads libcerver from the first path that works.

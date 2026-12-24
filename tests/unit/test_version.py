@@ -81,6 +81,16 @@ class TestLibraryVersion:
 		else:
 			lib_check_version (library, LIBRARY_PATH)
 
+	@pytest.mark.parametrize ("value", [b"", b"2.0-rc1", b"custom", b"\xff", None])
+	def test_library_with_an_unknown_version (self, value):
+		library = SimpleNamespace (cerver_version_get=lambda: value)
+
+		with pytest.raises (CerverLibraryError, match="has an unknown version: ") as raised:
+			lib_check_version (library, LIBRARY_PATH)
+
+		assert LIBRARY_PATH in str (raised.value)
+		assert repr (value) in str (raised.value)
+
 	def test_library_without_its_version (self):
 		with pytest.raises (CerverLibraryError, match=f"needs cerver {CERVER_MINIMUM_VERSION} or newer.*is older$"):
 			lib_check_version (SimpleNamespace (), LIBRARY_PATH)
