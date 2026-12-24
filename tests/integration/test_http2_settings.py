@@ -31,6 +31,7 @@ MAX_CONTROL_FRAMES = 64
 MAX_BUFFERED_SIZE = 1 << 33
 MAX_STREAM_OUTPUT = 1 << 14
 MAX_OUTPUT = 1 << 16
+GOAWAY_TIMEOUT = 256
 
 @pytest.fixture
 def http_cerver ():
@@ -55,6 +56,7 @@ def _settings ():
 	settings.max_buffered_size = MAX_BUFFERED_SIZE
 	settings.max_stream_output = MAX_STREAM_OUTPUT
 	settings.max_output = MAX_OUTPUT
+	settings.goaway_timeout = GOAWAY_TIMEOUT
 
 	return settings
 
@@ -125,7 +127,8 @@ class TestHttp2:
 		("max_frame_size", HTTP2_FRAME_MAX_SIZE),
 		("header_table_size", 0),
 		("settings_timeout", 0),
-		("max_buffered_size", 0)
+		("max_buffered_size", 0),
+		("goaway_timeout", 0)
 	])
 	def test_the_limits_are_taken (self, http_cerver, name, value):
 		http_cerver_set_http2 (http_cerver, True)

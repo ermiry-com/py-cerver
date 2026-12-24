@@ -2,9 +2,10 @@
 
 import json
 
-from ctypes import POINTER, byref, c_void_p, c_char_p, c_size_t, c_uint, c_uint8, string_at
+from ctypes import POINTER, byref, c_void_p, c_bool, c_char_p, c_size_t, c_uint, c_uint8, string_at
 
 from ...lib import lib_function, lib_c_string
+from ...lib import LibOwnedPointer
 
 from ..content import ContentType, HTTP_CONTENT_TYPE_HTML, HTTP_CONTENT_TYPE_JSON
 from ..headers import HttpHeaderType
@@ -29,6 +30,7 @@ __all__ = [
 	"http_response_add_whitelist_cors_header", "http_response_add_whitelist_cors_header_from_origin",
 	"http_response_add_whitelist_cors_header_from_request",
 	"http_response_add_cors_allow_credentials_header", "http_response_add_cors_allow_methods_header",
+	"http_response_set_priority",
 	"http_response_set_data", "http_response_set_data_ref", "http_response_create",
 	"http_response_compile_header", "http_response_compile", "http_response_print",
 	"http_response_send", "http_response_send_split", "http_response_create_and_send",
@@ -78,15 +80,16 @@ http_response_set_status = lib_function (
 )
 
 http_response_set_header = lib_function (
-	"http_response_set_header", [c_void_p, c_void_p, c_size_t], None,
+	"http_response_set_header", [c_void_p, LibOwnedPointer, c_size_t], None,
 	"""Sets the header of a response as the bytes that are sent, replacing the previous one.
 
-	The headers that were added to the response are not sent; it is released with the response.
+	The headers that were added to the response are not sent. The response owns it from now on and frees it: the bytes
+	of Python are a ctypes.ArgumentError.
 
 	Args:
 		response: The HttpResponse.
-		header: The bytes of the header.
-		header_len: Their length.
+		header: The address of the header, allocated with malloc ().
+		header_len: Its length.
 	"""
 )
 
@@ -476,13 +479,33 @@ http_response_add_cors_allow_methods_header = lib_function (
 	"""
 )
 
-http_response_set_data = lib_function (
-	"http_response_set_data", [c_void_p, c_void_p, c_size_t], None,
-	"""Sets a copy of the body of a response, replacing the previous one.
+http_response_set_priority = lib_function (
+	"http_response_set_priority", [c_void_p, c_uint8, c_bool], c_uint8,
+	"""Sets the priority of a response with its priority header (RFC 9218, cerver 2.1b-33).
+
+	In a connection of HTTP/2 it is used instead of the one of its endpoint and the one that the client asked for. A
+	proxy in front of the cerver can also use it. A response with http_response_set_header () does not send it.
 
 	Args:
 		response: The HttpResponse.
-		data: The body, as bytes.
+		urgency: The urgency, from 0, the most urgent one, to 7.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
+
+	Returns:
+		0 on success, 1 for a NULL response or an urgency out of its range.
+	"""
+)
+
+http_response_set_data = lib_function (
+	"http_response_set_data", [c_void_p, LibOwnedPointer, c_size_t], None,
+	"""Sets the body of a response, that owns it from now on and frees it, replacing the previous one.
+
+	It is not copied: the bytes of Python, that the response can not free, are a ctypes.ArgumentError.
+	http_response_set_data_ref () takes them, and http_response_create () copies them.
+
+	Args:
+		response: The HttpResponse.
+		data: The address of the body, allocated with malloc (); None leaves the response without a body.
 		data_len: Its length.
 	"""
 )

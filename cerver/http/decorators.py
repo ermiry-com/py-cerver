@@ -6,6 +6,8 @@ from ..callbacks import callbacks, callback_keep, callback_wrap
 from ..lib import lib_c_string
 
 from .middleware import HttpBeforeMiddleware, HttpAfterMiddleware
+from .http2.priority import HTTP2_PRIORITY_DEFAULT_URGENCY
+from .http2.priority import HTTP2_PRIORITY_URGENCIES
 from .requests.methods import REQUEST_METHOD_GET, REQUEST_METHOD_HEAD, REQUEST_METHOD_POST
 from .requests.methods import REQUEST_METHOD_PUT, REQUEST_METHOD_PATCH, REQUEST_METHOD_DELETE
 from .requests.methods import REQUEST_METHOD_OPTIONS
@@ -20,13 +22,14 @@ from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
 from .tree import http_endpoint_set_body_streaming
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
 from .tree import http_endpoint_set_pool
+from .tree import http_endpoint_set_priority
 from .tree import http_endpoint_set_authentication_with_body
 from .tree import http_endpoint_add_before, http_endpoint_add_after
 
 __all__ = [
 	"http_callbacks", "http_callback_keep", "http_callback_wrap",
 	"http_handler", "http_before_middleware", "http_after_middleware",
-	"http_endpoint_configure", "http_group_root_check",
+	"http_urgency_check", "http_endpoint_configure", "http_group_root_check",
 	"HttpGroup", "http_group"
 ]
 
@@ -68,6 +71,24 @@ def http_after_middleware (function: Callable) -> HttpAfterMiddleware:
 	"""
 	return callback_wrap (function, HttpAfterMiddleware)
 
+def http_urgency_check (urgency: int | None) -> int:
+	"""Checks the urgency of a priority, because cerver does not set one that is out of its range.
+
+	Args:
+		urgency: The urgency, from 0, the most urgent one, to 7; None for the default one, 3.
+
+	Returns:
+		The urgency.
+
+	Raises:
+		ValueError: The urgency is out of its range.
+	"""
+	value = HTTP2_PRIORITY_DEFAULT_URGENCY if (urgency is None) else urgency
+	if (not (0 <= value < HTTP2_PRIORITY_URGENCIES)):
+		raise ValueError (f"The urgency {value} is not one from 0 to {HTTP2_PRIORITY_URGENCIES - 1}")
+
+	return value
+
 def http_endpoint_configure (
 	endpoint: int,
 	modifier: int | None = None, auth: int | None = None,
@@ -75,6 +96,7 @@ def http_endpoint_configure (
 	authentication_with_body: bool | None = None,
 	etag: bool | None = None, compression: bool | None = None,
 	pool: str | bytes | None = None, body_streaming: bool | None = None,
+	urgency: int | None = None, incremental: bool | None = None,
 	before: tuple = (), after: tuple = ()
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
@@ -91,9 +113,18 @@ def http_endpoint_configure (
 		pool: The name of the pool of threads that handles its requests (http_cerver_pool_create ()).
 		body_streaming: True to read the body by pieces with http_request_body_stream (), up to max_body_size; the
 			request has no body in memory, and its JSON, form and multi-parts are not parsed.
+		urgency: The urgency of its responses in a connection of HTTP/2, from 0, the most urgent one, to 7.
+		incremental: True when the client uses its responses as they arrive, like a video or an image. The priority of
+			an endpoint has both values: the one that is not given is the default, 3 or False, not the one of a group.
 		before: Python functions that run before the handler.
 		after: Python functions that run after the handler.
+
+	Raises:
+		ValueError: The urgency is out of its range.
 	"""
+	# before the endpoint gets any of the other settings
+	actual_urgency = http_urgency_check (urgency)
+
 	settings = (
 		(modifier, http_endpoint_set_modifier),
 		(auth, http_endpoint_set_auth),
@@ -111,6 +142,9 @@ def http_endpoint_configure (
 
 	if (pool is not None):
 		http_endpoint_set_pool (endpoint, lib_c_string (pool))
+
+	if ((urgency is not None) or (incremental is not None)):
+		http_endpoint_set_priority (endpoint, actual_urgency, bool (incremental))
 
 	for middleware in before:
 		http_endpoint_add_before (endpoint, http_before_middleware (middleware))

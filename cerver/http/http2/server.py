@@ -6,8 +6,11 @@ The handlers are the same as the ones of HTTP/1.1, http_request_get_protocol_ver
 
 The threads and, since cerver 2.1b-32, the event loops serve it; a cerver with CERVER_HANDLER_TYPE_POLL that serves
 HTTP/2 does not start. The requests of a connection use at most a half of the threads of a pool, and at least one. In an
-event loop a response waits in memory for its client: a send that returned does not mean that the client has it. Only
-CERVER_HANDLER_TYPE_THREADS opens WebSockets over a stream, an event loop answers them with 501.
+event loop a response waits in memory for its client: a send that returned does not mean that the client has it. Both
+open WebSockets over a stream, the event loops since cerver 2.1b-33.
+
+The responses of a connection leave in the order of their priorities (RFC 9218, since cerver 2.1b-33): the one of the
+response, http_response_set_priority (), then the one of its endpoint, and then the one that the client asked for.
 
 The body of a request is kept whole in memory before its handler runs, up to the max body size of its endpoint and
 the max_buffered_size of the settings (a larger one is answered with 413), unless its endpoint reads it by pieces
@@ -25,6 +28,7 @@ __all__ = [
 	"HTTP2_DEFAULT_SETTINGS_TIMEOUT", "HTTP2_DEFAULT_ABUSE_WINDOW", "HTTP2_DEFAULT_MAX_RESETS",
 	"HTTP2_DEFAULT_MAX_CONTROL_FRAMES",
 	"HTTP2_DEFAULT_MAX_BUFFERED_SIZE", "HTTP2_DEFAULT_MAX_STREAM_OUTPUT", "HTTP2_DEFAULT_MAX_OUTPUT",
+	"HTTP2_DEFAULT_GOAWAY_TIMEOUT",
 	"Http2Settings", "Http2SettingsPointer", "Http2Stats", "Http2StatsPointer",
 	"http2_settings_init",
 	"http_cerver_set_http2", "http_cerver_get_http2",
@@ -47,7 +51,8 @@ HTTP2_DEFAULT_ABUSE_WINDOW = 32
 # the streams that a client can reset in a window (the rapid reset attack): 2^9
 HTTP2_DEFAULT_MAX_RESETS = 512
 
-# the control frames (PING, SETTINGS, PRIORITY, empty ones) that a client can send in a window: 2^11
+# the control frames that a client can send in a window: PING, SETTINGS, PRIORITY, PRIORITY_UPDATE, the empty and
+# unknown ones, and the WINDOW_UPDATE that no DATA explains: 2^11
 HTTP2_DEFAULT_MAX_CONTROL_FRAMES = 2048
 
 # the bytes of the requests that a connection keeps in memory: 2^25
@@ -58,6 +63,9 @@ HTTP2_DEFAULT_MAX_STREAM_OUTPUT = 262144
 
 # the bytes of all the responses that wait in a connection before their handlers wait: 2^20
 HTTP2_DEFAULT_MAX_OUTPUT = 1048576
+
+# the milliseconds between the two GOAWAY frames of a connection that ends: 2^10
+HTTP2_DEFAULT_GOAWAY_TIMEOUT = 1024
 
 class Http2Settings (Structure):
 	"""How a cerver serves HTTP/2, ``Http2Settings``: what it tells its clients in its SETTINGS frame, and its limits.
@@ -81,7 +89,11 @@ class Http2Settings (Structure):
 		max_stream_output: The bytes of a response that wait in its stream for its client before its handler waits,
 			only in the event loops (cerver 2.1b-32).
 		max_output: The bytes of all the responses that wait in a connection before their handlers wait, only in the
-			event loops (cerver 2.1b-32).
+			event loops (cerver 2.1b-32); the ones of the less urgent responses do not count for a more urgent one, up
+			to twice this size (cerver 2.1b-33).
+		goaway_timeout: The most milliseconds that a connection that ends without an error still takes streams after
+			its first GOAWAY, less when its client answers the PING that follows it; 0 sends only the last GOAWAY,
+			like a cerver that drains with CERVER_DRAIN_POLICY_REJECT (cerver 2.1b-33).
 	"""
 
 	_fields_ = [
@@ -96,7 +108,8 @@ class Http2Settings (Structure):
 		("max_control_frames", c_uint),
 		("max_buffered_size", c_size_t),
 		("max_stream_output", c_size_t),
-		("max_output", c_size_t)
+		("max_output", c_size_t),
+		("goaway_timeout", c_uint)
 	]
 
 Http2SettingsPointer: TypeAlias = POINTER (Http2Settings) # type: ignore

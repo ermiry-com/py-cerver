@@ -81,6 +81,7 @@ class TestSettings:
 		assert settings.max_buffered_size == C_CONSTANTS["HTTP2_DEFAULT_MAX_BUFFERED_SIZE"]
 		assert settings.max_stream_output == C_CONSTANTS["HTTP2_DEFAULT_MAX_STREAM_OUTPUT"]
 		assert settings.max_output == C_CONSTANTS["HTTP2_DEFAULT_MAX_OUTPUT"]
+		assert settings.goaway_timeout == C_CONSTANTS["HTTP2_DEFAULT_GOAWAY_TIMEOUT"]
 
 	def test_init_of_a_null_settings_does_nothing (self):
 		http2.http2_settings_init (None)

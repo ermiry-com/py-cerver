@@ -2,11 +2,10 @@
 HTTP/2 with prior knowledge and with ALPN, its redirects, its errors, its pool, and the WebSocket of a client over a
 stream of HTTP/2.
 
-The two servers run in the two models; only the threads of a cerver open WebSockets over HTTP/2.
+The two servers run in the two models, that open WebSockets over HTTP/2 (the event loops since cerver 2.1b-33).
 """
 
 import json
-import os
 import pytest
 import socket
 import threading
@@ -50,9 +49,6 @@ TLS_PORT = 8081
 
 # nothing listens in it
 CLOSED_PORT = 8082
-
-HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
-HANDLER_EVENTS = "events"
 
 HELLO_PATH = "/api/h2/hello"
 ECHO_PATH = "/api/h2/echo"
@@ -124,9 +120,6 @@ def _stats () -> dict:
 	assert response.protocol == HTTP_REQUEST_CLIENT_PROTOCOL_HTTP1
 
 	return json.loads (response.body)
-
-def _handler_is_events () -> bool:
-	return os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS
 
 def _server (port: int, arguments: list):
 	process = start (["python3", "-u", str (SCRIPT), str (port)] + arguments)
@@ -367,21 +360,7 @@ class TestHttp2:
 
 class TestWebSocketHttp2:
 
-	def test_an_event_loop_does_not_open_it (self, http2_server):
-		if (not _handler_is_events ()):
-			pytest.skip ("the threads of a cerver open it, test_echo_over_a_stream checks it")
-
-		client = ws.http_web_socket_client_create ()
-		assert ws.http_web_socket_client_set_url (client, _url (HTTP2_PORT, SOCKET_PATH, "ws").encode ()) == 0
-		ws.http_web_socket_client_set_http2 (client, True)
-
-		assert ws.http_web_socket_client_connect (client) != 0, output (http2_server)
-		ws.http_web_socket_client_delete (client)
-
 	def test_echo_over_a_stream (self, http2_server):
-		if (_handler_is_events ()):
-			pytest.skip ("only the threads of a cerver open WebSockets over HTTP/2")
-
 		received = []
 		event = threading.Event ()
 

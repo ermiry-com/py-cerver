@@ -3,6 +3,34 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-20 (from 1.2b-19)
+
+1.2b-20 binds cerver 2.1b-33, the priorities of the responses of HTTP/2 (its list is in the `incompatibilities.md` of
+cerver, «2.1b-33»). No name of pycerver changes or goes away:
+
+- **New:** `http_response_set_priority ()`, `http_endpoint_set_priority ()` and `http_group_set_priority ()`, `urgency`
+  and `incremental` in `http_endpoint_configure ()` and in the decorators, `HTTP2_PRIORITY_URGENCIES` and
+  `HTTP2_PRIORITY_DEFAULT_URGENCY`. An urgency out of its range is a `ValueError` in the decorators; the functions of
+  the endpoints and the groups ignore it.
+- **The responses of a connection of HTTP/2 leave in the order of their priorities,** with the `priority` header that
+  a client sent too: code that depended on the order of the responses sets their priorities. A `priority` header that a
+  handler already added to its response is now used.
+- **`Http2Settings` has one more field, `goaway_timeout`,** with `HTTP2_DEFAULT_GOAWAY_TIMEOUT`: settings that are not
+  created with `http2_settings ()` have to set it, 0 sends only the last GOAWAY.
+- **A connection of HTTP/2 that ends without an error sends two GOAWAY frames:** a cerver whose clients do not answer
+  the PING between them can take up to `goaway_timeout`, a second by default, longer to stop. One that drains with
+  `CERVER_DRAIN_POLICY_REJECT` still sends only the last one.
+- **A connection of an event loop can keep up to twice `max_output`** when its responses have different urgencies.
+- **The event loops open WebSockets over HTTP/2:** a client that asks for one in a stream does not get a 501 anymore.
+- **A web cerver with HTTP/2 and `CERVER_HANDLER_TYPE_THREADS` also logs the warning of the threads** each time that it
+  starts. The threads are still the default of `http_cerver_configuration ()`, only they give the body of a request of
+  HTTP/1.1 by pieces.
+- **`http_response_set_data ()` and `http_response_set_header ()` do not copy what they get,** and their documentation
+  said the opposite: the response frees it, so the bytes of Python ended the process. Now they only take an address
+  (an int or a `c_void_p`) and the rest is a `ctypes.ArgumentError`; `http_response_set_data_ref ()` takes the bytes.
+- **1.2b-20 needs 2.1b-33:** against an older `libcerver.so` without the new functions `import cerver` fails with an
+  `AttributeError`. 1.2b-18 and 1.2b-19 can not be used with 2.1b-33: cerver writes out of their `Http2Settings`.
+
 ## 1.2b-19 (from 1.2b-18)
 
 1.2b-19 binds cerver 2.1b-32, HTTP/2 in the event loops (its list is in the `incompatibilities.md` of cerver,

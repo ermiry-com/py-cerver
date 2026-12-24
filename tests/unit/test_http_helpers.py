@@ -34,8 +34,20 @@ from cerver.http import http_response_header_value
 from cerver.http import http_response_header_set_with_name, http_response_header_add_with_name
 from cerver.http import http_response_header_remove_with_name, http_response_header_count_with_name
 from cerver.http import http_response_header_value_with_name
+from cerver.http import HTTP2_PRIORITY_URGENCIES
+from cerver.http import http_response_set_data
+from cerver.http import http_response_set_header
+from cerver.http import http_response_set_priority
+from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
+
+# the bytes of the memory that a response owns
+OWNED_SIZE = 16
+
+libc_malloc = libc.malloc
+libc_malloc.argtypes = [ctypes.c_size_t]
+libc_malloc.restype = ctypes.c_void_p
 
 EPOCH_DATE = "Thu, 01 Jan 1970 00:00:00 GMT"
 KNOWN_SECONDS = 784111777
@@ -227,6 +239,37 @@ class TestResponseHeaders:
 		assert http_response_header_remove (response, HTTP_HEADER_SET_COOKIE) == 0
 		assert http_response_header_count (response, HTTP_HEADER_SET_COOKIE) == 0
 		assert http_response_header_value (response, HTTP_HEADER_LOCATION) == b"/home"
+
+	# the response frees them, so the memory of a Python object can not be used
+	@pytest.mark.parametrize ("setter", [http_response_set_data, http_response_set_header])
+	@pytest.mark.parametrize ("value", [b"bytes", "text", bytearray (b"bytes"), ctypes.create_string_buffer (b"bytes")])
+	def test_owned_memory_is_not_of_python (self, response, setter, value):
+		with pytest.raises (ctypes.ArgumentError):
+			setter (response, value, 1)
+
+	@pytest.mark.parametrize ("setter", [http_response_set_data, http_response_set_header])
+	@pytest.mark.parametrize ("kind", [int, ctypes.c_void_p])
+	def test_owned_memory_of_malloc (self, response, setter, kind):
+		setter (response, kind (libc_malloc (OWNED_SIZE)), OWNED_SIZE)
+
+		# it frees the one before
+		setter (response, kind (libc_malloc (OWNED_SIZE)), OWNED_SIZE)
+		setter (response, None, 0)
+
+	@pytest.mark.parametrize ("urgency, incremental, value", [
+		(0, False, b"u=0, i=?0"), (HTTP2_PRIORITY_URGENCIES - 1, True, b"u=7, i")
+	])
+	def test_priority (self, response, urgency, incremental, value):
+		assert http_response_set_priority (response, 1, not incremental) == 0
+		assert http_response_set_priority (response, urgency, incremental) == 0
+
+		assert http_response_header_count_with_name (response, b"priority") == 1
+		assert http_response_header_value_with_name (response, b"priority") == value
+
+	def test_priority_out_of_its_range (self, response):
+		assert http_response_set_priority (response, HTTP2_PRIORITY_URGENCIES, False) == 1
+		assert http_response_set_priority (None, 0, False) == 1
+		assert http_response_header_count_with_name (response, b"priority") == 0
 
 	def test_with_name (self, response):
 		assert http_response_header_add_with_name (response, b"X-Trace", b"one") == 0
