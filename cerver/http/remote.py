@@ -80,6 +80,9 @@ http_auth_request = lib_function (
 	"http_auth_request", [c_void_p, HttpAuthRequestPointer, c_void_p, c_void_p], c_uint,
 	"""Sends a request to another service from the authentication handler of a route, and decides with its answer.
 
+	The handler returns its value as it is: when it is HTTP_AUTHENTICATION_PENDING, with any other value its request
+	is rejected (cerver 2.1b-35).
+
 	Args:
 		http_receive: The receive of the request that is authenticated.
 		request: A pointer to the HttpAuthRequest, copied.
