@@ -1,6 +1,5 @@
 """A body that is read by pieces while it arrives: a large file is never whole in memory, and its limit is the one of
-its endpoint. In HTTP/1.1 it needs the threads of CERVER_HANDLER_TYPE_THREADS: an event loop gives the body whole, as
-one piece.
+its endpoint. A client that is slow keeps a thread of the handlers while it sends.
 
 	python3 examples/requests/streaming.py
 	curl http://localhost:8080/api/digests -X POST -T large.iso
@@ -11,7 +10,7 @@ import hashlib
 import os
 import sys
 
-from cerver import CERVER_HANDLER_TYPE_THREADS
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver import cerver_end
 from cerver import cerver_init
 from cerver import cerver_run
@@ -53,7 +52,7 @@ def main () -> int:
 	cerver_init ()
 
 	service = http_cerver_configuration (
-		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_THREADS
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
 	)
 
 	register (http_cerver_get (service))
