@@ -3,6 +3,21 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.11 (from 1.1.10)
+
+1.1.11 binds cerver 2.0b-89 (its lists are in the `incompatibilities.md` of cerver, from «2.0b-85» to «2.0b-89»). pycerver
+does not mirror `HttpRequest`, so its new layout does not change the bindings.
+
+- **A route that receives multi-part requests needs the modifier:** set `HTTP_ROUTE_MODIFIER_MULTI_PART` with
+  `http_route_set_modifier ()`, also for a form that only has values. cerver answers the others with 415.
+- **`http_request_get_n_files ()` and `http_request_get_n_values ()` return an `unsigned int`,** like in cerver.
+- **`import cerver` checks the version of the library:** with one that is older than 2.0b-89, or whose version is not
+  known, it raises `CerverLibraryError`, an `ImportError` that says which one is needed.
+- **`http_request_content_type_is_multi_part ()` compares the type without its parameters,** like cerver: only
+  `multipart/form-data`, in any case, is one.
+- **New:** `cerver_version_get ()`, the version of the `libcerver.so` that is loaded, and `CERVER_MINIMUM_VERSION`, the
+  oldest one that the package takes.
+
 ## 1.1.10 (from 1.1.9)
 
 1.1.10 binds cerver 2.0b-84 (its list is in the `incompatibilities.md` of cerver, «2.0b-84»). pycerver does not mirror

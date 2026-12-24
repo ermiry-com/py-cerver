@@ -79,6 +79,11 @@ class TestContentTypeMultiPart:
 	@pytest.mark.parametrize ("content_type, expected", [
 		(b"multipart/form-data; boundary=x", True),
 		(b"Multipart/Form-Data; boundary=x", True),
+		(b"multipart/form-data \t;boundary=x", True),
+		(b"multipart/form-data\x0b;boundary=x", False),
+		(b"multipart/form-data", True),
+		(b"multipart/form-datax; boundary=x", False),
+		(b"text/plain; name=multipart/form-data", False),
 		(b"application/json", False)
 	])
 	def test_content_type (self, content_type, expected):
