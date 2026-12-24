@@ -56,6 +56,17 @@ def _multipart (filename: str, content: bytes) -> bytes:
 		"Content-Type: application/octet-stream\r\n\r\n"
 	).encode ("utf-8") + content + f"\r\n--{BOUNDARY}--\r\n".encode ("utf-8")
 
+def _multipart_parts (n_files: int, n_values: int) -> bytes:
+	parts = [
+		f"--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{index}.txt\"\r\n"
+		"Content-Type: text/plain\r\n\r\nfile\r\n" for index in range (n_files)
+	] + [
+		f"--{BOUNDARY}\r\nContent-Disposition: form-data; name=\"value-{index}\"\r\n\r\nvalue\r\n"
+		for index in range (n_values)
+	]
+
+	return ("".join (parts) + f"--{BOUNDARY}--\r\n").encode ("utf-8")
+
 class TestResponses:
 
 	def test_json_with_accents_is_complete (self, server):
@@ -240,6 +251,19 @@ class TestUpload:
 		)
 
 		assert response.status == 200
+
+	# cerver 2.0b-89: the parts of a request are counted with an unsigned int
+	@pytest.mark.parametrize ("n_files, n_values", [
+		(1, 2), (255, 0), (256, 0), (257, 0), (0, 255), (0, 256), (0, 257), (300, 400)
+	])
+	def test_count_of_the_parts (self, server, n_files, n_values):
+		response = e2e_request (
+			"POST", "/api/e2e/upload/count", _multipart_parts (n_files, n_values),
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"files": n_files, "values": n_values}
 
 def _gone_found () -> dict:
 	return json.loads (e2e_request ("GET", "/api/e2e/gone/found").body)
