@@ -37,3 +37,9 @@ jobs:
 
       - name: Flaky hunter
         run: ./tests/run.sh repeat e2e/ 20
+
+      - name: Flaky hunter with event loops
+        if: ${{ !cancelled () }}
+        env:
+          CERVER_TEST_HANDLER: events
+        run: ./tests/run.sh repeat e2e/ 20

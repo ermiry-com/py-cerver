@@ -41,9 +41,21 @@ jobs:
         if: ${{ matrix.sanitizer == '' }}
         run: ./tests/run.sh
 
+      - name: End to end tier with event loops
+        if: ${{ matrix.sanitizer == '' }}
+        env:
+          CERVER_TEST_HANDLER: events
+        run: ./tests/run.sh e2e
+
       - name: Every tier with sanitizers
         if: ${{ matrix.sanitizer != '' }}
         run: ./tests/run.sh asan
+
+      - name: End to end tier with event loops and sanitizers
+        if: ${{ matrix.sanitizer != '' }}
+        env:
+          CERVER_TEST_HANDLER: events
+        run: ./tests/run.sh asan e2e
 
   test:
     name: PyCerver tests
