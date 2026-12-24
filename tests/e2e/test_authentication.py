@@ -11,6 +11,7 @@ http_auth_request () rejects every request and the tests are skipped.
 """
 
 import json
+import os
 import pytest
 from pathlib import Path
 
@@ -34,6 +35,11 @@ TOKEN = "Bearer remote-token"
 VERIFIED_PATH = "/verified"
 REMOTE_URL = "/api/remote/private"
 DOWN_URL = "/api/down/private"
+IGNORED_URL = "/api/ignored/private"
+
+# e2e/handler.py: only an event loop leaves a request waiting
+HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
+HANDLER_EVENTS = "events"
 
 STATUS_OK = b"200"
 STATUS_UNAUTHORIZED = b"401"
@@ -124,6 +130,17 @@ class TestRemoteAuthentication:
 
 		assert status (response) == STATUS_UNAUTHORIZED, output (authentication)
 		assert b"authenticated" not in response
+
+	# cerver 2.1b-35: the handler has to return the value of http_auth_request ()
+	@pytest.mark.skipif (os.environ.get (HANDLER_VARIABLE) != HANDLER_EVENTS, reason="only a request that waits")
+	def test_a_handler_that_does_not_return_the_value_rejects (self, authentication):
+		before = verified ()
+
+		response = get (AUTHENTICATION_PORT, IGNORED_URL, TOKEN)
+
+		assert status (response) == STATUS_UNAUTHORIZED, output (authentication)
+		assert b"authenticated" not in response
+		assert verified ()["requests"] == before["requests"]
 
 	# cerver 2.1b-25: a thread keeps its connection to the service, and so does the loop of an event loop
 	def test_the_requests_reuse_their_connections (self, authentication):
