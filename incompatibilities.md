@@ -3,6 +3,20 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-21 (from 1.2b-20)
+
+1.2b-21 binds cerver 2.1b-34, the bodies of HTTP/1.1 that are read by pieces in the event loops (its list is in the
+`incompatibilities.md` of cerver, «2.1b-34»). No name of pycerver is new, changes or goes away:
+
+- **An event loop gives the body of a request of HTTP/1.1 by pieces** to an endpoint with `body_streaming`, that got it
+  whole until now: `http_request_get_body ()` returns NULL in its handler and in its authentication, and
+  `http_request_body_stream ()` gives several pieces. The errors of the body, like a client that leaves, are raised in
+  the handler, that runs before the body is complete and keeps its thread while the client sends.
+- **An event loop closes the connection of a handler that did not read the body to its end,** after the response, like
+  the threads.
+- **1.2b-21 also imports with 2.1b-33,** where an event loop still gives the body whole.
+- **The threads are still the default of `http_cerver_configuration ()`,** `CERVER_HANDLER_TYPE_THREADS`.
+
 ## 1.2b-20 (from 1.2b-19)
 
 1.2b-20 binds cerver 2.1b-33, the priorities of the responses of HTTP/2 (its list is in the `incompatibilities.md` of

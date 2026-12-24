@@ -5,13 +5,14 @@ The tier runs it with threads and with event loops, that serve HTTP/2 since cerv
 was asked for HTTP/2 does not start: the server exits with an error before it listens.
 """
 
+import http.client
 import json
-import os
 import socket
 import time
 import pytest
 import zlib
 from contextlib import closing
+from http import HTTPStatus
 from pathlib import Path
 
 import h2.config
@@ -44,8 +45,14 @@ HTTP1_PORT = 8085
 
 HTTP2_PREFACE = b"PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
 
+# e2e/handler.py: the server keeps its connections between requests
+KEEP_ALIVE_ENVIRONMENT = {"CERVER_TEST_KEEP_ALIVE": "1"}
+CONNECTION_CLOSE = b"connection: close"
+
+# the requests of a connection that is kept
+KEPT_REQUESTS = 3
+
 HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
-HANDLER_EVENTS = "events"
 HANDLER_POLL = "poll"
 
 # the seconds that the server with poll has to fail its start
@@ -58,6 +65,7 @@ HELLO_PATH = "/api/h2/hello"
 ECHO_PATH = "/api/h2/echo"
 UPLOAD_PATH = "/api/h2/upload"
 UPLOAD_ERROR_PATH = "/api/h2/upload/error"
+UPLOAD_IGNORED_PATH = "/api/h2/upload/ignored"
 TRAILERS_PATH = "/api/h2/trailers"
 LARGE_PATH = "/api/h2/large"
 LATER_PATH = "/api/h2/priority/later"
@@ -78,9 +86,6 @@ LARGE_BODY_CHARACTER = "x"
 # the text of the large response and the max_buffered_size of the settings of e2e/http2.py
 LARGE_TEXT_SIZE = 1 << 20
 MAX_BUFFERED_SIZE = 1 << 18
-
-# the errors of an upload in each model: only a thread gives the body of HTTP/1.1 by pieces
-NO_ERROR = {}
 
 # the limit and the pieces of the upload of e2e/http2.py
 UPLOAD_MAX_BODY_SIZE = 1 << 20
@@ -118,9 +123,6 @@ CHECKSUM_HEADER = b"x-checksum"
 STATUS_HEADER = b"x-stream-status"
 STATUS_VALUE = b"complete"
 CHECKSUM_FORMAT = "{:08x}"
-
-def _events () -> bool:
-	return os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS
 
 class Http2Response:
 
@@ -614,7 +616,7 @@ class TestBodyByPieces:
 		response = e2e_raw (http1_chunked (UPLOAD_PATH, chunks), HTTP2_PORT)
 
 		assert response.startswith (b"HTTP/1.1 413"), output (http2_server)
-		assert upload_error () == (NO_ERROR if (_events ()) else {"type": "OSError", "errno": "EFBIG"})
+		assert upload_error () == {"type": "OSError", "errno": "EFBIG"}
 
 	def test_a_client_that_leaves (self, http2_server):
 		uploads = stats ()["uploads"]
@@ -622,16 +624,13 @@ class TestBodyByPieces:
 		with socket.create_connection ((SERVER_ADDRESS, HTTP2_PORT), timeout=REQUEST_SECONDS) as client:
 			client.sendall (http1_chunked (UPLOAD_PATH, [UPLOAD_CHUNK], end=False))
 
-		expected = NO_ERROR if (_events ()) else {"type": "ConnectionResetError", "errno": "ECONNRESET"}
-		assert upload_error () == expected, output (http2_server)
-
-		# an event loop does not run the handler with a body that is not complete
-		assert stats ()["uploads"] == (uploads + (0 if (_events ()) else 1))
+		assert upload_error () == {"type": "ConnectionResetError", "errno": "ECONNRESET"}, output (http2_server)
+		assert stats ()["uploads"] == (uploads + 1)
 
 class TestBodyByPiecesHttp1:
 
-	# an event loop keeps the body of HTTP/1.1 whole, and the same handler gets it
-	def test_the_same_handler_in_both_models (self):
+	# the event loops too, since cerver 2.1b-34
+	def test_a_cerver_without_http_2 (self):
 		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP1_ARGUMENT])
 
 		try:
@@ -643,10 +642,53 @@ class TestBodyByPiecesHttp1:
 
 		assert response.startswith (b"HTTP/1.1 200"), output (process)
 		result = json.loads (http1_body (response))
-		assert result["streaming"] == (not _events ())
+		assert (result["streaming"], result["body"]) == (True, False)
 		assert (result["length"], result["checksum"]) == (
 			len (UPLOAD_CHUNK) * 2, CHECKSUM_FORMAT.format (zlib.crc32 (UPLOAD_CHUNK * 2))
 		)
+
+@pytest.fixture (scope="class")
+def http1_kept_server ():
+	"""The server without HTTP/2, that keeps its connections."""
+	process = start (
+		["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP1_ARGUMENT], env=KEEP_ALIVE_ENVIRONMENT
+	)
+
+	try:
+		assert wait_listening (process, HTTP1_PORT), output (process)
+
+		yield process
+
+	finally:
+		stop (process)
+
+class TestBodyByPiecesKeptHttp1:
+
+	def test_a_connection_is_kept_after_its_whole_body (self, http1_kept_server):
+		with closing (http.client.HTTPConnection (SERVER_ADDRESS, HTTP1_PORT, timeout=REQUEST_SECONDS)) as client:
+			client.connect ()
+
+			# it does not connect again when the server closed the connection
+			client.auto_open = 0
+
+			for _ in range (KEPT_REQUESTS):
+				client.request ("POST", UPLOAD_PATH, body=UPLOAD_CHUNK)
+				response = client.getresponse ()
+				result = json.loads (response.read ())
+
+				assert response.status == HTTPStatus.OK, output (http1_kept_server)
+				assert (result["streaming"], result["length"]) == (True, len (UPLOAD_CHUNK))
+
+	# what is left of a body in the connection would be read as the next request
+	def test_a_connection_is_closed_after_a_body_that_was_not_read (self, http1_kept_server):
+		head = f"POST {UPLOAD_IGNORED_PATH} HTTP/1.1\r\nHost: {AUTHORITY}\r\n"
+		length = f"Content-Length: {len (UPLOAD_CHUNK)}\r\n\r\n"
+
+		# it reads until the server closes the connection
+		response = e2e_raw ((head + length).encode ("utf-8") + UPLOAD_CHUNK, HTTP1_PORT)
+
+		assert response.startswith (b"HTTP/1.1 200"), output (http1_kept_server)
+		assert CONNECTION_CLOSE in response.lower ()
 
 class TestHttp2Poll:
 
