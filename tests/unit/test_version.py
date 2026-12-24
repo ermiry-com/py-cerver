@@ -7,8 +7,9 @@ Bugs these tests fixed:
 
 import pytest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
+from cerver import lib
 from cerver.lib import CERVER_MINIMUM_VERSION
 from cerver.lib import CerverLibraryError
 from cerver.lib import lib_check_version
@@ -26,6 +27,7 @@ from cerver.version import version
 pytestmark = [pytest.mark.unit]
 
 LIBRARY_PATH = "/opt/libcerver.so"
+CONFIGURED_PATH = "/srv/libcerver.so"
 
 # in the order of the versions, that is not the one of their texts
 ORDERED_VERSIONS = [
@@ -94,3 +96,35 @@ class TestLibraryVersion:
 	def test_library_without_its_version (self):
 		with pytest.raises (CerverLibraryError, match=f"needs cerver {CERVER_MINIMUM_VERSION} or newer.*is older$"):
 			lib_check_version (SimpleNamespace (), LIBRARY_PATH)
+
+class TestLibraryLoad:
+
+	def _load (self, libraries):
+		def open_library (path):
+			if (path not in libraries):
+				raise OSError ("cannot open shared object file")
+
+			return library_with_version (libraries[path])
+
+		with patch.object (lib, "lib_candidates", return_value=[CONFIGURED_PATH, LIBRARY_PATH]):
+			with patch.object (lib.ctypes, "CDLL", side_effect=open_library):
+				return lib.lib_load ()
+
+	def test_first_path (self):
+		library = self._load ({CONFIGURED_PATH: CERVER_MINIMUM_VERSION, LIBRARY_PATH: "3.0"})
+
+		assert library.cerver_version_get () == CERVER_MINIMUM_VERSION.encode ("utf-8")
+
+	def test_old_library_does_not_try_the_next_path (self):
+		with pytest.raises (CerverLibraryError, match=f"the one in {CONFIGURED_PATH} is 2.0b-88$"):
+			self._load ({CONFIGURED_PATH: "2.0b-88", LIBRARY_PATH: CERVER_MINIMUM_VERSION})
+
+	def test_old_library_after_a_path_that_failed (self):
+		message = f"the one in {LIBRARY_PATH} is 2.0b-88; {CONFIGURED_PATH}: cannot open"
+
+		with pytest.raises (CerverLibraryError, match=message):
+			self._load ({LIBRARY_PATH: "2.0b-88"})
+
+	def test_without_a_library (self):
+		with pytest.raises (CerverLibraryError, match="Failed to load libcerver"):
+			self._load ({})

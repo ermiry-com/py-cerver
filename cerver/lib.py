@@ -105,7 +105,7 @@ def lib_check_version (library: Any, path: str) -> None:
 		raise CerverLibraryError (f"{needed}, the one in {path} is {version.decode (TEXT_ENCODING)}")
 
 def lib_load () -> ctypes.CDLL:
-	"""Loads libcerver from the first path that works.
+	"""Loads libcerver from the first path that has it, an old one there is an error and the next paths are not tried.
 
 	Returns:
 		The loaded library.
@@ -124,6 +124,9 @@ def lib_load () -> ctypes.CDLL:
 
 		except OSError as error:
 			errors.append (f"{candidate}: {error}")
+
+		except CerverLibraryError as error:
+			raise CerverLibraryError ("; ".join ([str (error), *errors])) from error
 
 	if (library is None):
 		raise CerverLibraryError (
