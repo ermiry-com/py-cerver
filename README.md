@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.1.11 | 2.0b-89 or newer | 3.10 to 3.14 |
 | 1.1.10 | 2.0b-84 or newer | 3.10 to 3.14 |
 | 1.1.9 | 2.0b-83 or newer | 3.10 to 3.14 |
 | 1.1.8 | 2.0b-82 or newer | 3.10 to 3.14 |
@@ -19,7 +20,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 | 1.1 | 2.0b-72 or newer | 3.10 to 3.14 |
 | 1.0 | 2.0b-64 or newer | 3.10 to 3.14 |
 
-PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, and then from the paths of the system linker. The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
+PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, and then from the paths of the system linker. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.1.11). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
 
 ## Installation
 

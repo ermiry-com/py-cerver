@@ -6,7 +6,15 @@ Bugs these tests fixed:
 """
 
 import pytest
+from types import SimpleNamespace
+from unittest.mock import Mock
 
+from cerver.lib import CERVER_MINIMUM_VERSION
+from cerver.lib import CerverLibraryError
+from cerver.lib import lib_check_version
+from cerver.lib import lib_version_key
+
+from cerver.version import cerver_version_get
 from cerver.version import cerver_version_print_full
 from cerver.version import cerver_version_print_version_id
 from cerver.version import cerver_version_print_version_name
@@ -16,6 +24,17 @@ from cerver.version import pycerver_version_print_version_name
 from cerver.version import version
 
 pytestmark = [pytest.mark.unit]
+
+LIBRARY_PATH = "/opt/libcerver.so"
+
+# in the order of the versions, that is not the one of their texts
+ORDERED_VERSIONS = [
+	"1.9.9", "1.9.10", "2.0b-9", "2.0b-88", "2.0b-89", "2.0b-100", "2.0", "2.0.1", "2.0.10",
+	"2.1b-1", "2.1b-37", "2.1", "3.0b-1", "10.0"
+]
+
+def library_with_version (version: str) -> SimpleNamespace:
+	return SimpleNamespace (cerver_version_get=Mock (return_value=version.encode ("utf-8")))
 
 class TestVersion:
 
@@ -33,3 +52,35 @@ class TestVersion:
 	])
 	def test_print (self, version_print):
 		version_print ()
+
+class TestLibraryVersion:
+
+	def test_loaded_library (self):
+		assert lib_version_key (cerver_version_get ().decode ("utf-8")) >= lib_version_key (CERVER_MINIMUM_VERSION)
+		assert version["cerver"] == CERVER_MINIMUM_VERSION
+
+	def test_order_of_the_versions (self):
+		keys = [lib_version_key (value) for value in ORDERED_VERSIONS]
+
+		assert len (set (keys)) == len (keys)
+		assert sorted (keys) == keys
+
+	@pytest.mark.parametrize ("value", ["", "2", "2.0b", "2.0b-", "2.0b-89 ", "2.0-rc1", "v2.0"])
+	def test_value_that_is_not_a_version (self, value):
+		with pytest.raises (ValueError):
+			lib_version_key (value)
+
+	@pytest.mark.parametrize ("value", ORDERED_VERSIONS)
+	def test_oldest_library (self, value):
+		library = library_with_version (value)
+
+		if (ORDERED_VERSIONS.index (value) < ORDERED_VERSIONS.index (CERVER_MINIMUM_VERSION)):
+			with pytest.raises (CerverLibraryError, match=f"needs cerver {CERVER_MINIMUM_VERSION} or newer.*is {value}$"):
+				lib_check_version (library, LIBRARY_PATH)
+
+		else:
+			lib_check_version (library, LIBRARY_PATH)
+
+	def test_library_without_its_version (self):
+		with pytest.raises (CerverLibraryError, match=f"needs cerver {CERVER_MINIMUM_VERSION} or newer.*is older$"):
+			lib_check_version (SimpleNamespace (), LIBRARY_PATH)
