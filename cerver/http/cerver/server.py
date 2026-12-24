@@ -130,6 +130,9 @@ http_cerver_static_path_add = lib_function (
 	"http_cerver_static_path_add", [c_void_p, c_char_p], c_void_p,
 	"""Adds a directory whose files are served when no endpoint matches.
 
+	A file whose path is the one of an endpoint, for the method of the request, is not served; to protect a file
+	with all of its names, set the authentication of every static path that has it (http_static_path_set_auth ()).
+
 	Args:
 		http_cerver: The HttpCerver.
 		static_path: The directory, as bytes.
