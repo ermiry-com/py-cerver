@@ -53,7 +53,6 @@ UPLOAD_PATH = "/api/h2/upload"
 UPLOAD_ERROR_PATH = "/api/h2/upload/error"
 TRAILERS_PATH = "/api/h2/trailers"
 LARGE_PATH = "/api/h2/large"
-SOCKET_PATH = "/ws/echo"
 STATS_PATH = "/api/h2/stats"
 MISSING_PATH = "/api/h2/missing"
 
@@ -91,7 +90,6 @@ MAX_CONCURRENT_STREAMS = 32
 STATUS_OK = b"200"
 STATUS_NOT_FOUND = b"404"
 STATUS_TOO_LARGE = b"413"
-STATUS_NOT_IMPLEMENTED = b"501"
 
 # the pieces and the trailers of e2e/http2.py
 STREAM_PIECES = [b"first piece\n", b"second piece\n", b"last piece\n"]
@@ -223,19 +221,6 @@ class Http2Client:
 
 		self._flush ()
 
-	def web_socket (self, path: str) -> int:
-		"""Asks for a WebSocket over a stream (RFC 8441), also when the cerver did not announce them."""
-		stream_id = self.connection.get_next_available_stream_id ()
-
-		self.connection.send_headers (stream_id, [
-			(":method", "CONNECT"), (":protocol", "websocket"), (":scheme", SCHEME), (":authority", AUTHORITY),
-			(":path", path), ("sec-websocket-version", "13")
-		])
-		self._flush ()
-		self.responses[stream_id] = Http2Response ()
-
-		return stream_id
-
 	def reset (self, stream_id: int) -> None:
 		"""Leaves a stream before its end."""
 		self.connection.reset_stream (stream_id)
@@ -365,24 +350,13 @@ class TestHttp2:
 
 		assert client.settings.get (h2.settings.SettingCodes.MAX_CONCURRENT_STREAMS) == MAX_CONCURRENT_STREAMS
 
-	def test_only_the_threads_announce_web_sockets (self, http2_server):
+	def test_the_two_models_announce_web_sockets (self, http2_server):
 		client = Http2Client (HTTP2_PORT)
 		client.request ("GET", HELLO_PATH)
 		client.wait ()
 		client.close ()
 
-		assert bool (client.settings.get (h2.settings.SettingCodes.ENABLE_CONNECT_PROTOCOL)) == (not _events ())
-
-	def test_an_event_loop_answers_501_to_a_web_socket (self, http2_server):
-		if (not _events ()):
-			pytest.skip ("the threads of a cerver open it, test_echo_over_a_stream checks it")
-
-		client = Http2Client (HTTP2_PORT)
-		stream_id = client.web_socket (SOCKET_PATH)
-		response = client.wait ()[stream_id]
-		client.close ()
-
-		assert response.status == STATUS_NOT_IMPLEMENTED, output (http2_server)
+		assert client.settings.get (h2.settings.SettingCodes.ENABLE_CONNECT_PROTOCOL) == 1
 
 	def test_a_body_over_the_buffered_size (self, http2_server):
 		client = Http2Client (HTTP2_PORT)
