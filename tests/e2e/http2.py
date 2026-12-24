@@ -10,6 +10,9 @@ HTTP/1.1:
 - GET /api/h2/upload/error answers the last error of a body that was read by pieces
 - GET /api/h2/trailers streams its body in pieces and ends it with trailers
 - GET /api/h2/large answers a body that does not fit in the output of its stream (cerver 2.1b-32)
+- GET /api/h2/priority/later is the least urgent response (cerver 2.1b-33)
+- GET /api/h2/priority/endpoint, /api/h2/priority/group/item and /api/h2/priority/response are the most urgent ones,
+  each one with its own way to set it
 - GET /api/h2/stats answers the stats of HTTP/2 of the cerver, and how many times the handler of the upload ran
 - GET /api/h2/moved is a redirect to /api/h2/hello
 - GET /api/h2/loop is a redirect to itself
@@ -33,6 +36,8 @@ from cerver.http import HTTP_CONTENT_TYPE_TXT, HTTP_STATUS_FOUND, HTTP_STATUS_OK
 from cerver.http import http_cerver_get, http_cerver_group_create, http_cerver_set_not_found_handler
 from cerver.http import http_cerver_set_http2, http_cerver_set_http2_settings
 from cerver.http import http2_settings, http2_stats
+from cerver.http import HTTP2_PRIORITY_URGENCIES
+from cerver.http import http_group_set_priority
 from cerver.http import http_request_body_is_streaming
 from cerver.http import http_request_body_stream
 from cerver.http import http_request_get_body
@@ -45,6 +50,9 @@ from cerver.http import http_response_header_add_with_name, http_response_set_st
 from cerver.http import http_response_stream_begin, http_response_stream_end_with_trailers
 from cerver.http import http_response_stream_write
 from cerver.http import http_response_compile, http_response_send
+from cerver.http import http_response_add_content_length_header
+from cerver.http import http_response_set_data_ref
+from cerver.http import http_response_set_priority
 from cerver.http import http_send_response
 from cerver.http import websockets as ws
 from cerver.http.decorators import HttpGroup
@@ -58,7 +66,9 @@ from handler import handler_type
 from handler import keep_alive_configure
 
 HTTP2_NAME = b"pycerver-http2"
-HTTP2_THREADS = 4
+
+# a connection uses at most a half of them, and a test needs three requests at once
+HTTP2_THREADS = 8
 HTTP2_CONNECTION_QUEUE = 16
 
 # the argument of the server with HTTP/2
@@ -75,6 +85,12 @@ HTTP2_MAX_BUFFERED_SIZE = 1 << 18
 HTTP2_MAX_STREAM_OUTPUT = 1 << 14
 
 LARGE_TEXT = "x" * (1 << 20)
+
+# the body of the responses with a priority, that fits in the output of a stream
+PRIORITY_TEXT = b"y" * (1 << 13)
+
+URGENCY_FIRST = 0
+URGENCY_LAST = HTTP2_PRIORITY_URGENCIES - 1
 
 STREAM_PIECES = [b"first piece\n", b"second piece\n", b"last piece\n"]
 
@@ -130,6 +146,41 @@ def _moved (http_receive, location: bytes) -> None:
 	http_response_compile (response)
 	http_response_send (response, http_receive)
 	http_response_return (response)
+
+def _priority_send (http_receive, urgency: int | None = None) -> None:
+	"""A small response, with its own priority or with the one of its endpoint."""
+	response = http_response_get ()
+	http_response_set_status (response, HTTP_STATUS_OK)
+	http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_TXT)
+	http_response_add_content_length_header (response, len (PRIORITY_TEXT))
+	http_response_set_data_ref (response, PRIORITY_TEXT, len (PRIORITY_TEXT))
+	if (urgency is not None):
+		http_response_set_priority (response, urgency, False)
+
+	http_response_compile (response)
+	http_response_send (response, http_receive)
+	http_response_return (response)
+
+def _priority_routes (group: HttpGroup) -> None:
+	@group.get ("later", urgency=URGENCY_LAST)
+	def later_handler (http_receive, request):
+		_priority_send (http_receive)
+
+	@group.get ("endpoint", urgency=URGENCY_FIRST)
+	def endpoint_handler (http_receive, request):
+		_priority_send (http_receive)
+
+	# the one of the response is used before the one of its endpoint
+	@group.get ("response", urgency=URGENCY_LAST)
+	def response_handler (http_receive, request):
+		_priority_send (http_receive, URGENCY_FIRST)
+
+	urgent = group.subgroup ("group")
+	http_group_set_priority (urgent.group, URGENCY_FIRST, False)
+
+	@urgent.get ("item")
+	def item_handler (http_receive, request):
+		_priority_send (http_receive)
 
 def _socket_message (web_socket, opcode, data) -> None:
 	ws.http_web_socket_send (web_socket, opcode, data, len (data))
@@ -207,6 +258,8 @@ def _routes (http_cerver: c_void_p) -> None:
 	@group.get ("loop")
 	def loop_handler (http_receive, request):
 		_moved (http_receive, LOOP_LOCATION)
+
+	_priority_routes (group.subgroup ("priority"))
 
 	sockets = http_cerver_group_create (http_cerver, b"ws")
 	ws.http_group_web_socket_add (sockets, b"echo", ws.web_socket_handlers (on_message=_socket_message))

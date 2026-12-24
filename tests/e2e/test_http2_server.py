@@ -11,6 +11,7 @@ import socket
 import time
 import pytest
 import zlib
+from contextlib import closing
 from pathlib import Path
 
 import h2.config
@@ -20,6 +21,12 @@ import h2.settings
 
 from cerver.http import HTTP_PROTOCOL_VERSION_1_1
 from cerver.http import HTTP_PROTOCOL_VERSION_2
+from cerver.http import HTTP2_FRAME_HEADER_SIZE
+from cerver.http import HTTP2_FRAME_TYPE_GOAWAY
+from cerver.http import HTTP2_STREAM_ID_MAX
+from cerver.http import HTTP2_WINDOW_DEFAULT_SIZE
+from cerver.http import http2_frame_header_parse
+from cerver.http import http2_frame_word_read
 
 from e2e.conftest import SERVER_ADDRESS, REQUEST_SECONDS, RESPONSE_SIZE
 from e2e.conftest import e2e_raw, output, port_is_open, start, stop, wait_listening
@@ -53,6 +60,10 @@ UPLOAD_PATH = "/api/h2/upload"
 UPLOAD_ERROR_PATH = "/api/h2/upload/error"
 TRAILERS_PATH = "/api/h2/trailers"
 LARGE_PATH = "/api/h2/large"
+LATER_PATH = "/api/h2/priority/later"
+ENDPOINT_PATH = "/api/h2/priority/endpoint"
+GROUP_PATH = "/api/h2/priority/group/item"
+RESPONSE_PATH = "/api/h2/priority/response"
 STATS_PATH = "/api/h2/stats"
 MISSING_PATH = "/api/h2/missing"
 
@@ -80,6 +91,16 @@ UPLOAD_CHUNK = b"0123456789abcdef" * (1 << 10)
 # the tries to read the error of a client that left, and the seconds between them
 ERROR_TRIES = 40
 ERROR_WAIT_SECONDS = 0.1
+
+# the priority header of a response with the most urgent one
+PRIORITY_HEADER = b"priority"
+PRIORITY_VALUE = b"u=0, i=?0"
+
+# the seconds for the two responses to wait for the window of their connection
+PRIORITY_WAIT_SECONDS = 0.25
+
+# the first GOAWAY of a connection that ends has the largest stream, the last one the last stream that was taken
+GOAWAY_LAST_STREAMS = [HTTP2_STREAM_ID_MAX, 1]
 
 # the streams sent at once in one connection
 CONCURRENT_STREAMS = 8
@@ -124,6 +145,9 @@ class Http2Client:
 		)
 		self.responses = {}
 		self.settings = {}
+
+		# False keeps closed the windows of what is read
+		self.acknowledges = True
 
 		self.connection.initiate_connection ()
 		self._flush ()
@@ -194,7 +218,8 @@ class Http2Client:
 
 		elif (isinstance (event, h2.events.DataReceived)):
 			response.body += event.data
-			self.connection.acknowledge_received_data (event.flow_controlled_length, event.stream_id)
+			if (self.acknowledges):
+				self.connection.acknowledge_received_data (event.flow_controlled_length, event.stream_id)
 
 		elif (isinstance (event, h2.events.TrailersReceived)):
 			response.trailers = dict (event.headers)
@@ -220,6 +245,26 @@ class Http2Client:
 			self._event (event)
 
 		self._flush ()
+
+	def receive_until (self, condition) -> None:
+		"""Reads until a condition of the responses."""
+		while (not condition ()):
+			self._receive ()
+
+	def window (self, size: int, stream_id: int | None = None) -> None:
+		"""Opens the window of a stream, or the one of the connection."""
+		self.connection.increment_flow_control_window (size, stream_id)
+		self._flush ()
+
+	def rest (self) -> bytes:
+		"""Reads the bytes that are left without h2, that takes nothing after a GOAWAY."""
+		pieces = []
+		piece = self.socket.recv (RESPONSE_SIZE)
+		while (piece):
+			pieces.append (piece)
+			piece = self.socket.recv (RESPONSE_SIZE)
+
+		return b"".join (pieces)
 
 	def reset (self, stream_id: int) -> None:
 		"""Leaves a stream before its end."""
@@ -291,6 +336,20 @@ def uploads_wait (expected: int) -> bool:
 		time.sleep (ERROR_WAIT_SECONDS)
 
 	return False
+
+def goaway_streams (data: bytes) -> list:
+	"""The last stream of each GOAWAY frame."""
+	streams = []
+
+	while (data):
+		frame = http2_frame_header_parse (data[:HTTP2_FRAME_HEADER_SIZE])
+		payload = data[HTTP2_FRAME_HEADER_SIZE:HTTP2_FRAME_HEADER_SIZE + frame.length]
+		if (frame.type == HTTP2_FRAME_TYPE_GOAWAY):
+			streams.append (http2_frame_word_read (payload))
+
+		data = data[HTTP2_FRAME_HEADER_SIZE + frame.length:]
+
+	return streams
 
 @pytest.fixture (scope="module")
 def http2_server ():
@@ -427,6 +486,58 @@ class TestHttp2:
 		assert current["n_streams"] >= 1
 		assert current["n_connection_errors"] == 0
 		assert current["n_abuse_connections"] == 0
+
+class TestPriority:
+
+	# the less urgent one is asked first: without the priorities it would also be sent first
+	@pytest.mark.parametrize ("path", [ENDPOINT_PATH, GROUP_PATH, RESPONSE_PATH])
+	def test_the_most_urgent_response_is_sent_first (self, http2_server, path):
+		# a client that stays open with a response to read keeps the server in its drain
+		with closing (Http2Client (HTTP2_PORT)) as client:
+			client.acknowledges = False
+
+			# a large response takes the whole window of the connection, and the one of its stream
+			large = client.responses[client.request ("GET", LARGE_PATH)]
+			client.receive_until (lambda: len (large.body) == HTTP2_WINDOW_DEFAULT_SIZE)
+
+			later = client.responses[client.request ("GET", LATER_PATH)]
+			client.receive_until (lambda: later.status)
+			urgent = client.responses[client.request ("GET", path)]
+			client.receive_until (lambda: urgent.status)
+			time.sleep (PRIORITY_WAIT_SECONDS)
+
+			# there is only room for one of them
+			size = int (urgent.headers[b"content-length"])
+			client.window (size)
+			client.receive_until (lambda: len (later.body) + len (urgent.body) == size)
+			assert (len (later.body), len (urgent.body)) == (0, size), output (http2_server)
+
+			client.window (size)
+			client.receive_until (lambda: later.ended and urgent.ended)
+			assert len (later.body) == size
+
+	def test_the_priority_of_a_response_is_its_header (self, http2_server):
+		assert http2_request ("GET", RESPONSE_PATH).headers[PRIORITY_HEADER] == PRIORITY_VALUE, output (http2_server)
+		assert PRIORITY_HEADER not in http2_request ("GET", ENDPOINT_PATH).headers
+
+class TestGoaway:
+
+	def test_a_cerver_that_stops_sends_two (self):
+		process = start (["python3", "-u", str (HTTP2_SCRIPT), str (HTTP1_PORT), HTTP2_ARGUMENT])
+
+		try:
+			assert wait_listening (process, HTTP1_PORT), output (process)
+
+			client = Http2Client (HTTP1_PORT)
+			client.request ("GET", HELLO_PATH)
+			client.wait ()
+
+		finally:
+			code = stop (process)
+
+		with closing (client.socket):
+			assert code == 0, output (process)
+			assert goaway_streams (client.rest ()) == GOAWAY_LAST_STREAMS, output (process)
 
 class TestBodyByPieces:
 
