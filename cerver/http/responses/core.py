@@ -2,7 +2,7 @@
 
 import json
 
-from ctypes import POINTER, byref, c_void_p, c_char_p, c_size_t, c_uint, c_uint8, string_at
+from ctypes import POINTER, byref, c_void_p, c_bool, c_char_p, c_size_t, c_uint, c_uint8, string_at
 
 from ...lib import lib_function, lib_c_string
 from ...lib import LibOwnedPointer
@@ -30,6 +30,7 @@ __all__ = [
 	"http_response_add_whitelist_cors_header", "http_response_add_whitelist_cors_header_from_origin",
 	"http_response_add_whitelist_cors_header_from_request",
 	"http_response_add_cors_allow_credentials_header", "http_response_add_cors_allow_methods_header",
+	"http_response_set_priority",
 	"http_response_set_data", "http_response_set_data_ref", "http_response_create",
 	"http_response_compile_header", "http_response_compile", "http_response_print",
 	"http_response_send", "http_response_send_split", "http_response_create_and_send",
@@ -475,6 +476,23 @@ http_response_add_cors_allow_methods_header = lib_function (
 
 	Returns:
 		0 on success, 1 on error.
+	"""
+)
+
+http_response_set_priority = lib_function (
+	"http_response_set_priority", [c_void_p, c_uint8, c_bool], c_uint8,
+	"""Sets the priority of a response with its priority header (RFC 9218, cerver 2.1b-33).
+
+	In a connection of HTTP/2 it is used instead of the one of its endpoint and the one that the client asked for. A
+	proxy in front of the cerver can also use it. A response with http_response_set_header () does not send it.
+
+	Args:
+		response: The HttpResponse.
+		urgency: The urgency, from 0, the most urgent one, to 7.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
+
+	Returns:
+		0 on success, 1 for a NULL response or an urgency out of its range.
 	"""
 )
 

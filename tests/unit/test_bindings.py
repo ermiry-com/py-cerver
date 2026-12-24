@@ -68,7 +68,8 @@ INCLUDED_HEADERS = (
 	"http/security/auth.h", "http/security/origin.h", "http/security/proxy.h",
 	"http/jwt/alg.h", "http/parser/parser.h",
 	"http/http2/frame.h", "http/http2/headers.h", "http/http2/hpack.h",
-	"http/http2/http2.h", "http/http2/huffman.h", "http/http2/stream.h",
+	"http/http2/http2.h", "http/http2/huffman.h", "http/http2/priority.h", "http/http2/scheduler.h",
+	"http/http2/stream.h",
 	"http/websockets/client.h", "http/websockets/registry.h", "http/websockets/settings.h",
 	"http/websockets/websocket.h",
 	"game/game.h", "game/lobby.h", "game/player.h", "game/score.h", "game/types.h",
@@ -88,7 +89,16 @@ EXCLUDED = {
 	"http2_frame_parser_end": "the parser of the frames of a connection, that cerver runs in its connections",
 	"http2_frame_parser_execute": "the parser of the frames of a connection, that cerver runs in its connections",
 	"http2_response_head_encode": "takes the HttpHeaders of a response, a struct that is not mirrored",
-	"http2_response_trailers_encode": "takes the HttpHeaders of a response, a struct that is not mirrored"
+	"http2_response_trailers_encode": "takes the HttpHeaders of a response, a struct that is not mirrored",
+	"http2_priority_init": "the value of a priority header, that cerver reads and writes",
+	"http2_priority_parse": "the value of a priority header, that cerver reads and writes",
+	"http2_priority_write": "the value of a priority header, that cerver reads and writes",
+	"http2_scheduler_init": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_add": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_remove": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_update": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_next": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_served": "the order of the streams of a connection, that cerver keeps"
 }
 
 # a C type of 1, 2, 4 or 8 bytes by its name, after the qualifiers are removed

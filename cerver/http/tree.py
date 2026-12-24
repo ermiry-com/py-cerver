@@ -24,6 +24,7 @@ __all__ = [
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
 	"http_group_set_max_body_size", "http_group_set_body_streaming", "http_group_set_cors", "http_group_set_etag",
+	"http_group_set_priority",
 	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener",
 	"http_group_add_before", "http_group_add_after",
 	"http_endpoint_get_path", "http_endpoint_get_method",
@@ -31,6 +32,7 @@ __all__ = [
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
 	"http_endpoint_set_authentication_with_body", "http_endpoint_set_custom_data",
 	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_body_streaming",
+	"http_endpoint_set_priority",
 	"http_endpoint_set_cors",
 	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool",
 	"http_endpoint_add_before", "http_endpoint_add_after",
@@ -326,6 +328,19 @@ http_group_set_body_streaming = lib_function (
 	"""
 )
 
+http_group_set_priority = lib_function (
+	"http_group_set_priority", [c_void_p, c_uint8, c_bool], None,
+	"""Sets the priority that the endpoints of a group inherit, like http_endpoint_set_priority ().
+
+	It is used in the connections of HTTP/2 (RFC 9218, cerver 2.1b-33).
+
+	Args:
+		group: The HttpGroup.
+		urgency: The urgency, from 0, the most urgent one, to 7; another value is not set.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
+	"""
+)
+
 http_group_set_cors = lib_function (
 	"http_group_set_cors", [c_void_p, c_bool], None,
 	"""Adds Access-Control-Allow-Origin (from the whitelist) to the responses of the endpoints of a group.
@@ -548,6 +563,20 @@ http_endpoint_set_body_streaming = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		streaming: True to read the body by pieces.
+	"""
+)
+
+http_endpoint_set_priority = lib_function (
+	"http_endpoint_set_priority", [c_void_p, c_uint8, c_bool], None,
+	"""Sets the priority of the responses of an endpoint in a connection of HTTP/2 (RFC 9218, cerver 2.1b-33).
+
+	It is used instead of the one that the client asked for, and http_response_set_priority () changes it in one
+	response.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		urgency: The urgency, from 0, the most urgent one, to 7; another value is not set.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
 	"""
 )
 

@@ -34,8 +34,10 @@ from cerver.http import http_response_header_value
 from cerver.http import http_response_header_set_with_name, http_response_header_add_with_name
 from cerver.http import http_response_header_remove_with_name, http_response_header_count_with_name
 from cerver.http import http_response_header_value_with_name
+from cerver.http import HTTP2_PRIORITY_URGENCIES
 from cerver.http import http_response_set_data
 from cerver.http import http_response_set_header
+from cerver.http import http_response_set_priority
 from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
@@ -253,6 +255,21 @@ class TestResponseHeaders:
 		# it frees the one before
 		setter (response, kind (libc_malloc (OWNED_SIZE)), OWNED_SIZE)
 		setter (response, None, 0)
+
+	@pytest.mark.parametrize ("urgency, incremental, value", [
+		(0, False, b"u=0, i=?0"), (HTTP2_PRIORITY_URGENCIES - 1, True, b"u=7, i")
+	])
+	def test_priority (self, response, urgency, incremental, value):
+		assert http_response_set_priority (response, 1, not incremental) == 0
+		assert http_response_set_priority (response, urgency, incremental) == 0
+
+		assert http_response_header_count_with_name (response, b"priority") == 1
+		assert http_response_header_value_with_name (response, b"priority") == value
+
+	def test_priority_out_of_its_range (self, response):
+		assert http_response_set_priority (response, HTTP2_PRIORITY_URGENCIES, False) == 1
+		assert http_response_set_priority (None, 0, False) == 1
+		assert http_response_header_count_with_name (response, b"priority") == 0
 
 	def test_with_name (self, response):
 		assert http_response_header_add_with_name (response, b"X-Trace", b"one") == 0

@@ -9,6 +9,9 @@ HTTP/2 does not start. The requests of a connection use at most a half of the th
 event loop a response waits in memory for its client: a send that returned does not mean that the client has it. Only
 CERVER_HANDLER_TYPE_THREADS opens WebSockets over a stream, an event loop answers them with 501.
 
+The responses of a connection leave in the order of their priorities (RFC 9218, since cerver 2.1b-33): the one of the
+response, http_response_set_priority (), then the one of its endpoint, and then the one that the client asked for.
+
 The body of a request is kept whole in memory before its handler runs, up to the max body size of its endpoint and
 the max_buffered_size of the settings (a larger one is answered with 413), unless its endpoint reads it by pieces
 (http_endpoint_set_body_streaming ()).
@@ -48,7 +51,8 @@ HTTP2_DEFAULT_ABUSE_WINDOW = 32
 # the streams that a client can reset in a window (the rapid reset attack): 2^9
 HTTP2_DEFAULT_MAX_RESETS = 512
 
-# the control frames (PING, SETTINGS, PRIORITY, empty ones) that a client can send in a window: 2^11
+# the control frames that a client can send in a window: PING, SETTINGS, PRIORITY, PRIORITY_UPDATE, the empty and
+# unknown ones, and the WINDOW_UPDATE that no DATA explains: 2^11
 HTTP2_DEFAULT_MAX_CONTROL_FRAMES = 2048
 
 # the bytes of the requests that a connection keeps in memory: 2^25
@@ -85,7 +89,8 @@ class Http2Settings (Structure):
 		max_stream_output: The bytes of a response that wait in its stream for its client before its handler waits,
 			only in the event loops (cerver 2.1b-32).
 		max_output: The bytes of all the responses that wait in a connection before their handlers wait, only in the
-			event loops (cerver 2.1b-32).
+			event loops (cerver 2.1b-32); the ones of the less urgent responses do not count for a more urgent one, up
+			to twice this size (cerver 2.1b-33).
 		goaway_timeout: The most milliseconds that a connection that ends without an error still takes streams after
 			its first GOAWAY, less when its client answers the PING that follows it; 0 sends only the last GOAWAY,
 			like a cerver that drains with CERVER_DRAIN_POLICY_REJECT (cerver 2.1b-33).
