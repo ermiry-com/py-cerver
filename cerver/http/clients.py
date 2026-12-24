@@ -6,6 +6,7 @@ once; a request and its response belong to the thread that uses them.
 """
 
 from ctypes import POINTER
+from ctypes import c_bool
 from ctypes import c_void_p, c_char_p, c_int, c_uint, c_uint8, c_size_t
 from ctypes import byref, string_at
 from typing import Any, TypeAlias
@@ -37,6 +38,7 @@ __all__ = [
 	"http_request_client_set_timeouts", "http_request_client_set_redirects",
 	"http_request_client_set_max_body_size", "http_request_client_set_http2",
 	"http_request_client_set_pool", "http_request_client_set_tls",
+	"http_request_client_set_unclean_close",
 	"http_request_client_request_create", "http_request_client_request_delete",
 	"http_request_client_request_add_header", "http_request_client_request_set_body",
 	"http_request_client_send",
@@ -172,6 +174,22 @@ http_request_client_set_tls = lib_function (
 
 	Returns:
 		0 when the client uses them, 1 on error.
+	"""
+)
+
+http_request_client_set_unclean_close = lib_function (
+	"http_request_client_set_unclean_close", [c_void_p, c_bool], None,
+	"""Sets whether a client takes as complete a response that ends with a connection of TLS that its server closed
+	without a close_notify, since cerver 2.1b-35.
+
+	Only the body of a response without Content-Length nor chunks ends with its connection. With TLS the close_notify
+	tells that the server sent all of it: without one nothing tells that the body is whole. Some servers never send it.
+	It is set before the client sends its requests.
+
+	Args:
+		client: The HttpRequestClient.
+		tolerated: True takes the response as complete, False, the default, fails the request with
+			HTTP_REQUEST_CLIENT_ERROR_RECEIVE.
 	"""
 )
 
