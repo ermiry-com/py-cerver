@@ -199,6 +199,8 @@ http_route_set_decode_data = lib_function (
 	"http_route_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how a bearer route creates the decoded data of the JWT.
 
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
+
 	Args:
 		route: The HttpRoute.
 		decode_data: An HttpDecodeData kept by the caller.

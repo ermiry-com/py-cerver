@@ -81,6 +81,8 @@ http_cerver_admin_routes_auth_set_decode_data = lib_function (
 	"http_cerver_admin_routes_auth_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how the bearer admin routes create the decoded data of the JWT.
 
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
+
 	Args:
 		http_cerver: The HttpCerver.
 		decode_data: An HttpDecodeData kept by the caller.
