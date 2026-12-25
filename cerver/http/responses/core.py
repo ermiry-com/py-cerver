@@ -4,6 +4,7 @@ import json
 
 from ctypes import c_void_p, c_char_p, c_size_t, c_uint8
 
+from ...lib import LibOwnedPointer
 from ...lib import lib_function, lib_c_string
 
 from ..content import ContentType, HTTP_CONTENT_TYPE_HTML, HTTP_CONTENT_TYPE_JSON
@@ -73,10 +74,11 @@ http_response_set_status = lib_function (
 )
 
 http_response_set_header = lib_function (
-	"http_response_set_header", [c_void_p, c_void_p, c_size_t], None,
+	"http_response_set_header", [c_void_p, LibOwnedPointer, c_size_t], None,
 	"""Sets a compiled header of a response, replacing the previous one.
 
-	The response owns it from now on and frees it: the bytes of Python can not be used.
+	The response owns it from now on and frees it: the bytes of Python are a
+	ctypes.ArgumentError.
 
 	Args:
 		response: The HttpResponse.
@@ -319,10 +321,10 @@ http_response_add_cors_allow_methods_header = lib_function (
 )
 
 http_response_set_data = lib_function (
-	"http_response_set_data", [c_void_p, c_void_p, c_size_t], None,
+	"http_response_set_data", [c_void_p, LibOwnedPointer, c_size_t], None,
 	"""Sets the body of a response, that owns it from now on and frees it, replacing the previous one.
 
-	It is not copied: the bytes of Python can not be used, the process ends when the response frees them.
+	It is not copied: the bytes of Python, that the response can not free, are a ctypes.ArgumentError.
 	http_response_set_data_ref () takes them, and http_response_create () copies them.
 
 	Args:
