@@ -89,6 +89,8 @@ game_type_set_on_lobby_leave = lib_function (
 	"""Sets the action that runs when a player leaves a lobby, it gets a LobbyPlayer.
 
 	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
+	The player is still in its lobby, so its client can not join another one here: the action of
+	CERVER_EVENT_LOBBY_LEAVE can do it, except when the client is ending.
 
 	Args:
 		game_type: The GameType.

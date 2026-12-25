@@ -386,7 +386,8 @@ lobby_create = lib_function (
 		max_players: The players, 0 takes LOBBY_DEFAULT_MAX_PLAYERS.
 
 	Returns:
-		The Lobby, None on error.
+		The Lobby, None on error, for a client that is in a lobby or for one that is ending. A client without
+		connections is not checked.
 	"""
 )
 
@@ -394,7 +395,7 @@ lobby_join = lib_function (
 	"lobby_join", [c_void_p, c_void_p, c_void_p], c_uint8,
 	"""Creates a player of a client in a lobby.
 
-	A full lobby, a lobby in game, a lobby that ended, or a client that already is in it fail.
+	A full lobby, a lobby in game, a lobby that ended, a client that already is in a lobby, or one that is ending fail.
 
 	Args:
 		cerver: The Cerver.
