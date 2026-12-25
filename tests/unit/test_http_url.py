@@ -15,6 +15,7 @@ from cerver.http import http_url_scheme_to_string
 from cerver.http import url_authority
 from cerver.http import url_parse
 from cerver.http import HTTP_URL_HOST_SIZE
+from cerver.http import HTTP_URL_TARGET_SIZE
 from cerver.http import HTTP_URL_SCHEME_HTTP, HTTP_URL_SCHEME_HTTPS, HTTP_URL_SCHEME_WS, HTTP_URL_SCHEME_WSS
 
 pytestmark = [pytest.mark.unit]
@@ -61,6 +62,14 @@ class TestUrlParse:
 	])
 	def test_invalid (self, text):
 		assert url_parse (text) is None
+
+	# cerver 2.1b-37: the / that goes before a query without a path also has to fit, with the NUL of the target
+	def test_longest_query_without_a_path (self):
+		query = "?" + ("q" * (HTTP_URL_TARGET_SIZE - 3))
+
+		assert url_parse (f"http://a.com{query}").target == f"/{query}".encode ("utf-8")
+		assert url_parse (f"http://a.com{query}q") is None
+		assert url_parse (f"http://a.com{query}qq") is None
 
 	def test_scheme_names (self):
 		assert http_url_scheme_to_string (HTTP_URL_SCHEME_WSS) == b"Wss"
