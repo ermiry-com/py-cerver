@@ -38,7 +38,7 @@ from cerver.http import HTTP2_PRIORITY_URGENCIES
 from cerver.http import http_response_set_data
 from cerver.http import http_response_set_header
 from cerver.http import http_response_set_priority
-from cerver.http import http_response_fields, http_response_fields_add
+from cerver.http import http_content_disposition, http_response_fields, http_response_fields_add
 from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
@@ -347,3 +347,14 @@ class TestFields:
 		assert http_response_header_value_with_name (response, b"X-Other", 1) == b"two"
 
 		http_response_delete (response)
+
+class TestContentDisposition:
+
+	@pytest.mark.parametrize ("filename, value", [
+		("a.csv", "attachment; filename=\"a.csv\"; filename*=UTF-8''a.csv"),
+		("año 1.csv", "attachment; filename=\"ano 1.csv\"; filename*=UTF-8''a%C3%B1o%201.csv"),
+		("\"\\\r\n", "attachment; filename=\"____\"; filename*=UTF-8''%22%5C%0D%0A"),
+		("\u5199\u771f", "attachment; filename=\"__\"; filename*=UTF-8''%E5%86%99%E7%9C%9F")
+	])
+	def test_the_two_names (self, filename, value):
+		assert http_content_disposition (filename) == value
