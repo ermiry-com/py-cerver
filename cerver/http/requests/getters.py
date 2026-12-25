@@ -211,7 +211,8 @@ http_request_get_content_type = lib_function (
 		http_request: The request.
 
 	Returns:
-		An HTTP_CONTENT_TYPE_* value.
+		An HTTP_CONTENT_TYPE_* value, HTTP_CONTENT_TYPE_NONE without a Content-Type or with an unknown one. It is
+		compared without case and without its parameters.
 	"""
 )
 
@@ -235,7 +236,7 @@ http_request_content_type_is_json = lib_function (
 		http_request: The request.
 
 	Returns:
-		True for a JSON body.
+		True for a JSON body, in any case and also with parameters, like a charset.
 	"""
 )
 
