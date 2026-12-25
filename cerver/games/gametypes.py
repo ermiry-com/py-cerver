@@ -39,7 +39,7 @@ game_type_create = lib_function (
 	Args:
 		name: Its name, as bytes, required.
 		data: Its data.
-		delete_data: A kept Action that deletes the data, None uses free ().
+		delete_data: A kept Action that deletes the data, an empty Action () uses free (): only for memory of malloc ().
 		start: A kept GameTypeWork that starts a game, or None.
 		end: A kept GameTypeWork that ends a game, or None.
 

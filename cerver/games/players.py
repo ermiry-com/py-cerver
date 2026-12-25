@@ -50,7 +50,7 @@ player_set_data = lib_function (
 	Args:
 		player: The Player.
 		data: The data.
-		data_delete: A kept Action, or None.
+		data_delete: A kept Action, an empty Action () uses free (): only for memory of malloc ().
 	"""
 )
 
