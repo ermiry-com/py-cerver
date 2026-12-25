@@ -3,6 +3,39 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-23 (from 1.2b-22)
+
+1.2b-23 binds cerver 2.1b-37 (its list is in the `incompatibilities.md` of cerver, «2.1b-36» and «2.1b-37»). No name
+of pycerver changes or goes away:
+
+- **`import cerver` checks the version of `libcerver.so`:** with one older than 2.1b-37 it raises `CerverLibraryError`,
+  an `ImportError` with the version that is needed, the one that was found and its path. Before, an older one could be
+  loaded, or failed with an `AttributeError`. Install cerver 2.1b-37 and pycerver 1.2b-23 together.
+- **A multipart request to a route or an endpoint without `HTTP_ROUTE_MODIFIER_MULTI_PART` is answered with a 415,** and
+  its handler does not run, also for a form that only has values, like the one of `curl -F`: declare it with
+  `modifier=HTTP_ROUTE_MODIFIER_MULTI_PART` in its decorator, or with `http_group_set_modifier ()` for all the endpoints
+  of a group. The children of a route do not take its modifier. An endpoint with `body_streaming` also needs it.
+- **A multipart body that ends before its last boundary is a 400,** and its handler does not run.
+- **The type of a request is compared without case and without its parameters:** `http_request_content_type_is_json ()`
+  is `True` for `application/json; charset=utf-8`, and `http_request_get_content_type ()` finds its type.
+- **`http_response_send_file ()` and `http_response_handle_video ()` return 1 for a path that is not a regular file or
+  can not be opened, without a response:** a handler that does not send another one is answered with 500.
+- **`cerver_teardown ()` returns 1 in a thread of a lobby or with the lock of the game cerver,** and waits for the
+  lobbies of a game cerver without a timeout. `lobby_teardown ()` can be called in the actions of a game type, and the
+  players are released with their lobby.
+- **A connection that is taken out of its client** (`client_connection_unregister ()`, `client_connection_remove ()`)
+  **belongs to the caller,** that releases it with `connection_delete ()` before `client_teardown ()`.
+- **A method of `cerver_event_on ()` or `cerver_error_on ()` with `drop_after_trigger=True` runs only once:** it is
+  unregistered before it runs, so it can register another one for the same event.
+- **`client_connect ()` returns 1 with a TCP connection that is not of the client,** when one of them has TLS.
+- **`url_parse ()` returns `None` for a URL without a path whose query does not fit in `HTTP_URL_TARGET_SIZE`** with the
+  `/` that goes before it: the longest one has 2046 bytes with its `?`.
+- `http_request_content_type_is_multi_part ()` compares the type without its parameters, like cerver.
+- **`http_request_get_n_files ()` and `http_request_get_n_values ()` count more than 255 parts:** with an older pycerver
+  or an older cerver, 256 files are returned as 0.
+- **New:** `cerver_version_get ()`, the version of the library that is loaded, and `CERVER_MINIMUM_VERSION` in
+  `cerver.lib`. `PYCERVER_CERVER_VERSION` has the same value.
+
 ## 1.2b-22 (from 1.2b-21)
 
 1.2b-22 binds cerver 2.1b-35: the files of the static paths, the files that are received, the HTTP client and the
