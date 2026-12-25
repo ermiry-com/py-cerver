@@ -139,7 +139,9 @@ tls_settings_set_alpn = lib_function (
 
 tls_settings_set_ca = lib_function (
 	"tls_settings_set_ca", [c_void_p, c_char_p, c_char_p], c_uint8,
-	"""Sets the trusted authorities: a PEM file and / or a folder of certificates by their hash."""
+	"""Sets the trusted authorities: a PEM file and / or a folder of certificates by their hash. To stop trusting
+	one, remove its file and reload the cerver: until then its clients can still connect. The revocation lists (CRL)
+	of the file are not used."""
 )
 
 tls_settings_set_client_verify = lib_function (
