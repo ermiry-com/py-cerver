@@ -3,6 +3,45 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-24 (from 1.2b-23)
+
+1.2b-24 binds cerver 2.1b-38: how the connections and the clients end, and the settings of TLS (its list is in the
+`incompatibilities.md` of cerver, «2.1b-38»). No name of pycerver changes or goes away:
+
+- **`import cerver` needs cerver 2.1b-38 or newer,** with an older one it raises `CerverLibraryError`.
+- **`tls_settings_set_early_data ()` returns 1, and nothing changes, with more than `TLS_EARLY_DATA_MAX_SIZE` (65536)
+  bytes,** and 0 when the value was kept. Before, it returned `None`: check it with `== 0`.
+- **`client_drop ()` and `client_connection_drop ()` can return before the client is deleted:** while the cerver
+  receives from its connections they are asked to end, and the last of their threads deletes it. What the
+  `delete_data` of its data uses must not be released after the call.
+- **`lobby_create ()` returns `None` for a client that is in a lobby,** and with `lobby_join ()`, that returns 1, for a
+  client that is ending. The action of `CERVER_EVENT_LOBBY_LEAVE` can join the client to another lobby, the one of
+  `game_type_set_on_lobby_leave ()` can not.
+- **The actions of `CERVER_EVENT_CLIENT_SUCCESS_AUTH`, `CERVER_EVENT_CLIENT_CONNECTED` and
+  `CERVER_EVENT_CLIENT_NEW_CONNECTION` can end their connection, drop their client or take the connection out of it**
+  (unless they created a lobby with it or joined it to one), in a TCP cerver and without their own thread. The events
+  that follow are not triggered, and a client without more connections is deleted when the actions return: it must not
+  be used after them.
+- **`CERVER_EVENT_CLIENT_DISCONNECTED` is triggered once,** and the client is deleted with its last connection: the
+  `delete_data` of its data can run after the event, and in another thread. It is the same for the admins.
+- `client_remove_connection_with_sock_fd ()` returns `CLIENT_CONNECTIONS_STATUS_ERROR` for a socket that a client
+  with other connections does not have.
+- **The packets that follow an authentication are handled,** in order, by the one that receives from the connection
+  next.
+- A token whose connection has no place in the poll is answered with an error, and `CERVER_EVENT_CLIENT_FAILED_AUTH` or
+  `CERVER_EVENT_ADMIN_FAILED_AUTH` is triggered.
+- `CERVER_EVENT_ADMIN_NEW_CONNECTION` has the client of the admin.
+- A connection that has not authenticated is closed with a corrupted stream, also with `cerver_set_receive_resync ()`.
+- `http_response_compile ()` returns 1 when the header of the response could not be allocated, and a request whose
+  response has no header is answered with a 500.
+- **A session of TLS is only resumed with the same server name,** and with early data one of TLS 1.3 is used only
+  once. The clients of the sessions of before have one whole handshake.
+- **`cerver_tls_set_reload_watch ()` also reloads when the files of the authorities change,** and a private key with a
+  password is an error in the start and in a reload: the password is not asked for in the terminal.
+- `ocsp_failures` of `TlsStats` does not count the certificates without a responder.
+- **New:** `TLS_EARLY_DATA_MAX_SIZE` and `TLS_TICKET_KEYS_MAX`, the keys of a file of `tls_settings_set_ticket_keys ()`
+  that are used; the ones after them are not read.
+
 ## 1.2b-23 (from 1.2b-22)
 
 1.2b-23 binds cerver 2.1b-37 (its list is in the `incompatibilities.md` of cerver, «2.1b-36» and «2.1b-37»). No name
@@ -373,7 +412,8 @@ the 2.1b-21 (the functions that it binds were removed or renamed).
   `HTTP_WEB_SOCKET_CLOSE_WITHOUT_CODE` sends a close without a payload.
 - **Renamed:** `http_web_socket_get_endpoint_data` is `http_web_socket_get_endpoint_custom_data`, and
   `http_web_socket_client_get_connections` is `http_web_socket_client_get_connections_count`.
-- `http_web_socket_client_set_data` takes the method that deletes the data (None for none).
+- `http_web_socket_client_set_data` takes the method that deletes the data (an empty
+  `HttpWebSocketDeleteData ()` for none).
 - **New:** `http_web_socket_client_ping`, `http_web_socket_client_get_state`, `http_web_socket_get_buffered_size` and
   `http_web_socket_get_error`.
 
