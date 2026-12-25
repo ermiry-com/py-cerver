@@ -46,6 +46,8 @@ from cerver.http import http_cerver_set_trusted_proxies
 from cerver.http import http_group_set_cors
 from cerver.http import http_request_get_client_ip
 from cerver.http import http_request_get_id
+from cerver.http import http_request_get_n_files
+from cerver.http import http_request_get_n_values
 from cerver.http import HTTP_HEADER_SET_COOKIE
 from cerver.http import http_response_add_content_length_header
 from cerver.http import http_response_add_content_type_header
@@ -214,6 +216,13 @@ def _routes (http_cerver: c_void_p):
 				mpart = http_request_multi_parts_iter_get_next (request)
 
 		http_send_response (http_receive, HTTP_STATUS_OK, {"files": files})
+
+	@api.post ("upload/count", modifier=HTTP_ROUTE_MODIFIER_MULTI_PART)
+	def upload_count_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {
+			"files": http_request_get_n_files (request),
+			"values": http_request_get_n_values (request)
+		})
 
 	@api.post ("method")
 	def method_handler (http_receive, request):
