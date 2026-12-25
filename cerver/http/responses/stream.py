@@ -1,13 +1,19 @@
 """The streamed responses: the status and the headers, then the body in pieces."""
 
+import csv
+import io
+import re
+import unicodedata
+import urllib.parse
+
 from ctypes import c_void_p, c_size_t, c_uint8, c_bool
 from typing import Any, Iterable, Iterator
 
-from ...lib import lib_function
+from ...lib import lib_c_string, lib_function
 from ...utils.log import cerver_log_error
 
 from ..cerver.receive import http_receive_get_endpoint, http_receive_is_head
-from ..content import HTTP_CONTENT_TYPE_BIN
+from ..content import HTTP_CONTENT_TYPE_BIN, HTTP_CONTENT_TYPE_CSV
 from ..requests.methods import REQUEST_METHOD_HEAD
 from ..status import HTTP_STATUS_OK
 from ..tree import http_endpoint_get_method
@@ -19,13 +25,30 @@ from .core import http_response_fields, http_response_fields_add, http_response_
 __all__ = [
 	"http_response_stream_begin", "http_response_stream_write",
 	"http_response_stream_end", "http_response_stream_is_active",
-	"http_response_stream_send"
+	"http_content_disposition",
+	"http_response_stream_send", "http_response_csv_send"
 ]
 
 # the small pieces are joined until they have this size, to not make a send for each one
 STREAM_BUFFER_SIZE = 1 << 14
 
+TEXT_ENCODING = "utf-8"
+
 CONTENT_TYPE_NAME = b"Content-Type"
+
+CSV_BOM = b"\xef\xbb\xbf"
+
+# a cell that starts with one of them can run as a formula when the file is opened, unless it is a number
+CSV_FORMULA_STARTS = ("=", "+", "-", "@", "\t", "\r", "\n", "\uff1d", "\uff0b", "\uff0d", "\uff20")
+CSV_FORMULA_ESCAPE = "'"
+CSV_NUMBER_PATTERN = re.compile (r"[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?")
+
+# the characters that the filename of a header can not have between quotes
+FILENAME_INVALID_PATTERN = re.compile (r"[^\x20-\x7e]|[\"\\%]")
+FILENAME_REPLACEMENT = "_"
+
+DISPOSITION_NAME = "Content-Disposition"
+DISPOSITION_FIELD = b"content-disposition"
 
 http_response_stream_begin = lib_function (
 	"http_response_stream_begin", [c_void_p, c_void_p], c_uint8,
@@ -80,6 +103,28 @@ http_response_stream_is_active = lib_function (
 		True while it is active.
 	"""
 )
+
+def http_content_disposition (filename: str) -> str:
+	"""Returns the Content-Disposition of a download, with its name in ASCII and in utf-8 (RFC 6266 and RFC 8187).
+
+	Args:
+		filename: The name of the file, with any character.
+
+	Returns:
+		The value of the header.
+	"""
+	ascii_name = unicodedata.normalize ("NFKD", filename)
+	ascii_name = "".join (character for character in ascii_name if (not unicodedata.combining (character)))
+	ascii_name = FILENAME_INVALID_PATTERN.sub (FILENAME_REPLACEMENT, ascii_name)
+
+	return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{urllib.parse.quote (filename, safe='')}"
+
+def http_response_download_headers (filename: str, headers: dict | None) -> dict:
+	"""Returns the headers of a download with its Content-Disposition."""
+	result = {name: value for name, value in (headers or {}).items () if (lib_c_string (name).lower () != DISPOSITION_FIELD)}
+	result[DISPOSITION_NAME] = http_content_disposition (filename)
+
+	return result
 
 def stream_close (iterator: Any, source: Any) -> None:
 	"""Closes an iterator, so the finally blocks of a generator run now, and what it came from when it is another object."""
@@ -183,3 +228,65 @@ def http_response_stream_send (
 
 	finally:
 		stream_close (iterator, pieces)
+
+def csv_cell (value: Any) -> Any:
+	"""Returns the value of a cell that can not run as a formula."""
+	result = value
+
+	# csv writes the text of any other object
+	if ((value is not None) and (not isinstance (value, (int, float)))):
+		text = str (value)
+		if (text.startswith (CSV_FORMULA_STARTS) and (not CSV_NUMBER_PATTERN.fullmatch (text))):
+			result = CSV_FORMULA_ESCAPE + text
+
+	return result
+
+def csv_pieces (rows: Iterable [Iterable], bom: bool, escape_formulas: bool) -> Iterator [bytes]:
+	"""Encodes each row of a CSV, the BOM goes with the first one."""
+	text = io.StringIO (newline="")
+	writer = csv.writer (text)
+
+	prefix = CSV_BOM if (bom) else b""
+
+	for row in rows:
+		writer.writerow ([csv_cell (value) for value in row] if (escape_formulas) else row)
+
+		yield prefix + text.getvalue ().encode (TEXT_ENCODING)
+
+		prefix = b""
+		text.seek (0)
+		text.truncate ()
+
+	if (prefix):
+		yield prefix
+
+def http_response_csv_send (
+	http_receive: int, rows: Iterable [Iterable], filename: str,
+	bom: bool = False, escape_formulas: bool = True, headers: dict | None = None
+) -> bool:
+	"""Sends a CSV as its rows are produced, as a download; see http_response_stream_send ().
+
+	Args:
+		http_receive: The HttpReceive of the request.
+		rows: The rows, each one with its values; the first one can have the names of the columns. They are always closed
+			if they have a close (), like a cursor.
+		filename: The name of the file.
+		bom: True to start with the BOM of utf-8, that Excel needs to show the accents.
+		escape_formulas: True to add an apostrophe before the texts that a spreadsheet would run as a formula: the ones
+			that start with =, +, - or @ and are not a number. It looks at the start of each cell, so it does not cover a
+			spreadsheet that is set to separate them with another character than the comma.
+		headers: More headers by their name.
+
+	Returns:
+		True when everything was sent, False if the client left before the end.
+	"""
+	iterator = iter (rows)
+
+	try:
+		return http_response_stream_send (
+			http_receive, csv_pieces (iterator, bom, escape_formulas),
+			content_type=HTTP_CONTENT_TYPE_CSV, headers=http_response_download_headers (filename, headers)
+		)
+
+	finally:
+		stream_close (iterator, rows)
