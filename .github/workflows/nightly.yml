@@ -7,7 +7,7 @@ on:
 
 env:
   CERVER_REPOSITORY: ermiry/cerver
-  CERVER_REF: 2.0b-89
+  CERVER_REF: "2.0"
 
 jobs:
   nightly:
