@@ -1,5 +1,8 @@
 """The versions of pycerver and of the cerver that it wraps."""
 
+from ctypes import c_char_p
+
+from .lib import CERVER_MINIMUM_VERSION
 from .lib import lib_function
 
 from .utils.log import LOG_TYPE_NONE, cerver_log_both
@@ -9,6 +12,7 @@ __all__ = [
 	"PYCERVER_VERSION_TIME", "PYCERVER_VERSION_AUTHOR",
 	"PYCERVER_CERVER_VERSION",
 	"version",
+	"cerver_version_get",
 	"cerver_version_print_full", "cerver_version_print_version_id",
 	"cerver_version_print_version_name",
 	"pycerver_version_print_full", "pycerver_version_print_version_id",
@@ -22,7 +26,7 @@ PYCERVER_VERSION_TIME = "03:07 CST"
 PYCERVER_VERSION_AUTHOR = "Erick Salas"
 
 # the version of cerver whose API this release binds
-PYCERVER_CERVER_VERSION = "2.1b-35"
+PYCERVER_CERVER_VERSION = CERVER_MINIMUM_VERSION
 
 version = {
 	"id": PYCERVER_VERSION,
@@ -32,6 +36,15 @@ version = {
 	"author": PYCERVER_VERSION_AUTHOR,
 	"cerver": PYCERVER_CERVER_VERSION
 }
+
+cerver_version_get = lib_function (
+	"cerver_version_get", [], c_char_p,
+	"""Returns the id of the version of the libcerver that is loaded.
+
+	Returns:
+		The id as bytes, like b"2.1b-37".
+	"""
+)
 
 cerver_version_print_full = lib_function (
 	"cerver_version_print_full", [], None,
