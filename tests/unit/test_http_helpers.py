@@ -25,6 +25,7 @@ from cerver.http import HTTP_CONTENT_TYPE_JSON, HTTP_CONTENT_TYPE_HTML
 from cerver.http import http_response_create, http_response_delete
 from cerver.http import http_response_set_data, http_response_set_header
 from cerver.http import HTTP_STATUS_OK
+from cerver.http import http_response_fields
 from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
@@ -175,3 +176,20 @@ class TestOwnedMemory:
 		# it frees the one before
 		setter (response, kind (libc_malloc (OWNED_SIZE)), OWNED_SIZE)
 		setter (response, None, 0)
+
+class TestFields:
+
+	def test_the_values (self):
+		assert http_response_fields (None) == []
+		assert http_response_fields ({"location": "/ñ", b"Age": 4, "Set-Cookie": [b"a=1", "b=2"]}) == [
+			(b"location", "/ñ".encode ("utf-8")), (b"Age", b"4"), (b"Set-Cookie", b"a=1"), (b"Set-Cookie", b"b=2")
+		]
+
+	@pytest.mark.parametrize ("headers, error", [
+		({"X-Other": "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
+		({"Location": b"a\nb"}, ValueError), ({"Location": "a\0"}, ValueError), ({"Location": None}, TypeError),
+		({"content-length": 1}, ValueError), ({"Connection": "close"}, ValueError), ({"server": "other"}, ValueError), ({"Transfer-Encoding": "chunked"}, ValueError)
+	])
+	def test_a_header_that_can_not_be_sent (self, headers, error):
+		with pytest.raises (error):
+			http_response_fields (headers)
