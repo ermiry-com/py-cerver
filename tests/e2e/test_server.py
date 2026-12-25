@@ -156,6 +156,19 @@ class TestVideo:
 		assert response.status == 206
 		assert response.body == VIDEO_CONTENT[:32]
 
+	# cerver 2.1b-37: it only gets the header of the whole video
+	def test_head_of_a_range (self, server):
+		response = e2e_request ("HEAD", "/api/e2e/video", headers={"Range": "bytes=0-31"})
+
+		assert response.status == 200
+		assert response.headers["content-length"] == str (len (VIDEO_CONTENT))
+		assert response.body == b""
+
+	# cerver 2.1b-37: nothing is sent for a path that is not a regular file, so cerver answers
+	@pytest.mark.parametrize ("path", ["file", "video"])
+	def test_path_that_is_a_directory (self, server, path):
+		assert e2e_request ("GET", f"/api/e2e/directory/{path}").status == 500
+
 class TestWhitelistOfCerver:
 
 	def test_origin_in_the_whitelist (self, server):
@@ -290,6 +303,49 @@ class TestUpload:
 
 		assert response.status == 200
 		assert json.loads (response.body) == {"files": n_files, "values": n_values}
+
+	# cerver 2.1b-37: a multi-part request needs the modifier, also a form without files
+	@pytest.mark.parametrize ("n_files, n_values", [(1, 0), (0, 1)])
+	def test_endpoint_without_the_modifier (self, server, n_files, n_values):
+		response = e2e_request (
+			"POST", "/api/e2e/upload/undeclared", _multipart_parts (n_files, n_values),
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 415
+
+	def test_endpoint_with_the_modifier_of_its_group (self, server):
+		response = e2e_request (
+			"POST", "/api/forms/inherited", _multipart_parts (0, 2),
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"values": 2}
+
+	# cerver 2.1b-37: a body that is cut before its last boundary is not handled
+	def test_body_without_its_last_boundary (self, server):
+		body = _multipart_parts (1, 1).replace (f"--{BOUNDARY}--\r\n".encode ("utf-8"), b"")
+
+		response = e2e_request (
+			"POST", "/api/e2e/upload/count", body,
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 400
+
+class TestContentType:
+
+	# cerver 2.1b-37: the type is compared without case and without its parameters
+	@pytest.mark.parametrize ("content_type, is_json", [
+		("application/json", True), ("application/json; charset=utf-8", True), ("Application/JSON", True),
+		("application/jsonl", False), ("text/plain", False)
+	])
+	def test_json (self, server, content_type, is_json):
+		response = e2e_request ("POST", "/api/e2e/type", b"{}", {"Content-Type": content_type})
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"json": is_json}
 
 def _gone_found () -> dict:
 	return json.loads (e2e_request ("GET", "/api/e2e/gone/found").body)
