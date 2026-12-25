@@ -3,6 +3,22 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.12 (from 1.1.11)
+
+1.1.12 takes the same cervers as 1.1.11, from 2.0b-89, and it is tested with the 2.0.
+
+- **`http_response_set_data ()` and `http_response_set_header ()` do not take the bytes of Python:** they raise
+  `ctypes.ArgumentError`. The response frees that memory, so before, the process ended when it was released. They take
+  the address of memory of `malloc ()`; `http_response_set_data_ref ()` takes bytes, and `http_response_create ()`
+  copies them. A ctypes pointer is not taken either, only its address (`ctypes.cast (pointer, ctypes.c_void_p)`).
+- **New:** `http_json`, `HttpJson`, `HttpResult`, `HttpError` and `HTTP_JSON_RESPONDED`, for the handlers that return
+  their data. A handler that sends its own response does not change.
+- **New:** `http_response_stream_send ()`, `http_response_csv_send ()`, `http_response_zip_send ()` and
+  `http_content_disposition ()`. **A download that fails after its first bytes looks complete to its client:** cerver ends
+  the stream. The error is in the log.
+- **New:** `http_response_fields ()` and `http_response_fields_add ()`, the headers of a response from a dict.
+- **New:** `cerver.testing`, with `HttpTestClient`, and `WorkerHealth` in `cerver.threads`.
+
 ## 1.1.11 (from 1.1.10)
 
 1.1.11 binds cerver 2.0b-89 (its lists are in the `incompatibilities.md` of cerver, from «2.0b-85» to «2.0b-89»). pycerver
