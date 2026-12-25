@@ -10,11 +10,12 @@ from cerver import CERVER_HANDLER_TYPE_EVENTS, CERVER_HANDLER_TYPE_THREADS
 from cerver.client import client_create, client_delete
 from cerver.http import http_web_socket_client_create, http_web_socket_client_delete
 from cerver.http import http_web_socket_client_set_tls, http_web_socket_client_set_url
-from cerver.tls import tls_settings_create, tls_settings_add_certificate, tls_settings_set_ca
+from cerver.tls import tls_settings_create, tls_settings_delete, tls_settings_add_certificate, tls_settings_set_ca
 from cerver.tls import tls_settings_set_alpn, tls_settings_set_client_verify, tls_settings_set_min_version
 from cerver.tls import tls_settings_set_early_data, tls_settings_set_ktls
 from cerver.tls import cerver_set_tls, cerver_has_tls, cerver_tls_get_stats, cerver_tls_reload
 from cerver.tls import client_set_tls, client_tls_get_stats
+from cerver.tls import TLS_EARLY_DATA_MAX_SIZE
 from cerver.tls import TlsStats, TLS_CLIENT_VERIFY_OPTIONAL, TLS_VERSION_1_3, TLS_FAILURE_COUNT
 from cerver.tls import tls_version_to_string, tls_failure_description, TLS_FAILURE_TIMEOUT
 
@@ -42,7 +43,7 @@ class TestTlsCerver:
 		assert tls_settings_set_alpn (settings, b"http/1.1") == 0
 		tls_settings_set_client_verify (settings, TLS_CLIENT_VERIFY_OPTIONAL)
 		tls_settings_set_min_version (settings, TLS_VERSION_1_3)
-		tls_settings_set_early_data (settings, EARLY_DATA)
+		assert tls_settings_set_early_data (settings, EARLY_DATA) == 0
 		tls_settings_set_ktls (settings, True)
 
 		assert not cerver_has_tls (cerver)
@@ -58,6 +59,17 @@ class TestTlsCerver:
 		assert cerver_tls_reload (cerver) == 1
 
 		cerver_teardown (cerver)
+
+	# cerver 2.1b-38: a value that is rejected changes nothing
+	def test_most_bytes_of_early_data (self):
+		settings = _settings ()
+
+		assert tls_settings_set_early_data (settings, TLS_EARLY_DATA_MAX_SIZE) == 0
+		assert tls_settings_set_early_data (settings, 0) == 0
+		assert tls_settings_set_early_data (settings, TLS_EARLY_DATA_MAX_SIZE + 1) == 1
+		assert tls_settings_set_early_data (None, EARLY_DATA) == 1
+
+		tls_settings_delete (settings)
 
 	def test_cerver_without_certificates_never_starts (self):
 		cerver = cerver_create_web (CERVER_NAME, CERVER_PORT, CERVER_CONNECTION_QUEUE)

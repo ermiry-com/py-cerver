@@ -13,7 +13,7 @@ from ..lib import lib_function
 
 __all__ = [
 	"TLS_HANDSHAKE_TIMEOUT_MILLISECONDS_DEFAULT", "TLS_HANDSHAKE_THREADS_DEFAULT",
-	"TLS_TICKET_KEYS_ROTATION_SECONDS", "TLS_SESSION_CACHE_SIZE",
+	"TLS_TICKET_KEYS_ROTATION_SECONDS", "TLS_TICKET_KEYS_MAX", "TLS_EARLY_DATA_MAX_SIZE", "TLS_SESSION_CACHE_SIZE",
 	"TLS_RELOAD_DEBOUNCE_MILLISECONDS_DEFAULT", "TLS_CERTIFICATE_EXPIRY_WARNING_DAYS",
 	"TLS_CERTIFICATE_FINGERPRINT_SIZE", "TLS_FAILURE_COUNT",
 	"TlsVersion", "TLS_VERSION_NONE", "TLS_VERSION_1_2", "TLS_VERSION_1_3",
@@ -38,6 +38,8 @@ __all__ = [
 TLS_HANDSHAKE_TIMEOUT_MILLISECONDS_DEFAULT = 8192
 TLS_HANDSHAKE_THREADS_DEFAULT = 4
 TLS_TICKET_KEYS_ROTATION_SECONDS = 4096
+TLS_TICKET_KEYS_MAX = 8
+TLS_EARLY_DATA_MAX_SIZE = 1 << 16
 TLS_SESSION_CACHE_SIZE = 4096
 TLS_RELOAD_DEBOUNCE_MILLISECONDS_DEFAULT = 1024
 TLS_CERTIFICATE_EXPIRY_WARNING_DAYS = 16
@@ -137,7 +139,9 @@ tls_settings_set_alpn = lib_function (
 
 tls_settings_set_ca = lib_function (
 	"tls_settings_set_ca", [c_void_p, c_char_p, c_char_p], c_uint8,
-	"""Sets the trusted authorities: a PEM file and / or a folder of certificates by their hash."""
+	"""Sets the trusted authorities: a PEM file and / or a folder of certificates by their hash. To stop trusting
+	one, remove its file and reload the cerver: until then its clients can still connect. The revocation lists (CRL)
+	of the file are not used."""
 )
 
 tls_settings_set_client_verify = lib_function (
@@ -162,13 +166,23 @@ tls_settings_set_tickets = lib_function (
 
 tls_settings_set_ticket_keys = lib_function (
 	"tls_settings_set_ticket_keys", [c_void_p, c_char_p], c_uint8,
-	"""Sets a file with the keys of the tickets (80 bytes each), shared between processes."""
+	"""Sets a file with the keys of the tickets (80 bytes each), shared between processes. The first one encrypts,
+	and the first TLS_TICKET_KEYS_MAX decrypt: the ones after them are not read, and a warning is logged."""
 )
 
 tls_settings_set_early_data = lib_function (
-	"tls_settings_set_early_data", [c_void_p, c_uint32], None,
-	"""Turns on the early data of TLS 1.3 (0-RTT) with its most bytes, 0 turns it off; a request
-	that is not idempotent is answered with 425."""
+	"tls_settings_set_early_data", [c_void_p, c_uint32], c_uint8,
+	"""Turns on the early data of TLS 1.3 (0-RTT), off by default; a request that is not idempotent is answered
+	with 425. With it each session of TLS 1.3 is used only once: it is not resumed after a reload, nor by another
+	process that shares the keys of the tickets.
+
+	Args:
+		settings: The TlsSettings.
+		max_bytes: The most bytes of early data, at most TLS_EARLY_DATA_MAX_SIZE; 0 turns it off.
+
+	Returns:
+		0 when it was kept, 1 with NULL settings or with more bytes than the most: nothing changed.
+	"""
 )
 
 tls_settings_set_ocsp_stapling = lib_function (

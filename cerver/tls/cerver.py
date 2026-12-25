@@ -33,7 +33,7 @@ cerver_tls_reload = lib_function (
 	"cerver_tls_reload", [c_void_p], c_uint8,
 	"""Reads and validates the certificates again: the new connections use them, the ones that are
 	alive end with the previous ones, that are kept when the new ones fail. Since cerver 2.1b-30 it also reloads
-	the ones of the listeners with their own TLS.
+	the ones of the listeners with their own TLS. A key with a password can not be read, nobody is asked for it.
 
 	Returns:
 		0 when all the new certificates are in use, 1 when the ones of the cerver or of a listener failed,
@@ -49,7 +49,8 @@ cerver_tls_set_reload_signal = lib_function (
 cerver_tls_set_reload_watch = lib_function (
 	"cerver_tls_set_reload_watch", [c_void_p, c_bool, c_uint], None,
 	"""Reloads the certificates when their files change (inotify), after the debounce in
-	milliseconds (0 uses the default)."""
+	milliseconds (0 uses the default). The files of the authorities are watched too: ca_file, and the ones of ca_path
+	also when one of them is removed."""
 )
 
 cerver_tls_get_stats = lib_function (

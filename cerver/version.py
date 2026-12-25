@@ -19,10 +19,10 @@ __all__ = [
 	"pycerver_version_print_version_name"
 ]
 
-PYCERVER_VERSION = "1.2b-23"
-PYCERVER_VERSION_NAME = "Beta 1.2b-23"
+PYCERVER_VERSION = "1.2b-24"
+PYCERVER_VERSION_NAME = "Beta 1.2b-24"
 PYCERVER_VERSION_DATE = "25/12/2026"
-PYCERVER_VERSION_TIME = "02:05 CST"
+PYCERVER_VERSION_TIME = "16:56 CST"
 PYCERVER_VERSION_AUTHOR = "Erick Salas"
 
 # the version of cerver whose API this release binds
@@ -42,7 +42,7 @@ cerver_version_get = lib_function (
 	"""Returns the id of the version of the libcerver that is loaded.
 
 	Returns:
-		The id as bytes, like b"2.1b-37".
+		The id as bytes, like b"2.1b-38".
 	"""
 )
 

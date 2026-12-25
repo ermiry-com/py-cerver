@@ -259,7 +259,7 @@ lobby_set_game_settings = lib_function (
 	Args:
 		lobby: The Lobby.
 		game_settings: The settings.
-		game_settings_delete: A kept Action, or None.
+		game_settings_delete: A kept Action, an empty Action () uses free (): only for memory of malloc ().
 	"""
 )
 
@@ -270,7 +270,7 @@ lobby_set_game_data = lib_function (
 	Args:
 		lobby: The Lobby.
 		game_data: The data.
-		game_data_delete: A kept Action, or None.
+		game_data_delete: A kept Action, an empty Action () uses free (): only for memory of malloc ().
 	"""
 )
 
@@ -382,11 +382,12 @@ lobby_create = lib_function (
 		cerver: The Cerver.
 		client: The Client.
 		use_default_handler: True to handle its packets with the default handler.
-		custom_handler: A kept Action used when use_default_handler is False, or None.
+		custom_handler: A kept Action used when use_default_handler is False, an empty Action () keeps the default one.
 		max_players: The players, 0 takes LOBBY_DEFAULT_MAX_PLAYERS.
 
 	Returns:
-		The Lobby, None on error.
+		The Lobby, None on error, for a client that is in a lobby or for one that is ending. A client without
+		connections is not checked.
 	"""
 )
 
@@ -394,7 +395,7 @@ lobby_join = lib_function (
 	"lobby_join", [c_void_p, c_void_p, c_void_p], c_uint8,
 	"""Creates a player of a client in a lobby.
 
-	A full lobby, a lobby in game, a lobby that ended, or a client that already is in it fail.
+	A full lobby, a lobby in game, a lobby that ended, a client that already is in a lobby, or one that is ending fail.
 
 	Args:
 		cerver: The Cerver.

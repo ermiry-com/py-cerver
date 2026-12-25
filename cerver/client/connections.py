@@ -60,6 +60,14 @@ client_connection_unregister = lib_function (
 	thread can still use the client: release the connection before client_teardown (), that waits for that thread
 	without waking it up.
 
+	In a TCP cerver, the actions of CERVER_EVENT_CLIENT_SUCCESS_AUTH, CERVER_EVENT_CLIENT_CONNECTED and
+	CERVER_EVENT_CLIENT_NEW_CONNECTION that run without their own thread can do it with the connection of their event,
+	unless they created a lobby with its client or joined it to one. A client without more connections is deleted when
+	the actions return.
+
+	It waits for the threads that send to the lobbies of a game cerver: it must not be called with a lock that the
+	methods of their game types take.
+
 	Args:
 		client: The client.
 		connection: The connection.
