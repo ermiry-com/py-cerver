@@ -103,7 +103,8 @@ def http_endpoint_configure (
 
 	Args:
 		endpoint: The HttpEndpoint.
-		modifier: An HTTP_ROUTE_MODIFIER_* value.
+		modifier: An HTTP_ROUTE_MODIFIER_* value, HTTP_ROUTE_MODIFIER_MULTI_PART to receive multi-part requests:
+			without it they are answered with 415.
 		auth: An HTTP_ROUTE_AUTH_TYPE_* value.
 		max_body_size: The biggest body in bytes.
 		cors: True to add Access-Control-Allow-Origin.
@@ -112,7 +113,8 @@ def http_endpoint_configure (
 		compression: True to compress with gzip.
 		pool: The name of the pool of threads that handles its requests (http_cerver_pool_create ()).
 		body_streaming: True to read the body by pieces with http_request_body_stream (), up to max_body_size; the
-			request has no body in memory, and its JSON, form and multi-parts are not parsed.
+			request has no body in memory, and its JSON, form and multi-parts are not parsed. A multi-part request also
+			needs HTTP_ROUTE_MODIFIER_MULTI_PART.
 		urgency: The urgency of its responses in a connection of HTTP/2, from 0, the most urgent one, to 7.
 		incremental: True when the client uses its responses as they arrive, like a video or an image. The priority of
 			an endpoint has both values: the one that is not given is the default, 3 or False, not the one of a group.
