@@ -89,9 +89,16 @@ client_drop = lib_function (
 	"client_drop", [c_void_p, c_void_p], None,
 	"""Unregisters a client from a cerver and deletes it.
 
+	While the cerver receives from its connections they are asked to end: the call does not wait, and the last of
+	their threads deletes the client. The delete_data of its data then runs later and in another thread, so what it
+	uses must not be released after the call.
+
+	The cerver also deletes a client that disconnects: another thread can only call it once, and with a client that is
+	still in the cerver.
+
 	Args:
 		cerver: The cerver.
-		client: The client.
+		client: The client, it can not be used after the call.
 	"""
 )
 
@@ -116,6 +123,14 @@ client_connection_remove = lib_function (
 	thread can still use the client: release the connection before client_teardown (), that waits for that thread
 	without waking it up.
 
+	In a TCP cerver, the actions of CERVER_EVENT_CLIENT_SUCCESS_AUTH, CERVER_EVENT_CLIENT_CONNECTED and
+	CERVER_EVENT_CLIENT_NEW_CONNECTION that run without their own thread can do it with the connection of their event,
+	unless they created a lobby with its client or joined it to one. A client without more connections is deleted when
+	the actions return.
+
+	It waits for the threads that send to the lobbies of a game cerver: it must not be called with a lock that the
+	methods of their game types take.
+
 	Args:
 		client: The client.
 		connection: The connection.
@@ -130,13 +145,16 @@ client_connection_drop = lib_function (
 	"client_connection_drop", [c_void_p, c_void_p, c_void_p], c_uint8,
 	"""Closes a connection, removes it from its client and deletes it.
 
+	While the cerver receives from the connection it is asked to end: the call does not wait, and its thread removes
+	it, and the client with its last connection.
+
 	Args:
 		cerver: The cerver.
 		client: The client.
-		connection: The connection.
+		connection: The connection, it can not be used after a successful call.
 
 	Returns:
-		0 on success, 1 on error.
+		0 when it was dropped or asked to end, 1 on error or if it is not a connection of the client.
 	"""
 )
 
@@ -150,7 +168,8 @@ client_remove_connection_with_sock_fd = lib_function (
 		sock_fd: The socket of the connection.
 
 	Returns:
-		A CLIENT_CONNECTIONS_STATUS_* value.
+		A CLIENT_CONNECTIONS_STATUS_* value, CLIENT_CONNECTIONS_STATUS_ERROR for a socket that the client does not
+		have. A client without connections is dropped with any socket.
 	"""
 )
 
