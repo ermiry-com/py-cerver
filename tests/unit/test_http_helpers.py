@@ -25,7 +25,7 @@ from cerver.http import HTTP_CONTENT_TYPE_JSON, HTTP_CONTENT_TYPE_HTML
 from cerver.http import http_response_create, http_response_delete
 from cerver.http import http_response_set_data, http_response_set_header
 from cerver.http import HTTP_STATUS_OK
-from cerver.http import http_response_fields
+from cerver.http import http_content_disposition, http_response_fields
 from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
@@ -193,3 +193,14 @@ class TestFields:
 	def test_a_header_that_can_not_be_sent (self, headers, error):
 		with pytest.raises (error):
 			http_response_fields (headers)
+
+class TestContentDisposition:
+
+	@pytest.mark.parametrize ("filename, value", [
+		("a.csv", "attachment; filename=\"a.csv\"; filename*=UTF-8''a.csv"),
+		("año 1.csv", "attachment; filename=\"ano 1.csv\"; filename*=UTF-8''a%C3%B1o%201.csv"),
+		("\"\\\r\n", "attachment; filename=\"____\"; filename*=UTF-8''%22%5C%0D%0A"),
+		("\u5199\u771f", "attachment; filename=\"__\"; filename*=UTF-8''%E5%86%99%E7%9C%9F")
+	])
+	def test_the_two_names (self, filename, value):
+		assert http_content_disposition (filename) == value
