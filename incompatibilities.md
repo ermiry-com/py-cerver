@@ -3,6 +3,20 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-25 (from 1.2b-24)
+
+1.2b-25 takes the same cervers as 1.2b-24, from 2.1b-38, and nothing that existed changes:
+
+- **New:** `http_json`, `HttpJson`, `HttpResult`, `HttpError` and `HTTP_JSON_RESPONDED`, for the handlers that return
+  their data. A handler that sends its own response does not change.
+- **New:** `http_response_stream_send ()`, `http_response_csv_send ()`, `http_response_zip_send ()` and
+  `http_content_disposition ()`. **A download that fails after its first bytes looks complete to its client:** cerver ends
+  the stream. The error is in the log.
+- **New:** `http_response_fields ()`, `http_response_fields_have ()` and `http_response_fields_add ()`, the headers of a
+  response from a dict, with any name but the ones that cerver sets (Connection, Content-Length, Server and
+  Transfer-Encoding).
+- **New:** `cerver.testing`, with `HttpTestClient`, and `WorkerHealth` in `cerver.threads`.
+
 ## 1.2b-24 (from 1.2b-23)
 
 1.2b-24 binds cerver 2.1b-38: how the connections and the clients end, and the settings of TLS (its list is in the
