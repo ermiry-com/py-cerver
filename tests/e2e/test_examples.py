@@ -51,6 +51,7 @@ WEB_EXAMPLES = [
 	("responses/results.py", "GET", "/api/broken", None, 500),
 	("responses/downloads.py", "GET", "/api/visits.csv", None, STATUS_OK),
 	("responses/downloads.py", "GET", "/api/examples.zip", None, STATUS_OK),
+	("workers/health.py", "GET", "/health", None, STATUS_OK),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
 	("uploads/files.py", "POST", "/api/images", None, STATUS_BAD_REQUEST),
@@ -113,6 +114,14 @@ def test_worker_example ():
 
 	assert stop (process) == 0, output (process)
 	assert "Handled event 7" in output (process)
+
+def test_testing_example ():
+	result = subprocess.run (
+		[sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-c", os.devnull, str (EXAMPLES / "testing" / "test_items.py")],
+		cwd=PACKAGE_ROOT, capture_output=True, text=True, errors="replace", timeout=CLIENT_SECONDS
+	)
+
+	assert result.returncode == 0, f"{result.stdout}\n{result.stderr}"
 
 @pytest.mark.parametrize ("transport", ["tcp", "udp"])
 def test_client_example (transport):
