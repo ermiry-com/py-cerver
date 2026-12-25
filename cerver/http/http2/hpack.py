@@ -227,7 +227,7 @@ http2_hpack_decode = lib_function (
 		block: The bytes of the block.
 		size: The number of bytes.
 		max_list_size: The limit of the size of the header list, 0 for no limit.
-		handler: An Http2HpackFieldHandler called for each field, None to only update the table.
+		handler: An Http2HpackFieldHandler called for each field, an empty one to only update the table.
 		data: Given to the handler.
 
 	Returns:

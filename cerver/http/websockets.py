@@ -666,7 +666,7 @@ http_web_socket_set_data = lib_function (
 	"http_web_socket_set_data", [c_void_p, c_void_p, HttpWebSocketDeleteData], None,
 	"""Sets the data of a connection and the method that deletes it.
 
-	The method is a HttpWebSocketDeleteData that is kept (web_socket_delete_data ()), or None:
+	The method is a HttpWebSocketDeleteData that is kept (web_socket_delete_data ()), or an empty one:
 	a callback that is collected leaves cerver with a pointer to freed memory.
 	"""
 )
@@ -786,7 +786,7 @@ http_web_socket_client_get_settings = lib_function (
 http_web_socket_client_set_data = lib_function (
 	"http_web_socket_client_set_data", [c_void_p, c_void_p, HttpWebSocketDeleteData], None,
 	"""Sets the data that every connection of the client has and the method that deletes it (a kept
-	web_socket_delete_data () or None), with the client or with the next data.
+	web_socket_delete_data () or an empty HttpWebSocketDeleteData ()), with the client or with the next data.
 	"""
 )
 
