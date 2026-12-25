@@ -22,10 +22,21 @@ from cerver.http import http_method_str, REQUEST_METHOD_PATCH
 from cerver.http import jwt_alg_str, jwt_str_alg, JWT_ALG_RS256
 from cerver.http.responses.core import http_send_response_body
 from cerver.http import HTTP_CONTENT_TYPE_JSON, HTTP_CONTENT_TYPE_HTML
+from cerver.http import http_response_create, http_response_delete
+from cerver.http import http_response_set_data, http_response_set_header
+from cerver.http import HTTP_STATUS_OK
+from cerver.http import http_content_disposition, http_response_fields
+from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
 
 EPOCH_DATE = "Thu, 01 Jan 1970 00:00:00 GMT"
+OWNED_SIZE = 16
+
+libc_malloc = libc.malloc
+libc_malloc.argtypes = [ctypes.c_size_t]
+libc_malloc.restype = ctypes.c_void_p
+
 KNOWN_SECONDS = 784111777
 KNOWN_DATE = "Sun, 06 Nov 1994 08:49:37 GMT"
 
@@ -141,3 +152,55 @@ class TestResponses:
 
 		responses.delete ()
 		assert not responses.responses
+
+class TestOwnedMemory:
+
+	@pytest.fixture
+	def response (self):
+		response = http_response_create (HTTP_STATUS_OK, None, 0)
+		yield response
+		http_response_delete (response)
+
+	# the response frees them, so the memory of a Python object can not be used
+	@pytest.mark.parametrize ("setter", [http_response_set_data, http_response_set_header])
+	@pytest.mark.parametrize ("value", [b"bytes", "text", bytearray (b"bytes"), ctypes.create_string_buffer (b"bytes")])
+	def test_owned_memory_is_not_of_python (self, response, setter, value):
+		with pytest.raises (ctypes.ArgumentError):
+			setter (response, value, 1)
+
+	@pytest.mark.parametrize ("setter", [http_response_set_data, http_response_set_header])
+	@pytest.mark.parametrize ("kind", [int, ctypes.c_void_p])
+	def test_owned_memory_of_malloc (self, response, setter, kind):
+		setter (response, kind (libc_malloc (OWNED_SIZE)), OWNED_SIZE)
+
+		# it frees the one before
+		setter (response, kind (libc_malloc (OWNED_SIZE)), OWNED_SIZE)
+		setter (response, None, 0)
+
+class TestFields:
+
+	def test_the_values (self):
+		assert http_response_fields (None) == []
+		assert http_response_fields ({"location": "/ñ", b"Age": 4, "Set-Cookie": [b"a=1", "b=2"]}) == [
+			(b"location", "/ñ".encode ("utf-8")), (b"Age", b"4"), (b"Set-Cookie", b"a=1"), (b"Set-Cookie", b"b=2")
+		]
+
+	@pytest.mark.parametrize ("headers, error", [
+		({"X-Other": "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
+		({"Location": b"a\nb"}, ValueError), ({"Location": "a\0"}, ValueError), ({"Location": None}, TypeError),
+		({"content-length": 1}, ValueError), ({"Connection": "close"}, ValueError), ({"server": "other"}, ValueError), ({"Transfer-Encoding": "chunked"}, ValueError)
+	])
+	def test_a_header_that_can_not_be_sent (self, headers, error):
+		with pytest.raises (error):
+			http_response_fields (headers)
+
+class TestContentDisposition:
+
+	@pytest.mark.parametrize ("filename, value", [
+		("a.csv", "attachment; filename=\"a.csv\"; filename*=UTF-8''a.csv"),
+		("año 1.csv", "attachment; filename=\"ano 1.csv\"; filename*=UTF-8''a%C3%B1o%201.csv"),
+		("\"\\\r\n", "attachment; filename=\"____\"; filename*=UTF-8''%22%5C%0D%0A"),
+		("\u5199\u771f", "attachment; filename=\"__\"; filename*=UTF-8''%E5%86%99%E7%9C%9F")
+	])
+	def test_the_two_names (self, filename, value):
+		assert http_content_disposition (filename) == value

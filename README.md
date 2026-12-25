@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.1.12 | 2.0b-89 or newer | 3.10 to 3.14 |
 | 1.1.11 | 2.0b-89 or newer | 3.10 to 3.14 |
 | 1.1.10 | 2.0b-84 or newer | 3.10 to 3.14 |
 | 1.1.9 | 2.0b-83 or newer | 3.10 to 3.14 |
@@ -30,11 +31,13 @@ PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRA
 bash cerver-install.sh
 ```
 
-2. Install pycerver
+2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install pycerver==1.0
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.12.tar.gz
 ```
+
+[PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
 
 You can also use the source distribution without installing it, with your `PYTHONPATH` pointing to it:
 
@@ -92,8 +95,9 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, validation, JWTs, origins, proxies, compression and metrics |
-| `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers and the worker manager |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), downloads by parts, validation, JWTs, origins, proxies, compression and metrics |
+| `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
+| `cerver.testing` | `HttpTestClient`, that tests the routes of an application against its real cerver |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
 | `cerver.client` | The cerver client: connections, events, errors and files |
 | `cerver.types`, `cerver.utils` | The `String` of cerver and the log |
@@ -109,12 +113,13 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), static files and the version |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
 | `requests` | Query, JSON body, headers, typed validators, and the real IP behind proxies with request ids |
-| `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip |
+| `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
 | `auth` | JWTs, a custom authentication and the admin routes with their metrics |
 | `uploads` | Multipart uploads, a validated image and the files deleted when the request ends |
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
 | `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
-| `workers` | A job queue that handles requests in its own thread, the worker manager and a worker without HTTP |
+| `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
+| `testing` | The tests of the routes of a service |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
 | `deployment` | A compose with nginx in front of the service |
 

@@ -18,6 +18,7 @@ __all__ = [
 	"lib_version_key", "lib_check_version",
 	"lib", "libc", "libc_free",
 	"lib_functions", "lib_function",
+	"LibOwnedPointer",
 	"lib_take_c_string", "lib_c_string", "lib_text"
 ]
 
@@ -172,6 +173,25 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str) -> A
 	lib_functions[name] = function
 
 	return function
+
+class LibOwnedPointer (ctypes.c_void_p):
+	"""The type of an argument that cerver frees: it only takes an address, never the memory of a Python object."""
+
+	@classmethod
+	def from_param (cls, value: Any) -> Any:
+		"""Checks an argument before the call, ctypes calls it.
+
+		Args:
+			value: The address of memory allocated with malloc (), as an int or a c_void_p, or None (NULL).
+
+		Raises:
+			TypeError: The value is another thing, like bytes, that cerver would free; the caller of the function gets
+				it as a ctypes.ArgumentError.
+		"""
+		if ((value is not None) and (not isinstance (value, (int, ctypes.c_void_p)))):
+			raise TypeError (f"cerver frees this argument, it takes an address and not {type (value).__name__}")
+
+		return ctypes.c_void_p.from_param (value)
 
 def lib_take_c_string (pointer: int | None) -> bytes | None:
 	"""Copies a C string that cerver allocated for the caller and frees it.

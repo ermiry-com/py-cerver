@@ -197,7 +197,7 @@ def ctypes_kind (ctype) -> tuple:
 		result = (KIND_VOID, 0)
 
 	elif ((ctype in (ctypes.c_void_p, ctypes.c_char_p, ctypes.py_object))
-		or (isinstance (ctype, type) and issubclass (ctype, (ctypes._Pointer, ctypes._CFuncPtr)))):
+		or (isinstance (ctype, type) and issubclass (ctype, (ctypes.c_void_p, ctypes._Pointer, ctypes._CFuncPtr)))):
 		result = (KIND_POINTER, 8)
 
 	elif (ctype is ctypes.c_bool):

@@ -4,10 +4,14 @@ import json
 
 from ctypes import c_void_p, c_char_p, c_size_t, c_uint8
 
+from ...lib import LibOwnedPointer
 from ...lib import lib_function, lib_c_string
 
 from ..content import ContentType, HTTP_CONTENT_TYPE_HTML, HTTP_CONTENT_TYPE_JSON
 from ..headers import HttpHeaderType
+from ..headers import HTTP_HEADER_CONNECTION, HTTP_HEADER_CONTENT_LENGTH, HTTP_HEADER_SERVER
+from ..headers import HTTP_HEADER_TRANSFER_ENCODING, HTTP_HEADER_UNDEFINED
+from ..headers import http_header_type_with_string
 from ..status import HttpStatus
 from ..utils import BytesRangePointer
 
@@ -15,6 +19,7 @@ __all__ = [
 	"http_response_delete", "http_response_get", "http_response_return",
 	"http_response_set_status", "http_response_set_header", "http_response_add_header",
 	"http_response_header_add",
+	"http_response_fields", "http_response_fields_have", "http_response_fields_add",
 	"http_response_add_custom_header_variadic", "http_response_add_custom_header_value",
 	"http_response_add_content_type_header", "http_response_add_content_length_header",
 	"http_response_add_json_headers", "http_response_add_content_range_header",
@@ -34,6 +39,12 @@ __all__ = [
 HEADER_VALUE_FORMAT = b"%s"
 
 TEXT_ENCODING = "utf-8"
+
+# the headers that cerver sets, and the bytes that a header can not have
+HEADERS_OF_CERVER = (
+	HTTP_HEADER_CONNECTION, HTTP_HEADER_CONTENT_LENGTH, HTTP_HEADER_SERVER, HTTP_HEADER_TRANSFER_ENCODING
+)
+HEADER_INVALID_BYTES = (b"\r", b"\n", b"\0")
 
 http_response_delete = lib_function (
 	"http_response_delete", [c_void_p], None,
@@ -73,10 +84,11 @@ http_response_set_status = lib_function (
 )
 
 http_response_set_header = lib_function (
-	"http_response_set_header", [c_void_p, c_void_p, c_size_t], None,
+	"http_response_set_header", [c_void_p, LibOwnedPointer, c_size_t], None,
 	"""Sets a compiled header of a response, replacing the previous one.
 
-	The response owns it from now on and frees it: the bytes of Python can not be used.
+	The response owns it from now on and frees it: the bytes of Python are a
+	ctypes.ArgumentError.
 
 	Args:
 		response: The HttpResponse.
@@ -117,6 +129,72 @@ http_response_header_add = lib_function (
 		0 on success, 1 on error, like http_response_add_header ().
 	"""
 )
+
+def http_response_field_value (name: str | bytes, value: str | bytes | int) -> bytes:
+	"""Returns the bytes of the value of a header.
+
+	Raises:
+		TypeError: If it is not text, bytes or an int.
+		ValueError: If it has a line break or a NUL, that would end the header.
+	"""
+	if (not isinstance (value, (str, bytes, int))):
+		raise TypeError (f"The header {name!r} has a {type (value).__name__}")
+
+	result = lib_c_string (str (value) if (isinstance (value, int)) else value)
+	if (any (invalid in result for invalid in HEADER_INVALID_BYTES)):
+		raise ValueError (f"The header {name!r} has a line break or a NUL")
+
+	return result
+
+def http_response_fields (headers: dict | None) -> list:
+	"""Checks the headers of a response before it is created.
+
+	Args:
+		headers: The values by the name of their header, or None. A value is a str, bytes, an int, or a list of them
+			to send the header once for each one, like Set-Cookie.
+
+	Returns:
+		The (name, value) of each header, both as bytes, for http_response_fields_add ().
+
+	Raises:
+		TypeError: If a value is of another type.
+		ValueError: If cerver does not know a header, if it is one that cerver sets, or if a value can not be sent.
+	"""
+	fields = []
+
+	for name, value in (headers or {}).items ():
+		field = lib_c_string (name)
+		header_type = http_header_type_with_string (field)
+
+		# C would only read the name until its NUL
+		if ((header_type == HTTP_HEADER_UNDEFINED) or (b"\0" in field)):
+			raise ValueError (f"The header {name!r} is not one of cerver (HTTP_HEADER_*)")
+
+		if (header_type in HEADERS_OF_CERVER):
+			raise ValueError (f"The header {name!r} is set by cerver")
+
+		values = value if (isinstance (value, (list, tuple))) else [value]
+		fields += [(field, http_response_field_value (name, item)) for item in values]
+
+	return fields
+
+def http_response_fields_have (fields: list, name: bytes) -> bool:
+	"""Returns if some of the headers of http_response_fields () has a name, without regard to its case."""
+	return any (field.lower () == name.lower () for field, _ in fields)
+
+def http_response_fields_add (response: int, fields: list) -> None:
+	"""Adds the headers of http_response_fields () to a response.
+
+	Args:
+		response: The HttpResponse.
+		fields: The headers.
+
+	Raises:
+		ValueError: If they do not fit in the response, see http_cerver_set_max_response_headers_size ().
+	"""
+	for field, value in fields:
+		if (http_response_header_add (response, http_header_type_with_string (field), value)):
+			raise ValueError ("The headers do not fit in the response")
 
 http_response_add_custom_header_variadic = lib_function (
 	"http_response_add_custom_header", None, c_uint8,
@@ -319,10 +397,10 @@ http_response_add_cors_allow_methods_header = lib_function (
 )
 
 http_response_set_data = lib_function (
-	"http_response_set_data", [c_void_p, c_void_p, c_size_t], None,
+	"http_response_set_data", [c_void_p, LibOwnedPointer, c_size_t], None,
 	"""Sets the body of a response, that owns it from now on and frees it, replacing the previous one.
 
-	It is not copied: the bytes of Python can not be used, the process ends when the response frees them.
+	It is not copied: the bytes of Python, that the response can not free, are a ctypes.ArgumentError.
 	http_response_set_data_ref () takes them, and http_response_create () copies them.
 
 	Args:

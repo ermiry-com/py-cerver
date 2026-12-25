@@ -6,6 +6,8 @@ Bugs these tests fixed:
 """
 
 import pytest
+import re
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
@@ -23,8 +25,12 @@ from cerver.version import pycerver_version_print_full
 from cerver.version import pycerver_version_print_version_id
 from cerver.version import pycerver_version_print_version_name
 from cerver.version import version
+from cerver.version import PYCERVER_VERSION
 
 pytestmark = [pytest.mark.unit]
+
+PACKAGE_ROOT = Path (__file__).resolve ().parent.parent.parent
+README_VERSION_PATTERN = re.compile (r"(?:pycerver==|/tags/)([0-9.]+(?:b-?[0-9]+)?)")
 
 LIBRARY_PATH = "/opt/libcerver.so"
 CONFIGURED_PATH = "/srv/libcerver.so"
@@ -54,6 +60,17 @@ class TestVersion:
 	])
 	def test_print (self, version_print):
 		version_print ()
+
+class TestReadme:
+
+	def test_it_installs_this_version (self):
+		text = (PACKAGE_ROOT / "README.md").read_text (encoding="utf-8")
+
+		assert [found.rstrip (".") for found in README_VERSION_PATTERN.findall (text)] == [PYCERVER_VERSION]
+		assert f"| {PYCERVER_VERSION} | {CERVER_MINIMUM_VERSION} or newer |" in text
+
+	def test_the_file_of_the_version (self):
+		assert (PACKAGE_ROOT / "version.txt").read_text ().strip () == PYCERVER_VERSION
 
 class TestLibraryVersion:
 
