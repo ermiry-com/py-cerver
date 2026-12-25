@@ -559,10 +559,13 @@ cerver_set_cerver_data = lib_function (
 	"cerver_set_cerver_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets the data of the cerver and how it is released.
 
+	Without an action it is released with free (), so it has to be memory of malloc (): the one of a Python object, like
+	bytes, would end the process.
+
 	Args:
 		cerver: The cerver.
 		data: The data.
-		delete_data: An Action kept by the caller that releases it, or None.
+		delete_data: An Action kept by the caller that releases it, None uses free ().
 	"""
 )
 
