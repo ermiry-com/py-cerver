@@ -2,9 +2,12 @@
 
 import csv
 import io
+import os
 import re
+import time
 import unicodedata
 import urllib.parse
+import zipfile
 
 from ctypes import c_void_p, c_size_t, c_uint8, c_bool
 from typing import Any, Iterable, Iterator
@@ -13,7 +16,7 @@ from ...lib import lib_c_string, lib_function
 from ...utils.log import cerver_log_error
 
 from ..cerver.receive import http_receive_get_endpoint, http_receive_is_head
-from ..content import HTTP_CONTENT_TYPE_BIN, HTTP_CONTENT_TYPE_CSV
+from ..content import HTTP_CONTENT_TYPE_BIN, HTTP_CONTENT_TYPE_CSV, HTTP_CONTENT_TYPE_ZIP
 from ..requests.methods import REQUEST_METHOD_HEAD
 from ..status import HTTP_STATUS_OK
 from ..tree import http_endpoint_get_method
@@ -26,11 +29,14 @@ __all__ = [
 	"http_response_stream_begin", "http_response_stream_write",
 	"http_response_stream_end", "http_response_stream_end_with_trailers", "http_response_stream_is_active",
 	"http_content_disposition",
-	"http_response_stream_send", "http_response_csv_send"
+	"http_response_stream_send", "http_response_csv_send", "http_response_zip_send"
 ]
 
 # the small pieces are joined until they have this size, to not make a send for each one
 STREAM_BUFFER_SIZE = 1 << 14
+
+# how much of a file is read at once
+STREAM_FILE_SIZE = 1 << 16
 
 TEXT_ENCODING = "utf-8"
 
@@ -49,6 +55,9 @@ FILENAME_REPLACEMENT = "_"
 
 DISPOSITION_NAME = "Content-Disposition"
 DISPOSITION_FIELD = b"content-disposition"
+
+ZIP_PARENT = ".."
+ZIP_DRIVE_PATTERN = re.compile (r"[A-Za-z]:")
 
 http_response_stream_begin = lib_function (
 	"http_response_stream_begin", [c_void_p, c_void_p], c_uint8,
@@ -311,3 +320,99 @@ def http_response_csv_send (
 
 	finally:
 		stream_close (iterator, rows)
+
+class ZipOutput:
+	"""A file that is only written: it keeps the bytes of a ZIP until they are sent."""
+
+	def __init__ (self):
+		self.content = bytearray ()
+
+	def write (self, data: Any) -> int:
+		"""Adds bytes."""
+		self.content += data
+		return len (data)
+
+	def flush (self) -> None:
+		"""Does nothing, zipfile calls it."""
+
+	def take (self) -> bytes:
+		"""Returns the bytes that were written since the last call."""
+		result = bytes (self.content)
+		self.content.clear ()
+
+		return result
+
+def zip_name_check (name: str) -> None:
+	"""Checks the name of a file of a ZIP.
+
+	Raises:
+		ValueError: If it is empty, or if it would be extracted out of its folder.
+	"""
+	path = name.replace ("\\", "/")
+
+	if ((not path) or path.startswith ("/") or ZIP_DRIVE_PATTERN.match (path) or (ZIP_PARENT in path.split ("/"))):
+		raise ValueError (f"Invalid name in a ZIP: {name!r}")
+
+def zip_entry (name: str, source: str | os.PathLike | bytes, compression: int) -> tuple:
+	"""Returns the ZipInfo of a file and the file to read it."""
+	zip_name_check (name)
+
+	if (isinstance (source, bytes)):
+		info = zipfile.ZipInfo (name, time.localtime ()[:6])
+		info.file_size = len (source)
+		content = io.BytesIO (source)
+
+	else:
+		info = zipfile.ZipInfo.from_file (source, name, strict_timestamps=False)
+		content = open (source, "rb")
+
+	info.compress_type = compression
+
+	return info, content
+
+def zip_pieces (files: Iterable [tuple], compression: int) -> Iterator [bytes]:
+	"""Encodes the files of a ZIP, and its directory at the end."""
+	output = ZipOutput ()
+	archive = zipfile.ZipFile (output, "w", compression)
+
+	for name, source in files:
+		info, content = zip_entry (name, source, compression)
+
+		with content, archive.open (info, "w") as entry:
+			data = content.read (STREAM_FILE_SIZE)
+			while (data):
+				entry.write (data)
+				yield output.take ()
+				data = content.read (STREAM_FILE_SIZE)
+
+	archive.close ()
+	yield output.take ()
+
+def http_response_zip_send (
+	http_receive: int, files: Iterable [tuple], filename: str,
+	compression: int = zipfile.ZIP_STORED, headers: dict | None = None
+) -> bool:
+	"""Sends a ZIP as its files are read, as a download; see http_response_stream_send ().
+
+	Args:
+		http_receive: The HttpReceive of the request.
+		files: The (name in the ZIP, source) of each file, where the source is its path or its bytes. A name that is
+			absolute or that has .. is a ValueError. A repeated name is in the ZIP twice, but most programs extract only
+			its last file, so they have to be different. It is always closed if it has a close ().
+		filename: The name of the ZIP.
+		compression: A ZIP_* value of zipfile, without compression by default because the images already have it.
+		headers: More headers by their name.
+
+	Returns:
+		True when everything was sent, False if the client left before the end.
+	"""
+	iterator = iter (files)
+
+	try:
+		return http_response_stream_send (
+			http_receive, zip_pieces (iterator, compression),
+			content_type=HTTP_CONTENT_TYPE_ZIP, headers=http_response_download_headers (filename, headers)
+		)
+
+	finally:
+		stream_close (iterator, files)
