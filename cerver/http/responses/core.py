@@ -555,7 +555,7 @@ http_response_compile = lib_function (
 		response: The HttpResponse.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error: a response whose header could not be allocated is not compiled with only its body.
 	"""
 )
 

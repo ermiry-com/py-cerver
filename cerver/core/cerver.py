@@ -546,7 +546,8 @@ cerver_set_receive_resync = lib_function (
 	"""Sets if a corrupted stream of a client continues at its next valid header instead of closing.
 
 	The bad bytes count as one bad packet, and the connection is closed when the received buffer has no
-	valid header; only for peers that send cerver packets.
+	valid header; only for peers that send cerver packets. A connection that has not authenticated does not resync,
+	it is closed.
 
 	Args:
 		cerver: The cerver.
