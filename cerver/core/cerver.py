@@ -1069,10 +1069,15 @@ cerver_teardown = lib_function (
 	"cerver_teardown", [c_void_p], c_uint8,
 	"""Stops the cerver, drains its connections with its drain policy and releases it.
 
+	A game cerver also waits for its lobbies, without a timeout. The update of a lobby, the end of its game type and the
+	actions of the game type can not call it, they use cerver_shutdown (). An event with its own thread (create_thread)
+	can not call it in any cerver, because it would wait for itself.
+
 	Args:
-		cerver: The cerver, it must not be used after this call.
+		cerver: The cerver, it must not be used after this call returns 0.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error, in a thread of a lobby or in one that has the lock of the game cerver
+		(game_cerver_lock ()): nothing changed, it can be called again by another thread or without the lock.
 	"""
 )

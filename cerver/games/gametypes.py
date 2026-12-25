@@ -76,6 +76,8 @@ game_type_set_on_lobby_join = lib_function (
 	"game_type_set_on_lobby_join", [c_void_p, Action], None,
 	"""Sets the action that runs when a player joins a lobby, it gets a LobbyPlayer.
 
+	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
+
 	Args:
 		game_type: The GameType.
 		on_lobby_join: A kept Action.
@@ -86,6 +88,8 @@ game_type_set_on_lobby_leave = lib_function (
 	"game_type_set_on_lobby_leave", [c_void_p, Action], None,
 	"""Sets the action that runs when a player leaves a lobby, it gets a LobbyPlayer.
 
+	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
+
 	Args:
 		game_type: The GameType.
 		on_lobby_leave: A kept Action.
@@ -95,6 +99,8 @@ game_type_set_on_lobby_leave = lib_function (
 game_type_set_init = lib_function (
 	"game_type_set_init", [c_void_p, Action], None,
 	"""Sets the action that runs when the owner of a lobby requests GAME_INIT, it gets a LobbyPlayer.
+
+	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
 
 	Args:
 		game_type: The GameType.
