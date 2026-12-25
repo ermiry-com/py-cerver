@@ -6,7 +6,8 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
-| 1.2b-22 | 2.1b-35 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
+| 1.2b-23 | 2.1b-37 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
+| 1.2b-22 | 2.1b-35 to 2.1b-36 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-21 | 2.1b-34 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-20 | 2.1b-33 to 2.1b-34 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-19 | 2.1b-32 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -31,7 +32,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 | 1.1 | 2.0b-72 or newer | 3.10 to 3.14 |
 | 1.0 | 2.0b-64 or newer | 3.10 to 3.14 |
 
-PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, and then from the paths of the system linker. The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
+PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, and then from the paths of the system linker. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.2b-23). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
 
 ## Installation
 
