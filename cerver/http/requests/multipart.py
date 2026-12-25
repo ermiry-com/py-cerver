@@ -1,6 +1,6 @@
 """The parts of a multipart/form-data request: its values and its uploaded files."""
 
-from ctypes import c_void_p, c_char_p, c_int, c_uint8, c_bool
+from ctypes import c_void_p, c_char_p, c_int, c_uint, c_bool
 
 from ...lib import lib_function, lib_c_string
 
@@ -36,7 +36,7 @@ http_request_get_current_mpart = lib_function (
 )
 
 http_request_get_n_files = lib_function (
-	"http_request_get_n_files", [c_void_p], c_uint8,
+	"http_request_get_n_files", [c_void_p], c_uint,
 	"""Returns how many files the request uploaded.
 
 	Args:
@@ -48,7 +48,7 @@ http_request_get_n_files = lib_function (
 )
 
 http_request_get_n_values = lib_function (
-	"http_request_get_n_values", [c_void_p], c_uint8,
+	"http_request_get_n_values", [c_void_p], c_uint,
 	"""Returns how many values (parts without a file) the request has.
 
 	Args:
