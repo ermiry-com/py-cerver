@@ -513,7 +513,8 @@ http_web_socket_settings_set_ping_milliseconds = lib_function (
 
 http_web_socket_settings_set_close_timeout_milliseconds = lib_function (
 	"http_web_socket_settings_set_close_timeout_milliseconds", [c_void_p, c_uint], None,
-	"""Sets the milliseconds that the closing handshake waits for the peer."""
+	"""Sets the milliseconds that the closing handshake waits for the peer, and in an event loop also for the methods of
+	the messages that arrived before the close."""
 )
 
 http_web_socket_settings_set_send_timeout_milliseconds = lib_function (
