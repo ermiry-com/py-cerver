@@ -27,7 +27,7 @@ CERVER_LIBRARY_DEFAULT_PATH = "/usr/local/lib/libcerver.so"
 CERVER_LIBRARY_NAME = "cerver"
 
 # the oldest cerver whose functions have the types that the package declares
-CERVER_MINIMUM_VERSION = "2.1b-37"
+CERVER_MINIMUM_VERSION = "2.1b-38"
 
 # a release like 2.0 or 2.0.1, or a beta like 2.0b-89
 VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")

@@ -42,7 +42,7 @@ cerver_version_get = lib_function (
 	"""Returns the id of the version of the libcerver that is loaded.
 
 	Returns:
-		The id as bytes, like b"2.1b-37".
+		The id as bytes, like b"2.1b-38".
 	"""
 )
 
