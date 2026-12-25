@@ -8,11 +8,14 @@ and at last from the paths of the system linker.
 import ctypes
 import ctypes.util
 import os
+import re
 from typing import Any
 
 __all__ = [
 	"CERVER_LIBRARY_VARIABLE", "CERVER_LIBRARY_DEFAULT_PATH", "CERVER_LIBRARY_NAME",
+	"CERVER_MINIMUM_VERSION",
 	"CerverLibraryError",
+	"lib_version_key", "lib_check_version",
 	"lib", "libc", "libc_free",
 	"lib_functions", "lib_function",
 	"LibOwnedPointer",
@@ -23,10 +26,16 @@ CERVER_LIBRARY_VARIABLE = "CERVER_LIBRARY"
 CERVER_LIBRARY_DEFAULT_PATH = "/usr/local/lib/libcerver.so"
 CERVER_LIBRARY_NAME = "cerver"
 
+# the oldest cerver whose functions have the types that the package declares
+CERVER_MINIMUM_VERSION = "2.1b-37"
+
+# a release like 2.0 or 2.0.1, or a beta like 2.0b-89
+VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")
+
 TEXT_ENCODING = "utf-8"
 
 class CerverLibraryError (ImportError):
-	"""Raised when libcerver can not be found or loaded."""
+	"""Raised when libcerver can not be found or loaded, or when it is too old."""
 
 def lib_candidates () -> list:
 	"""Returns the paths where libcerver is looked for, in order."""
@@ -44,14 +53,66 @@ def lib_candidates () -> list:
 
 	return candidates
 
+def lib_version_key (version: str) -> tuple:
+	"""Converts the id of a version of cerver into a value that is compared in the order of the versions.
+
+	Args:
+		version: The id, like 2.0b-89, 2.0 or 2.0.1.
+
+	Returns:
+		Its numbers, where a release goes after all of its betas.
+
+	Raises:
+		ValueError: If it is not the id of a version.
+	"""
+	found = VERSION_PATTERN.fullmatch (version)
+	if (found is None):
+		raise ValueError (f"Invalid version of cerver: {version}")
+
+	major, minor, patch, beta = found.groups ()
+
+	return (int (major), int (minor), int (patch or 0), beta is None, int (beta or 0))
+
+def lib_check_version (library: Any, path: str) -> None:
+	"""Checks that a loaded library is not older than the one that the package needs.
+
+	Args:
+		library: The loaded library.
+		path: The path where it was found, for the error.
+
+	Raises:
+		CerverLibraryError: If it is older than CERVER_MINIMUM_VERSION, or its version is not one of cerver.
+	"""
+	needed = f"pycerver needs cerver {CERVER_MINIMUM_VERSION} or newer"
+
+	try:
+		version_get = library.cerver_version_get
+
+	except AttributeError as error:
+		raise CerverLibraryError (f"{needed}, the one in {path} is older") from error
+
+	version_get.argtypes = []
+	version_get.restype = ctypes.c_char_p
+
+	version = version_get ()
+
+	try:
+		is_older = lib_version_key (version.decode (TEXT_ENCODING)) < lib_version_key (CERVER_MINIMUM_VERSION)
+
+	except (AttributeError, ValueError) as error:
+		raise CerverLibraryError (f"{needed}, the one in {path} has an unknown version: {version}") from error
+
+	if (is_older):
+		raise CerverLibraryError (f"{needed}, the one in {path} is {version.decode (TEXT_ENCODING)}")
+
 def lib_load () -> ctypes.CDLL:
-	"""Loads libcerver from the first path that works.
+	"""Loads libcerver from the first path that has it, an old one there is an error and the next paths are not tried.
 
 	Returns:
 		The loaded library.
 
 	Raises:
-		CerverLibraryError: If no path has a library that can be loaded.
+		CerverLibraryError: If no path has a library that can be loaded, or if it is too old.
 	"""
 	errors = []
 
@@ -60,10 +121,14 @@ def lib_load () -> ctypes.CDLL:
 		try:
 			# the errno of a call is read with ctypes.get_errno ()
 			library = ctypes.CDLL (candidate, use_errno=True)
+			lib_check_version (library, candidate)
 			break
 
 		except OSError as error:
 			errors.append (f"{candidate}: {error}")
+
+		except CerverLibraryError as error:
+			raise CerverLibraryError ("; ".join ([str (error), *errors])) from error
 
 	if (library is None):
 		raise CerverLibraryError (

@@ -21,7 +21,7 @@ from cerver.http import http_route_duration_buckets, HTTP_ROUTE_STATS_DURATION_B
 from cerver.http import http_request_method_to_string, http_request_method_from_string, http_request_method_is_valid
 from cerver.http import REQUEST_METHOD_PATCH, REQUEST_METHOD_MSEARCH, REQUEST_METHOD_QUERY
 from cerver.http import REQUEST_METHOD_UNDEFINED, REQUEST_METHOD_SIZE
-from cerver.http import jwt_alg_str, jwt_str_alg, JWT_ALG_RS256
+from cerver.http import jwt_alg_str, jwt_str_alg, JWT_ALG_INVAL, JWT_ALG_RS256
 from cerver.http.responses.core import http_send_response_body
 from cerver.http import HTTP_CONTENT_TYPE_JSON, HTTP_CONTENT_TYPE_HTML
 from cerver.http import HTTP_HEADER_SET_COOKIE, HTTP_HEADER_LOCATION, HTTP_HEADER_CONTENT_TYPE
@@ -150,6 +150,7 @@ class TestNames:
 
 	def test_algorithm (self):
 		assert jwt_alg_str (JWT_ALG_RS256) == b"RS256"
+		assert jwt_alg_str (JWT_ALG_INVAL + 1) == jwt_alg_str (JWT_ALG_INVAL) == b"Invalid"
 		assert jwt_str_alg (b"RS256") == JWT_ALG_RS256
 
 class TestJwtValues:

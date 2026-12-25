@@ -122,10 +122,10 @@ http_content_type_mime = lib_function (
 
 http_content_type_with_mime = lib_function (
 	"http_content_type_with_mime", [c_char_p], ContentType,
-	"""Returns the content type of a mime.
+	"""Returns the content type of a mime, compared without case and without its parameters.
 
 	Args:
-		mime_string: The mime, as bytes.
+		mime_string: The mime or the value of a Content-Type, as bytes, like b"text/html; charset=utf-8".
 
 	Returns:
 		An HTTP_CONTENT_TYPE_* value, HTTP_CONTENT_TYPE_NONE if it is unknown.
@@ -164,7 +164,7 @@ http_content_type_is_json = lib_function (
 		description: The value of the header, as bytes.
 
 	Returns:
-		True for application/json.
+		True for application/json, in any case and also with parameters, like a charset.
 	"""
 )
 

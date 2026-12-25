@@ -177,11 +177,14 @@ http_route_child_add = lib_function (
 
 http_route_set_modifier = lib_function (
 	"http_route_set_modifier", [c_void_p, HttpRouteModifier], None,
-	"""Sets the modifier of a route.
+	"""Sets the modifier of a route, its children do not take it.
+
+	A multi-part request to a route without HTTP_ROUTE_MODIFIER_MULTI_PART is answered with 415, also
+	a form that only has values, and its handler does not run (cerver 2.1b-37).
 
 	Args:
 		route: The HttpRoute.
-		modifier: HTTP_ROUTE_MODIFIER_MULTI_PART to receive uploads.
+		modifier: HTTP_ROUTE_MODIFIER_MULTI_PART to receive uploads and multi-part forms.
 	"""
 )
 

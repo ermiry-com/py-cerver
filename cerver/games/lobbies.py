@@ -353,12 +353,15 @@ lobby_teardown = lib_function (
 	"lobby_teardown", [c_void_p, c_void_p], c_int,
 	"""Destroys the game data of a lobby and releases the reference of the game cerver.
 
+	The players are released with the lobby. In an action of the game type, that has the lock of the game cerver, it
+	returns before the end when a thread of the lobby still runs: that thread ends the lobby.
+
 	Args:
 		game_cerver: The GameCerver.
 		lobby: The Lobby.
 
 	Returns:
-		0 on success, 1 on error.
+		0 if the lobby ended or its last thread ends it, 1 on error.
 	"""
 )
 

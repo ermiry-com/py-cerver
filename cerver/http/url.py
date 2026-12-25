@@ -147,7 +147,8 @@ def url_parse (text: str | bytes) -> HttpUrl | None:
 	"""Parses an absolute url: http://, https://, ws:// or wss://.
 
 	Args:
-		text: The url, without a fragment, user information, spaces nor control characters.
+		text: The url, without a fragment, user information, spaces nor control characters. Its path and its query have
+			to fit in HTTP_URL_TARGET_SIZE, a query without a path with the / that goes before it.
 
 	Returns:
 		The HttpUrl, None when the url is not valid.

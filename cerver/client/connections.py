@@ -54,14 +54,19 @@ client_connection_register = lib_function (
 
 client_connection_unregister = lib_function (
 	"client_connection_unregister", [c_void_p, c_void_p], c_int,
-	"""Unregisters a connection from the client.
+	"""Unregisters a connection from the client, without deleting it.
+
+	From then on the connection belongs to the caller, that releases it with connection_delete (). Its
+	thread can still use the client: release the connection before client_teardown (), that waits for that thread
+	without waking it up.
 
 	Args:
 		client: The client.
 		connection: The connection.
 
 	Returns:
-		0 on success, 1 on error or if it is not a connection of the client.
+		0 on success, 1 on error, if it is not a connection of the client or if it is already ending: the client deletes
+		it.
 	"""
 )
 

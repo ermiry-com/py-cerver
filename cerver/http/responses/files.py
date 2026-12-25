@@ -32,7 +32,10 @@ http_response_send_file = lib_function (
 		filename: The path, as bytes.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 if the path is not a regular file, it can not be opened or it was not sent. For the first two
+		nothing was sent, and the request is answered with 500 when the handler returns. They can not be told apart from
+		a send that failed after its header: a handler that wants its own answer checks the file before the call, and
+		sends nothing after a 1.
 	"""
 )
 
@@ -97,14 +100,18 @@ http_response_handle_video = lib_function (
 	"""Sends a video with the Range of the request, as RFC 9110 says (cerver 2.0b-75).
 
 	Without a valid Range the whole video goes with 200, a range inside the video
-	with 206 (bytes=N-M includes M), and one that starts after its end gets 416.
+	with 206 (bytes=N-M includes M), and one that starts after its end gets 416. A HEAD
+	request only gets the header of the whole video.
 
 	Args:
 		http_receive: The HttpReceive of the request.
 		filename: The path of the video, as bytes.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 if the path is not a regular file, it can not be opened or it was not sent. For the first two
+		nothing was sent, and the request is answered with 500 when the handler returns. They can not be told apart from
+		a send that failed after its header: a handler that wants its own answer checks the file before the call, and
+		sends nothing after a 1.
 	"""
 )
 

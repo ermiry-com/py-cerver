@@ -322,7 +322,8 @@ http_group_set_body_streaming = lib_function (
 	the versions before it gave them their body whole.
 
 	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
-	multi-parts are not parsed. The timeout is the one of each read, not of the whole body: a client that is slow keeps
+	multi-parts are not parsed. A multi-part request needs HTTP_ROUTE_MODIFIER_MULTI_PART also here, without it it is
+	answered with 415. The timeout is the one of each read, not of the whole body: a client that is slow keeps
 	a thread while it sends, a handler that needs a total time measures it between the pieces. With event loops, the
 	endpoints with slow uploads go in a pool of their own (http_cerver_pool_create ()).
 
@@ -463,6 +464,9 @@ http_endpoint_set_modifier = lib_function (
 	"http_endpoint_set_modifier", [c_void_p, HttpRouteModifier], None,
 	"""Sets the modifier of an endpoint.
 
+	A multi-part request to an endpoint without HTTP_ROUTE_MODIFIER_MULTI_PART is answered with 415, also
+	a form that only has values, and its handler does not run (cerver 2.1b-37).
+
 	Args:
 		endpoint: The HttpEndpoint.
 		modifier: An HTTP_ROUTE_MODIFIER_* value.
@@ -567,7 +571,8 @@ http_endpoint_set_body_streaming = lib_function (
 	the versions before it gave them their body whole.
 
 	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
-	multi-parts are not parsed. The timeout is the one of each read, not of the whole body: a client that is slow keeps
+	multi-parts are not parsed. A multi-part request needs HTTP_ROUTE_MODIFIER_MULTI_PART also here, without it it is
+	answered with 415. The timeout is the one of each read, not of the whole body: a client that is slow keeps
 	a thread while it sends, a handler that needs a total time measures it between the pieces. With event loops, the
 	endpoints with slow uploads go in a pool of their own (http_cerver_pool_create ()).
 

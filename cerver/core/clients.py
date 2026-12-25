@@ -110,14 +110,19 @@ client_connection_add = lib_function (
 
 client_connection_remove = lib_function (
 	"client_connection_remove", [c_void_p, c_void_p], c_uint8,
-	"""Removes a connection from a client.
+	"""Removes a connection from a client, without deleting it.
+
+	From then on the connection belongs to the caller, that releases it with connection_delete (). Its
+	thread can still use the client: release the connection before client_teardown (), that waits for that thread
+	without waking it up.
 
 	Args:
 		client: The client.
 		connection: The connection.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error, if it is not a connection of the client or if it is already ending: the client deletes
+		it.
 	"""
 )
 

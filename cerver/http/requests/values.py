@@ -94,11 +94,14 @@ def http_request_content_type_is_multi_part (request: int) -> bool:
 		request: The request.
 
 	Returns:
-		True if the request declares a multipart/form-data body, in any case.
+		True if the request declares a multipart/form-data body, in any case and with any parameters.
 	"""
 	content_type = http_request_get_header_string (request, HTTP_HEADER_CONTENT_TYPE)
 
-	return (content_type is not None) and (HTTP_CONTENT_TYPE_MULTI_PART in content_type.lower ())
+	if (content_type is None):
+		return False
+
+	return content_type.split (";")[0].rstrip (" \t").lower () == HTTP_CONTENT_TYPE_MULTI_PART
 
 def http_request_get_custom_header_string (request: int, name: str) -> str | None:
 	"""Returns the value of a header that cerver does not know, by its name.

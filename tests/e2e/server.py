@@ -44,8 +44,12 @@ from cerver.http import http_cerver_add_origin_to_whitelist
 from cerver.http import http_cerver_set_request_id
 from cerver.http import http_cerver_set_trusted_proxies
 from cerver.http import http_group_set_cors
+from cerver.http import http_group_set_modifier
+from cerver.http import http_request_content_type_is_json
 from cerver.http import http_request_get_client_ip
 from cerver.http import http_request_get_id
+from cerver.http import http_request_get_n_files
+from cerver.http import http_request_get_n_values
 from cerver.http import HTTP_HEADER_SET_COOKIE
 from cerver.http import http_response_add_content_length_header
 from cerver.http import http_response_add_content_type_header
@@ -67,6 +71,7 @@ from cerver.http import HTTP_HEADER_ORIGIN
 from cerver.http import http_cerver_set_video_chunk_size
 from cerver.http import http_response_add_whitelist_cors_header_from_cerver
 from cerver.http import http_response_handle_video
+from cerver.http import http_response_send_file
 from cerver.http.decorators import HttpGroup
 
 from cerver import files_create_dir
@@ -109,6 +114,7 @@ ALLOWED_ORIGIN = b"http://allowed.com"
 
 # a video of 64 bytes, a range without an end sends 16 of them
 VIDEO_PATH = b"/tmp/pycerver-e2e-video.mkv"
+DIRECTORY_PATH = b"/tmp"
 VIDEO_CONTENT = bytes (range (1 << 6))
 VIDEO_CHUNK_SIZE = 1 << 4
 
@@ -215,6 +221,28 @@ def _routes (http_cerver: c_void_p):
 
 		http_send_response (http_receive, HTTP_STATUS_OK, {"files": files})
 
+	@api.post ("upload/count", modifier=HTTP_ROUTE_MODIFIER_MULTI_PART)
+	def upload_count_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {
+			"files": http_request_get_n_files (request),
+			"values": http_request_get_n_values (request)
+		})
+
+	@api.post ("upload/undeclared")
+	def upload_undeclared_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"handled": True})
+
+	forms = HttpGroup.create (http_cerver, "api/forms")
+	http_group_set_modifier (forms.group, HTTP_ROUTE_MODIFIER_MULTI_PART)
+
+	@forms.post ("inherited")
+	def forms_inherited_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"values": http_request_get_n_values (request)})
+
+	@api.post ("type")
+	def type_handler (http_receive, request):
+		http_send_response (http_receive, HTTP_STATUS_OK, {"json": http_request_content_type_is_json (request)})
+
 	@api.post ("method")
 	def method_handler (http_receive, request):
 		http_send_response (http_receive, HTTP_STATUS_OK, {"method": "POST"})
@@ -241,6 +269,14 @@ def _routes (http_cerver: c_void_p):
 			found = {"states": list (gone_found["states"]), "gone": list (gone_found["gone"])}
 
 		http_send_response (http_receive, HTTP_STATUS_OK, found)
+
+	@api.get ("directory/file")
+	def directory_file_handler (http_receive, request):
+		http_response_send_file (http_receive, HTTP_STATUS_OK, DIRECTORY_PATH)
+
+	@api.get ("directory/video")
+	def directory_video_handler (http_receive, request):
+		http_response_handle_video (http_receive, DIRECTORY_PATH)
 
 	@api.get ("video")
 	def video_handler (http_receive, request):
