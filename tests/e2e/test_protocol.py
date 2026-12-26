@@ -60,10 +60,11 @@ def receive_packet (connection: socket.socket) -> tuple[PacketHeader, bytes]:
 
 	return header, receive_exactly (connection, header.packet_size - PACKET_HEADER_SIZE)
 
-def send_packet (connection: socket.socket, packet_type: int, request_type: int, data: bytes) -> None:
+def send_packet (connection: socket.socket, packet_type: int, request_type: int, data: bytes, flags: int = 0) -> None:
 	header = PacketHeader ()
 	header.packet_type = packet_type
 	header.request_type = request_type
+	header.flags = flags
 	header.packet_size = PACKET_HEADER_SIZE + len (data)
 
 	connection.sendall (packet_header_to_bytes (header) + data)

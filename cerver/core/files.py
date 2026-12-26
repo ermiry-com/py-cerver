@@ -1,7 +1,7 @@
 """Files: directories, paths, images, the files cerver and the sending of files to a connection."""
 
 from ctypes import CFUNCTYPE, POINTER, Structure
-from ctypes import c_int, c_uint, c_uint8, c_uint64, c_char, c_char_p, c_bool, c_void_p
+from ctypes import c_int, c_uint, c_uint8, c_uint32, c_uint64, c_char, c_char_p, c_bool, c_void_p
 from ctypes import c_size_t, c_ssize_t, byref, create_string_buffer, string_at
 from typing import TypeAlias
 
@@ -15,6 +15,7 @@ __all__ = [
 	"FileUploadHandler", "FileUploadCallback",
 	"file_cerver_add_path", "file_cerver_set_uploads_path",
 	"file_cerver_set_file_upload_handler", "file_cerver_set_file_upload_cb",
+	"FILE_CERVER_DEFAULT_MIN_RECEIVE_RATE", "file_cerver_set_min_receive_rate",
 	"file_cerver_search_file", "file_cerver_send_file", "file_cerver_stats_print",
 	"files_sanitize_filename", "files_sanitize_complete_filename",
 	"files_create_dir", "files_create_recursive_dir", "file_move_to",
@@ -39,6 +40,9 @@ FILENAME_DEFAULT_SIZE = 1024
 FILES_MOVE_SIZE = 2048
 
 FILE_CERVER_MAX_PATHS = 32
+
+# bytes per second
+FILE_CERVER_DEFAULT_MIN_RECEIVE_RATE = 1024
 
 # rwxr-xr-x
 FILES_DEFAULT_DIRECTORY_MODE = 0o755
@@ -92,6 +96,20 @@ file_cerver_set_file_upload_cb = lib_function (
 	Args:
 		file_cerver: The FileCerver.
 		file_upload_cb: A FileUploadCallback kept by the caller.
+	"""
+)
+
+file_cerver_set_min_receive_rate = lib_function (
+	"file_cerver_set_min_receive_rate", [c_void_p, c_uint32], None,
+	"""Sets the bytes per second that a client that sends a file has to keep, before the cerver starts (cerver 2.0.1).
+
+	The default upload handler ends the connection of a slower one. Only the time that the cerver waits for the client
+	counts: 4 receive timeouts of its connection, and one second more for each min_receive_rate bytes that came.
+
+	Args:
+		file_cerver: The FileCerver, pycerver does not have a function that gets the one of a cerver yet.
+		min_receive_rate: The bytes per second, by default FILE_CERVER_DEFAULT_MIN_RECEIVE_RATE; 0 does not limit how
+			long a file takes.
 	"""
 )
 

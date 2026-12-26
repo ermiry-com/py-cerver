@@ -8,10 +8,11 @@ PROBE = Path ("/opt/pycerver/probe")
 PROBE_CONSTANT = "constant"
 PROBE_SIZE = "size"
 PROBE_OFFSET = "offset"
+PROBE_FIELD = "field"
 
 def probe_read () -> dict:
-	"""Runs the probe and returns its values by kind: constants, sizes and offsets."""
-	values = {PROBE_CONSTANT: {}, PROBE_SIZE: {}, PROBE_OFFSET: {}}
+	"""Runs the probe and returns its values by kind: constants, sizes, offsets and fields."""
+	values = {PROBE_CONSTANT: {}, PROBE_SIZE: {}, PROBE_OFFSET: {}, PROBE_FIELD: {}}
 
 	output = subprocess.run ([str (PROBE)], capture_output=True, text=True, check=True).stdout
 	for line in output.splitlines ():
