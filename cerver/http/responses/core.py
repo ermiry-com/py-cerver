@@ -51,6 +51,8 @@ TEXT_ENCODING = "utf-8"
 HEADERS_OF_CERVER = (
 	HTTP_HEADER_CONNECTION, HTTP_HEADER_CONTENT_LENGTH, HTTP_HEADER_SERVER, HTTP_HEADER_TRANSFER_ENCODING
 )
+# HTTP_HEADER_NAME_MAX, the most bytes of the name of a header
+HEADER_NAME_SIZE = 128
 # the characters of a token (RFC 9110)
 HEADER_NAME_PATTERN = re.compile (rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
 HEADER_INVALID_BYTES = (b"\r", b"\n", b"\0")
@@ -204,7 +206,8 @@ http_response_header_set_with_name = lib_function (
 		value: The value, as bytes, without a CR, a LF or a NUL.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error: a name or a value that is not valid, or one of the headers that only cerver sets
+		(Connection, Content-Length and Transfer-Encoding).
 	"""
 )
 
@@ -218,7 +221,8 @@ http_response_header_add_with_name = lib_function (
 		value: The value, as bytes, without a CR, a LF or a NUL.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error: a name or a value that is not valid, or one of the headers that only cerver sets
+		(Connection, Content-Length and Transfer-Encoding).
 	"""
 )
 
@@ -327,7 +331,7 @@ def http_response_fields (headers: dict | None) -> list:
 	for name, value in (headers or {}).items ():
 		field = lib_c_string (name)
 
-		if (not HEADER_NAME_PATTERN.fullmatch (field)):
+		if ((len (field) > HEADER_NAME_SIZE) or (not HEADER_NAME_PATTERN.fullmatch (field))):
 			raise ValueError (f"{name!r} is not the name of a header")
 
 		if (http_header_type_with_string (field) in HEADERS_OF_CERVER):
