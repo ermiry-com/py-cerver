@@ -8,7 +8,6 @@ import pytest
 import socket
 import struct
 import threading
-import time
 import zipfile
 
 from decimal import Decimal
@@ -28,7 +27,6 @@ from cerver.testing import HttpTestClient
 pytestmark = [pytest.mark.e2e]
 
 WAIT_SECONDS = 8
-POLL_SECONDS = 0.02
 
 PIECES = [f"piece {index} ".encode ("utf-8") for index in range (1 << 12)]
 BIG_PIECE = b"x" * (1 << 20)
@@ -49,6 +47,29 @@ LINGER_RESET = struct.pack ("ii", 1, 0)
 produced = []
 closed = threading.Event ()
 sent = []
+
+class Running:
+	"""The handlers that did not return yet: a client has all the response before its handler returns."""
+
+	def __init__ (self):
+		self.condition = threading.Condition ()
+		self.n_handlers = 0
+
+	def __enter__ (self):
+		with self.condition:
+			self.n_handlers += 1
+
+	def __exit__ (self, *error):
+		with self.condition:
+			self.n_handlers -= 1
+			self.condition.notify_all ()
+
+	def wait (self) -> bool:
+		"""Waits until they return, returns False if they did not."""
+		with self.condition:
+			return self.condition.wait_for (lambda: self.n_handlers == 0, WAIT_SECONDS)
+
+running = Running ()
 
 def pieces_record (pieces):
 	"""A generator that tells when it was closed."""
@@ -104,12 +125,14 @@ def create_service (port: int) -> int:
 		@api.get (f"/{name}")
 		@http_json
 		def handler (http_receive, request):
-			sent.append (http_response_stream_send (http_receive, pieces_record (pieces ()), **options))
+			with running:
+				sent.append (http_response_stream_send (http_receive, pieces_record (pieces ()), **options))
 
 	@api.head ("/only-head")
 	@http_json
 	def only_head (http_receive, request):
-		sent.append (http_response_stream_send (http_receive, pieces_record (pieces_forever ())))
+		with running:
+			sent.append (http_response_stream_send (http_receive, pieces_record (pieces_forever ())))
 
 	@api.get ("/source")
 	@http_json
@@ -209,6 +232,7 @@ def client ():
 
 @pytest.fixture (autouse=True)
 def records ():
+	assert running.wait ()
 	produced.clear ()
 	sent.clear ()
 	closed.clear ()
@@ -243,11 +267,7 @@ class TestStream:
 		assert client.head ("/api/only-head").status == 200
 		assert produced == []
 
-		# the client has all the response before the handler returns
-		deadline = time.monotonic () + WAIT_SECONDS
-		while ((not sent) and (time.monotonic () < deadline)):
-			time.sleep (POLL_SECONDS)
-
+		assert running.wait ()
 		assert sent == [True]
 
 	def test_an_error_after_the_headers_in_http_1_0 (self, client):
@@ -284,10 +304,11 @@ class TestStream:
 			connection.setsockopt (socket.SOL_SOCKET, socket.SO_LINGER, LINGER_RESET)
 
 		assert closed.wait (WAIT_SECONDS)
+		assert running.wait ()
+		assert sent == [False]
 
 		# the next request is only answered by a cerver that goes on
 		assert client.get ("/api/empty").status == 200
-		assert sent[0] is False
 
 class TestSources:
 
