@@ -5,6 +5,7 @@ from ctypes import c_int, c_int32, c_bool, c_char_p, c_void_p
 from ctypes import c_uint, c_uint8, c_uint16, c_uint32, c_size_t
 from typing import TypeAlias
 
+from ..callbacks import callback_failures, callback_status
 from ..lib import lib_function
 
 from ..network.network import Protocol, PROTOCOL_TCP, SockaddrStoragePointer
@@ -88,6 +89,8 @@ CONNECTION_STATE_DISCONNECTED = 8
 
 # u8 (*) (void *custom_data_ptr, char *buffer, const size_t buffer_size), returns 0 on success
 ConnectionCustomReceive: TypeAlias = CFUNCTYPE (c_uint8, c_void_p, c_void_p, c_size_t) # type: ignore
+
+callback_failures[ConnectionCustomReceive] = (1, callback_status)
 
 class ConnectionCustomReceiveData (Structure):
 	"""What a custom receive method gets, ``ConnectionCustomReceiveData``.

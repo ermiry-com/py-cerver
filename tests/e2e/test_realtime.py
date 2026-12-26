@@ -145,6 +145,13 @@ class TestExceptions:
 			client.send ("still")
 			assert client.recv (timeout=TIMEOUT_SECONDS) == "still"
 
+	def test_upgrade_that_is_async (self, websockets_server):
+		# what it returns was not run, so it can not accept the connection
+		with pytest.raises (InvalidStatus) as rejected:
+			connect (f"{URL}/ws/async", open_timeout=TIMEOUT_SECONDS)
+
+		assert rejected.value.response.status_code == 500
+
 class TestHelpers:
 
 	def test_stats (self, websockets_server):

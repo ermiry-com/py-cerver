@@ -6,6 +6,7 @@ port where nothing listens. The service decides with its status: a request is au
 status, or no answer, is a 401 of cerver. With an event loop the handler returns HTTP_AUTHENTICATION_PENDING and
 the answer is decided in a thread of the pool; with threads it is decided inside the call.
 The handler of api/ignored also asks the service, but it does not return the value of http_auth_request ().
+The one of api/broken decides with a function that fails.
 
 Usage: authentication.py <port> <port of the service> <port without a service>
 """
@@ -50,7 +51,12 @@ def _verdict (http_receive, request, response, data) -> int:
 # cerver calls it after the handler returned, with an event loop
 verdict = callback_wrap (_verdict, HttpAuthResponseHandler)
 
-def _ask (http_receive, request, url: bytes) -> int:
+def _broken_verdict (http_receive, request, response, data) -> int:
+	raise RuntimeError ("The answer can not be read")
+
+broken_verdict = callback_wrap (_broken_verdict, HttpAuthResponseHandler)
+
+def _ask (http_receive, request, url: bytes, on_response=verdict) -> int:
 	"""Sends the Authorization of the request to the service, http_auth_request () copies the request."""
 	authorization = http_request_get_header_string (request, HTTP_HEADER_AUTHORIZATION) or ""
 
@@ -59,7 +65,7 @@ def _ask (http_receive, request, url: bytes) -> int:
 		REQUEST_METHOD_GET, url, headers, len (headers), None, 0, AUTHENTICATION_TIMEOUT_MILLISECONDS
 	)
 
-	return http_auth_request (http_receive, ctypes.byref (auth_request), verdict, None)
+	return http_auth_request (http_receive, ctypes.byref (auth_request), on_response, None)
 
 def _authentication (url: bytes):
 	"""The authentication handler that asks the service of the url."""
@@ -74,6 +80,13 @@ def _ignored_authentication (url: bytes):
 		_ask (http_receive, request, url)
 
 		return AUTHENTICATED
+
+	return callback_wrap (authenticate, HttpAuthenticationHandler)
+
+def _broken_authentication (url: bytes):
+	"""An authentication handler whose answer is decided by a function that fails."""
+	def authenticate (http_receive, request) -> int:
+		return _ask (http_receive, request, url, broken_verdict)
 
 	return callback_wrap (authenticate, HttpAuthenticationHandler)
 
@@ -93,6 +106,7 @@ def _routes (http_cerver, service_port: int, down_port: int) -> None:
 	_group (http_cerver, "api/remote", service_port)
 	_group (http_cerver, "api/down", down_port)
 	_group (http_cerver, "api/ignored", service_port, _ignored_authentication)
+	_group (http_cerver, "api/broken", service_port, _broken_authentication)
 
 def main (port: int, service_port: int, down_port: int) -> int:
 	cerver = cerver_create_web (AUTHENTICATION_NAME, port, AUTHENTICATION_CONNECTION_QUEUE)

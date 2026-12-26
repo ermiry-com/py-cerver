@@ -21,7 +21,7 @@ from ctypes import c_void_p, c_int, c_uint, c_char_p, c_bool, c_size_t, c_uint8,
 from ctypes import cast, create_string_buffer, string_at
 from typing import Any, Callable, Iterator, TypeAlias
 
-from ..callbacks import callback_release, callback_wrap
+from ..callbacks import callback_failures, callback_release, callback_truth, callback_wrap
 from ..lib import lib_function, libc_free
 from ..types.string import StringPointer, string_text
 
@@ -312,6 +312,9 @@ HttpWebSocketOnControl: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p, c_size_
 HttpWebSocketOnClose: TypeAlias = CFUNCTYPE (None, c_void_p, c_uint16, c_void_p, c_size_t) # type: ignore
 HttpWebSocketOnError: TypeAlias = CFUNCTYPE (None, c_void_p, c_int) # type: ignore
 HttpWebSocketOnDrain: TypeAlias = CFUNCTYPE (None, c_void_p) # type: ignore
+
+# with callback_wrap (), a function that fails rejects the upgrade
+callback_failures[HttpWebSocketOnUpgrade] = (False, callback_truth)
 
 HttpWebSocketForEach: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore
 
@@ -904,14 +907,14 @@ def _guarded (method: Callable) -> Callable:
 	return guarded
 
 def _guarded_upgrade (on_upgrade: Callable) -> Callable:
-	"""Returns an on_upgrade () that rejects the upgrade with 500 when it raises.
+	"""Returns an on_upgrade () that rejects the upgrade with 500 when it raises, or when it is async.
 
 	The value that ctypes returned after an exception decided if the connection was accepted.
 	"""
 	def guarded (http_receive: Any, request: Any, upgrade: Any) -> bool:
 		accepted = False
 		try:
-			accepted = bool (on_upgrade (http_receive, request, upgrade))
+			accepted = callback_truth (on_upgrade (http_receive, request, upgrade))
 
 		except Exception:
 			traceback.print_exc ()
