@@ -91,6 +91,21 @@ http_request_get_id = lib_function (
 	"""
 )
 
+http_request_get_trace_id = lib_function (
+	"http_request_get_trace_id", [c_void_p], c_char_p,
+	"""Returns the trace id of the request, the one of its traceparent (since cerver 2.0.4).
+
+	The client chooses it, like the id of a request: use it to search, never as a proof of who it is.
+
+	Args:
+		http_request: The request.
+
+	Returns:
+		Its 32 hexadecimal digits, as bytes; None when the cerver does not read the trace context
+		(http_cerver_set_trace_context ()) or the request has no valid traceparent.
+	"""
+)
+
 http_request_get_client_ip = lib_function (
 	"http_request_get_client_ip", [c_void_p], c_char_p,
 	"""Returns the address of the client: the peer, or the one forwarded by a trusted proxy.

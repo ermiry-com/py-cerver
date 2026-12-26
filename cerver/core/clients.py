@@ -1,6 +1,6 @@
 """The clients of a cerver: anyone that connects to it, its connections and how the cerver drops them."""
 
-from ctypes import c_int, c_int32, c_char_p, c_void_p, c_uint8
+from ctypes import POINTER, c_int, c_int32, c_char_p, c_size_t, c_void_p, c_uint8
 from typing import TypeAlias
 
 from ..lib import lib_function
@@ -16,7 +16,8 @@ __all__ = [
 	"client_disconnect", "client_got_disconnected", "client_drop",
 	"client_connection_add", "client_connection_remove", "client_connection_drop",
 	"client_remove_connection_with_sock_fd",
-	"client_get_with_sock_fd", "client_get_with_session_id", "client_broadcast_to_all_avl"
+	"client_get_with_sock_fd", "client_get_with_session_id", "client_broadcast_to_all_avl",
+	"cerver_broadcast_to_all_clients"
 ]
 
 ClientConnectionsStatus: TypeAlias = c_int # type: ignore
@@ -183,5 +184,22 @@ client_broadcast_to_all_avl = lib_function (
 		node: The AVLNode of the clients of the cerver.
 		cerver: The cerver.
 		packet: The Packet.
+	"""
+)
+
+cerver_broadcast_to_all_clients = lib_function (
+	"cerver_broadcast_to_all_clients", [c_void_p, c_void_p, POINTER (c_size_t)], c_uint8,
+	"""Sends a packet to every client of a cerver (since cerver 2.0.3).
+
+	The clients can connect and leave meanwhile. The clients of an UDP cerver are not in its tree, so the packet is
+	not sent.
+
+	Args:
+		cerver: The cerver.
+		packet: The Packet, the caller keeps it; two threads can not send the same one.
+		sent: A c_size_t by reference that gets how many connections got the packet, or None.
+
+	Returns:
+		0 when the packet was sent, 1 with a None argument, an UDP cerver, one that has not started or without memory.
 	"""
 )
