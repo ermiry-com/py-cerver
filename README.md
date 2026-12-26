@@ -98,6 +98,7 @@ curl http://localhost:8080/api/hello/world
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
 | `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), downloads by parts, validation, JWTs, origins, proxies, compression and metrics |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
+| `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
 | `cerver.testing` | `HttpTestClient`, that tests the routes of an application against its real cerver |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
 | `cerver.client` | The cerver client: connections, events, errors and files |
@@ -111,7 +112,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 | Folder | What they show |
 |---|---|
-| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), static files and the version |
+| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files and the version |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
 | `requests` | Query, JSON body, headers, typed validators, and the real IP behind proxies with request ids |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
