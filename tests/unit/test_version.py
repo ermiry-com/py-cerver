@@ -37,7 +37,7 @@ CONFIGURED_PATH = "/srv/libcerver.so"
 
 # in the order of the versions, that is not the one of their texts
 ORDERED_VERSIONS = [
-	"1.9.9", "1.9.10", "2.0b-9", "2.0b-88", "2.0b-89", "2.0b-100", "2.0", "2.0.1", "2.0.10",
+	"1.9.9", "1.9.10", "2.0b-9", "2.0b-88", "2.0b-89", "2.0b-100", "2.0", "2.0.1", "2.0.2", "2.0.10",
 	"2.1b-1", "2.1b-37", "2.1", "3.0b-1", "10.0"
 ]
 
