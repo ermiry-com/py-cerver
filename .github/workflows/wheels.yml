@@ -1,0 +1,64 @@
+name: PyCerver Wheels
+
+on:
+  pull_request:
+    branches:
+      - '*'
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  wheel:
+    name: Wheel ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the wheel with cerver inside
+        run: |
+          docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_34_${{ matrix.arch }} \
+            bash wheels/build.sh wheelhouse
+
+      - name: Check the wheel in clean systems
+        run: |
+          for image in debian:12-slim debian:13-slim ubuntu:22.04 ubuntu:24.04 fedora:45 python:3.14-slim; do
+            echo "::group::${image}"
+            docker run --rm -v "$PWD:/src:ro" "${image}" \
+              bash -c 'bash /src/wheels/check.sh /src/wheelhouse/*.whl /src/wheelhouse/probe'
+            echo "::endgroup::"
+          done
+
+      - name: Upload the wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: wheel-${{ matrix.arch }}
+          path: wheelhouse/*.whl
+          if-no-files-found: error
+
+  sdist:
+    name: Source package
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the source package
+        run: pipx run build --sdist
+
+      - name: Upload the source package
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+          if-no-files-found: error
