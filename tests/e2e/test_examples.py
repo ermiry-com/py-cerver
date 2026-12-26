@@ -29,6 +29,7 @@ STATUS_CREATED = 201
 STATUS_ACCEPTED = 202
 STATUS_BAD_REQUEST = 400
 STATUS_UNAUTHORIZED = 401
+STATUS_FORBIDDEN = 403
 
 READY_SECONDS = 16
 POLL_SECONDS = 0.1
@@ -47,6 +48,9 @@ WEB_EXAMPLES = [
 	("requests/values.py", "GET", "/api/search?page=0", None, STATUS_BAD_REQUEST),
 	("requests/values.py", "POST", "/api/orders", {"product": "chair", "quantity": 2, "date": "2026-11-09"}, STATUS_CREATED),
 	("requests/proxied.py", "GET", "/api/client", None, STATUS_OK),
+	("requests/schemas.py", "POST", "/api/items", {"name": "chair", "price": 120.5}, STATUS_CREATED),
+	("requests/schemas.py", "POST", "/api/items", {"name": "", "price": "120"}, STATUS_BAD_REQUEST),
+	("requests/schemas.py", "GET", "/api/openapi.json", None, STATUS_OK),
 	("responses/messages.py", "GET", "/api/missing/1", None, 404),
 	("responses/transfers.py", "GET", "/api/stream", None, STATUS_OK),
 	("responses/results.py", "GET", "/api/items/2", None, STATUS_OK),
@@ -57,6 +61,8 @@ WEB_EXAMPLES = [
 	("protection/limits.py", "GET", "/api/reports", None, STATUS_OK),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
+	("auth/signatures.py", "GET", "/api/reports/42/link", None, STATUS_OK),
+	("auth/signatures.py", "GET", "/api/reports/42/file", None, STATUS_FORBIDDEN),
 	("uploads/files.py", "POST", "/api/images", None, STATUS_BAD_REQUEST),
 	("middleware/chain.py", "GET", "/api/orders", None, STATUS_OK),
 	("service/main.py", "POST", "/api/notes", {"title": "first"}, STATUS_CREATED),

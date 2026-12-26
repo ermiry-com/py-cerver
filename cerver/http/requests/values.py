@@ -192,7 +192,7 @@ def http_request_get_decoded_json (request: int) -> dict | None:
 			if (isinstance (loaded, dict)):
 				result = loaded
 
-		except ValueError:
+		except (ValueError, RecursionError):
 			pass
 
 	return result

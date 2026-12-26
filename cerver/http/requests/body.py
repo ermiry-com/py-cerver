@@ -69,7 +69,8 @@ def http_request_get_body_json (request: int) -> dict | None:
 			if (isinstance (loaded, dict)):
 				result = loaded
 
-		except ValueError:
+		# a body with thousands of levels is not a ValueError
+		except (ValueError, RecursionError):
 			pass
 
 	return result
