@@ -3,6 +3,33 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-28 (from 1.2b-27)
+
+1.2b-28 needs cerver 2.1b-40 (its lists are in the `incompatibilities.md` of cerver, «2.1b-39» and «2.1b-40»): with an
+older one, `import cerver` raises `CerverLibraryError`.
+
+- **A static path does not serve its hidden files:** a file or a directory that starts with a dot is answered like one
+  that does not exist, except `/.well-known`. `http_static_path_set_hidden_files (static_path, True)` serves them.
+- **A download that fails after its first bytes is cut:** `http_response_stream_send ()`, `http_response_csv_send ()` and
+  `http_response_zip_send ()` end the connection without the end of the body, so the client gets an error and not a body
+  that looks complete; in HTTP/2 only the stream is reset. The connection of an HTTP/1.0 client is reset, and it can lose
+  bytes that were already sent: a proxy like nginx needs `proxy_http_version 1.1`.
+- **All the headers of a response have a max size,** 16384 bytes by default, and one that does not fit is not added:
+  `http_cerver_set_max_response_headers_size ()` changes it.
+- **Each cerver of a process sends its own headers of `http_cerver_add_responses_header ()`,** also in the responses that
+  are compiled before they are sent.
+- **`http_multi_part_get_total_wrote ()` stops at 4294967295** for a file of more than 4 GB;
+  `http_multi_part_get_saved_size ()` has its size.
+- **A files cerver ends the uploads that are too slow:** the default upload handler asks for 1024 bytes per second, besides
+  4 receive timeouts. `file_cerver_set_min_receive_rate ()` changes it, but pycerver does not have a function that gets
+  the `FileCerver` of a cerver yet.
+- **`client_broadcast_to_all_avl ()` only sends to a node that is in the tree of the cerver:**
+  `cerver_broadcast_to_all_clients ()` is the new function that sends to every client.
+- **`http_response_header_add_with_name ()` and `http_response_header_set_with_name ()` return 1 for `Connection`,
+  `Content-Length` and `Transfer-Encoding`,** that only cerver sets, and the response does not change.
+- **New:** the limiters (`http_cerver_limiter_create ()`), the health listener (`http_cerver_set_health_listener ()`) and
+  `http_response_stream_abort ()`.
+
 ## 1.2b-27 (from 1.2b-26)
 
 1.2b-27 takes the same cervers as 1.2b-26, from 2.1b-38. Nothing that 1.2b-26 had changes for a service, and these
