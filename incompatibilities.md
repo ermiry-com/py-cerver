@@ -3,6 +3,31 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-30 (from 1.2b-29)
+
+1.2b-30 takes the same cervers as 1.2b-29, from 2.1b-40. What 1.2b-29 had changes in two things:
+
+- **What decides if a request is let in says no when it fails:** a `before` middleware that raises, or that returns
+  something that is not a number or None, answers a 500 and its handler does not run, nor after a middleware that
+  already sent a response. With `callback_wrap ()`, so do an `HttpAuthenticationHandler`, an `HttpParamValidate`, a
+  `Delegate`, a `FileUploadHandler`, a `ConnectionCustomReceive`, an `HttpAuthResponseHandler` and an
+  `HttpWebSocketOnUpgrade`, where only a 0 accepts (a validator and an upgrade, any true value); an
+  `HttpDecodeData` and a `SessionIdGenerator` that fail give None, and an `HttpLimiterKey` that fails does not limit.
+  The log has the type of the exception.
+- **An `async` `on_upgrade` of `web_socket_handlers ()` answers a 500:** it accepted every connection, without running.
+- **The image of the tests has `redis-server`** and `tests/requirements.txt` has `redis`: the tests of the requests that
+  never run twice start their own Redis, and they fail without it. The package does not import `redis`.
+- **`HttpResult` has two more attributes,** `fields` and `body`, with what was answered once its response is created.
+- **A handler with `HttpJson (once=...)` can not be `async`:** it raises a `TypeError` when it is decorated.
+  One that returns what has to be awaited, like an `async` handler below another decorator, gets a 500 and its key is
+  free again.
+- **A body that is read by pieces is told by its `Content-Length`:** with the same `Idempotency-Key`, two bodies of the
+  same length, or two without it, are the same request.
+- **New:** `ServiceClient`, `ServiceBreaker`, `ServiceResponse`, `ServiceError` with `ServiceTimeout`,
+  `ServiceUnavailable` and `ServiceResponseTooBig`, `service_deadline`, `HttpIdempotency`, `HttpIdempotencyStore`,
+  `HttpIdempotencyMemoryStore`, `HttpIdempotencyRedisStore`, `http_idempotency_fingerprint`, `http_json_response` and
+  the `once` argument of `HttpJson`, all in `cerver.http`. They use only the standard library.
+
 ## 1.2b-29 (from 1.2b-28)
 
 1.2b-29 takes the same cervers as 1.2b-28, from 2.1b-40, and nothing that existed changes:
