@@ -21,6 +21,9 @@ PACKAGE_ROOT = Path (__file__).resolve ().parent.parent.parent
 EXAMPLES = PACKAGE_ROOT / "examples"
 
 EXAMPLE_PORT = 8097
+
+# the one of the examples that do not start without it
+EXAMPLE_TOKEN = "example"
 ECHO_PORT = 7097
 HEALTH_PORT = 7098
 
@@ -67,7 +70,8 @@ WEB_EXAMPLES = [
 	("middleware/chain.py", "GET", "/api/orders", None, STATUS_OK),
 	("service/main.py", "POST", "/api/notes", {"title": "first"}, STATUS_CREATED),
 	("workers/handlers.py", "POST", "/api/predict", {"values": [1, 2, 3]}, STATUS_OK),
-	("workers/manager.py", "POST", "/api/reports", {"name": "monthly"}, STATUS_ACCEPTED)
+	("workers/manager.py", "POST", "/api/reports", {"name": "monthly"}, STATUS_ACCEPTED),
+	("agents/mcp.py", "POST", "/api/mcp", {}, STATUS_UNAUTHORIZED)
 ]
 
 def request (method: str, path: str, body: dict | None) -> int:
@@ -82,7 +86,7 @@ def request (method: str, path: str, body: dict | None) -> int:
 
 @pytest.mark.parametrize ("example, method, path, body, status", WEB_EXAMPLES)
 def test_web_example (example, method, path, body, status):
-	process = start ([sys.executable, "-u", str (EXAMPLES / example)], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT), "HEALTH_PORT": str (HEALTH_PORT)})
+	process = start ([sys.executable, "-u", str (EXAMPLES / example)], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT), "HEALTH_PORT": str (HEALTH_PORT), "TOKEN": EXAMPLE_TOKEN})
 
 	try:
 		assert wait_listening (process, EXAMPLE_PORT), output (process)

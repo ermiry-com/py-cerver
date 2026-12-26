@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.1.16 | 2.0.2 or newer | 3.10 to 3.14 |
 | 1.1.15 | 2.0.2 or newer | 3.10 to 3.14 |
 | 1.1.14 | 2.0.2 or newer | 3.10 to 3.14 |
 | 1.1.13 | 2.0.2 or newer | 3.10 to 3.14 |
@@ -37,7 +38,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.15.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.16.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -101,6 +102,7 @@ curl http://localhost:8080/api/hello/world
 | `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, downloads by parts, validation, JWTs, origins, proxies, compression and metrics |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
+| `cerver.http.mcp` | `HttpMcp`, an MCP server in the routes of a service: tools that a model calls, with who calls in each request. It does not start without an authentication, and whoever that one lets in can call every tool |
 | `cerver.testing` | `HttpTestClient`, that tests the routes of an application against its real cerver |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
 | `cerver.client` | The cerver client: connections, events, errors and files |
@@ -125,8 +127,21 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
 | `protection` | Limits for each client and for the requests at once, and a health listener in its own port |
 | `testing` | The tests of the routes of a service |
+| `agents` | An MCP server with two tools and its authentication |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
 | `deployment` | A compose with nginx in front of the service |
+
+## TypeScript and zod
+
+The OpenAPI document of a service (`http_openapi`) is enough to generate the types and the zod schemas of its clients, pycerver does not have a generator of its own. With [`@hey-api/openapi-ts`](https://heyapi.dev) and zod 4:
+
+``` javascript
+import { createClient } from "@hey-api/openapi-ts";
+
+await createClient ({ input: "openapi.json", output: "src/api", plugins: ["@hey-api/typescript", "zod"] });
+```
+
+It writes a schema for each `HttpSchema` (`zItem`) and one for the query, the body and the response of each route, and the same document gives the same files: a CI that generates them again finds a change of the contract.
 
 ## Tests
 

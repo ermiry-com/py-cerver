@@ -1,25 +1,22 @@
 ## General
-- Released pycerver 1.1.15, for cerver 2.0.2 or newer: schemas of the data of a route with their OpenAPI document, & signed links
-- A JSON body with thousands of levels is not valid, also in the data of a token; it was an error of the handler
+- Released pycerver 1.1.16, for cerver 2.0.2 or newer: an MCP server in the routes of a service
+- Documented how to generate the types & the zod schemas of a client from the OpenAPI document of a service
 
 ## HTTP
-- Added HttpSchema & field, that declare the body or the query of a route once with the annotations of a class
-- Added http_body, http_query & http_response, the decorators of a handler that gets its validated data
-- Answering every error of a request together with a 400, by the path of its field & up to 64 of them
-- A body is strict: a text is not a number, a bool is not an integer, a null is not a missing field & NaN is not a value
-- Converting the texts of a query, with its lists between commas; an empty value is a missing one
-- A date is "2026-12-25" & a date with its time "2026-12-25T18:00:00Z", with an optional zone
-- Added given (), that tells a null from a missing field, & dump (), the values as what a JSON has
-- Added http_openapi, the OpenAPI 3.1 document of the routes of the groups of a cerver; it is off until it is called
-- Added http_openapi_schema, the JSON schema of an HttpSchema alone
-- A body that rejects the fields that its schema does not have is in the document with its own name, that ends with Strict
-- Remembering the routes of each HttpGroup with their function, in HttpGroupRoute; cerver_teardown forgets them
-- Added SignatureKeys, with several keys at once: the first one signs & all of them verify
-- Added signed_url & http_signed_url, links that end by themselves; one that is not valid is a 403 that does not say why
-- Added signed_request_headers & http_signed_request, that sign the method, the path, the query, the time & the body
-- Signing the path & the query as they are sent, so only the link exactly as it was made is valid
+- Added cerver.http.mcp, with HttpMcp, a server of the Model Context Protocol without sessions or streams
+- Speaking the revision 2026-07-28, where each request says its version, & the ones of 2025-11-25 & 2025-06-18
+- Added HttpMcp.tool, that makes a tool of a function, with an HttpSchema for its arguments & one for its data
+- Rejecting the arguments that a tool does not have, & telling every wrong one in the answer of the tool
+- Added HttpMcp.mount, that needs an authentication that returns who calls, or a McpRejection with 401, 403 or 429
+- Answering 401 when the authentication returns nobody, & 503 when it fails, without reading the body of the request
+- Checking the Origin of a page against the known hosts, & answering 405 to a GET or a DELETE
+- Never showing the text of an error of a tool or of the authentication, only its type goes to the log
+
+## Settings
+- Reporting the file of a variable that is not a path as one more problem, it was an error of load ()
 
 ## Tests
-- Added the tests of the schemas, with their document checked by a validator of OpenAPI 3.1
-- Added the tests of the signed links & requests against a real cerver
-- Added the examples of the schemas & of the signatures
+- Added the tests of the MCP server, also with the official client of the protocol in its three modes
+- Added the example of an MCP server with two tools & its authentication
+- Waiting for the place of a limiter in the test of the health listener, that could get a 503
+- Waiting for the handlers of a download before the next test, a HEAD could see the stream of another one
