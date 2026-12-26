@@ -1,7 +1,7 @@
 """A part of a multipart/form-data request: a value or an uploaded file."""
 
 from ctypes import c_void_p, c_char_p
-from ctypes import c_int, c_uint, c_uint32, c_bool
+from ctypes import c_int, c_uint, c_uint32, c_uint64, c_bool
 from typing import TypeAlias
 
 from ..lib import lib_function, lib_c_string, lib_text
@@ -21,7 +21,8 @@ __all__ = [
 	"http_multi_part_get_filename", "http_multi_part_get_filename_len",
 	"http_multi_part_get_generated_filename", "http_multi_part_get_generated_filename_len",
 	"http_multi_part_set_generated_filename_variadic", "http_multi_part_set_generated_filename",
-	"http_multi_part_get_n_reads", "http_multi_part_get_total_wrote", "http_multi_part_get_error",
+	"http_multi_part_get_n_reads", "http_multi_part_get_total_wrote", "http_multi_part_get_saved_size",
+	"http_multi_part_get_error",
 	"http_multi_part_get_saved_filename", "http_multi_part_get_saved_filename_len",
 	"http_multi_part_get_moved_file", "http_multi_part_get_value", "http_multi_part_get_value_len",
 	"http_multi_part_move_file",
@@ -226,7 +227,19 @@ http_multi_part_get_n_reads = lib_function (
 
 http_multi_part_get_total_wrote = lib_function (
 	"http_multi_part_get_total_wrote", [c_void_p], c_uint32,
-	"""Returns the bytes of a file part that were written to its file.
+	"""Returns the bytes of a file part that were written to its file, see http_multi_part_get_saved_size ().
+
+	Args:
+		multi_part: The MultiPart.
+
+	Returns:
+		The bytes, 4294967295 for a file of more than 4 GB.
+	"""
+)
+
+http_multi_part_get_saved_size = lib_function (
+	"http_multi_part_get_saved_size", [c_void_p], c_uint64,
+	"""Returns the bytes of a file part that were written to its file, of any size (since cerver 2.0.1).
 
 	Args:
 		multi_part: The MultiPart.
