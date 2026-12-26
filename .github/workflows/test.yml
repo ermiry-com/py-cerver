@@ -7,7 +7,7 @@ on:
 
 env:
   CERVER_REPOSITORY: ermiry/cerver
-  CERVER_REF: 2.1b-38
+  CERVER_REF: 2.1b-40
 
 jobs:
   suite:
@@ -72,10 +72,10 @@ jobs:
 
       - name: Compile Cerver
         env:
-          CERVER_VERSION: 2.1b-38
+          CERVER_VERSION: 2.1b-40
         run: |
           mkdir /opt/cerver && cd /opt/cerver
-          wget -q --no-check-certificate https://github.com/ermiry/cerver/archive/$CERVER_VERSION.zip
+          wget -q https://github.com/ermiry/cerver/archive/$CERVER_VERSION.zip
           unzip $CERVER_VERSION.zip
           cd cerver-$CERVER_VERSION
           make clean

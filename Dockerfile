@@ -1,16 +1,16 @@
-ARG CERVER_VERSION=2.1b-38
+ARG CERVER_VERSION=2.1b-40
 
 ARG RUNTIME_DEPS='libssl3t64 libcurl4t64'
 
 FROM gcc:16.2 AS builder
 
 ARG RUNTIME_DEPS
-RUN apt-get update && apt-get install -y ${RUNTIME_DEPS}
+RUN apt-get update && apt-get install -y ca-certificates ${RUNTIME_DEPS}
 
 # cerver
 ARG CERVER_VERSION
 RUN mkdir /opt/cerver && cd /opt/cerver \
-    && wget -q --no-check-certificate https://github.com/ermiry/cerver/archive/${CERVER_VERSION}.zip \
+    && wget -q https://github.com/ermiry/cerver/archive/${CERVER_VERSION}.zip \
     && unzip ${CERVER_VERSION}.zip \
     && cd cerver-${CERVER_VERSION} \
     && make clean \
@@ -33,6 +33,8 @@ COPY --from=builder /opt/cerver/cerver-${CERVER_VERSION}/include/cerver /usr/loc
 
 # pycerver
 WORKDIR /home/pycerver
-RUN pip install --no-cache-dir pycerver==1.0
+COPY pyproject.toml README.md LICENSE ./
+COPY cerver cerver
+RUN pip install --no-cache-dir . && rm -rf ./*
 
 CMD ["/bin/bash"]

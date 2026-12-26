@@ -1,6 +1,7 @@
 """The downloads that are sent as they are produced: streams, CSVs and ZIPs."""
 
 import csv
+import http.client
 import io
 import os
 import pytest
@@ -50,6 +51,29 @@ LINGER_RESET = struct.pack ("ii", 1, 0)
 produced = []
 closed = threading.Event ()
 sent = []
+
+class Running:
+	"""The handlers that did not return yet: a client has all the response before its handler returns."""
+
+	def __init__ (self):
+		self.condition = threading.Condition ()
+		self.n_handlers = 0
+
+	def __enter__ (self):
+		with self.condition:
+			self.n_handlers += 1
+
+	def __exit__ (self, *error):
+		with self.condition:
+			self.n_handlers -= 1
+			self.condition.notify_all ()
+
+	def wait (self) -> bool:
+		"""Waits until they return, returns False if they did not."""
+		with self.condition:
+			return self.condition.wait_for (lambda: self.n_handlers == 0, WAIT_SECONDS)
+
+running = Running ()
 
 def pieces_record (pieces):
 	"""A generator that tells when it was closed."""
@@ -107,12 +131,14 @@ def create_service (port: int) -> int:
 		@api.get (f"/{name}")
 		@http_json
 		def handler (http_receive, request):
-			sent.append (http_response_stream_send (http_receive, pieces_record (pieces ()), **options))
+			with running:
+				sent.append (http_response_stream_send (http_receive, pieces_record (pieces ()), **options))
 
 	@api.head ("/only-head")
 	@http_json
 	def only_head (http_receive, request):
-		sent.append (http_response_stream_send (http_receive, pieces_record (pieces_forever ())))
+		with running:
+			sent.append (http_response_stream_send (http_receive, pieces_record (pieces_forever ())))
 
 	@api.get ("/source")
 	@http_json
@@ -212,6 +238,7 @@ def client ():
 
 @pytest.fixture (autouse=True)
 def records ():
+	assert running.wait ()
 	produced.clear ()
 	sent.clear ()
 	closed.clear ()
@@ -245,7 +272,20 @@ class TestStream:
 	def test_a_head_route_does_not_produce_the_body (self, client):
 		assert client.head ("/api/only-head").status == 200
 		assert produced == []
+
+		assert running.wait ()
 		assert sent == [True]
+
+	def test_an_error_after_the_headers_in_http_1_0 (self, client):
+		with socket.create_connection (("127.0.0.1", client.port), timeout=WAIT_SECONDS) as connection:
+			connection.sendall (b"GET /api/fail-later HTTP/1.0\r\n\r\n")
+
+			# the end of the connection would be the end of the body, so it is reset
+			with pytest.raises (ConnectionResetError):
+				while (connection.recv (1 << 16)):
+					pass
+
+		assert closed.wait (WAIT_SECONDS)
 
 	@pytest.mark.parametrize ("name", ["fail-first", "header", "text"])
 	def test_an_error_before_the_headers_is_a_500 (self, client, name):
@@ -255,11 +295,11 @@ class TestStream:
 		assert response.json () == {"error": "Internal error!"}
 
 	def test_an_error_after_the_headers (self, client):
-		response = client.get ("/api/fail-later")
+		with pytest.raises (http.client.IncompleteRead) as raised:
+			client.get ("/api/fail-later")
 
-		# cerver ends the stream, so the client can not tell that it is not complete
-		assert response.status == 200
-		assert response.body == BIG_PIECE * 2
+		# the client gets what was produced, and knows that it is not everything
+		assert raised.value.partial == BIG_PIECE * 2
 		assert closed.is_set ()
 		assert sent == []
 
@@ -270,10 +310,11 @@ class TestStream:
 			connection.setsockopt (socket.SOL_SOCKET, socket.SO_LINGER, LINGER_RESET)
 
 		assert closed.wait (WAIT_SECONDS)
+		assert running.wait ()
+		assert sent == [False]
 
 		# the next request is only answered by a cerver that goes on
 		assert client.get ("/api/empty").status == 200
-		assert sent[0] is False
 
 class TestSources:
 

@@ -26,6 +26,7 @@ from .tree import http_endpoint_set_etag, http_endpoint_set_compression
 from .tree import http_endpoint_set_pool
 from .tree import http_endpoint_set_priority
 from .tree import http_endpoint_set_authentication_with_body
+from .tree import http_endpoint_set_limiter
 from .tree import http_endpoint_add_before, http_endpoint_add_after
 
 __all__ = [
@@ -109,7 +110,8 @@ def http_endpoint_configure (
 	etag: bool | None = None, compression: bool | None = None,
 	pool: str | bytes | None = None, body_streaming: bool | None = None,
 	urgency: int | None = None, incremental: bool | None = None,
-	before: tuple = (), after: tuple = ()
+	before: tuple = (), after: tuple = (),
+	limiter: int | None = None
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
 
@@ -132,6 +134,7 @@ def http_endpoint_configure (
 			an endpoint has both values: the one that is not given is the default, 3 or False, not the one of a group.
 		before: Python functions that run before the handler.
 		after: Python functions that run after the handler.
+		limiter: An HttpLimiter of the cerver, instead of the one of its groups, see http_cerver_limiter_create ().
 
 	Raises:
 		ValueError: The urgency is out of its range.
@@ -147,7 +150,8 @@ def http_endpoint_configure (
 		(authentication_with_body, http_endpoint_set_authentication_with_body),
 		(etag, http_endpoint_set_etag),
 		(compression, http_endpoint_set_compression),
-		(body_streaming, http_endpoint_set_body_streaming)
+		(body_streaming, http_endpoint_set_body_streaming),
+		(limiter, http_endpoint_set_limiter)
 	)
 
 	for value, setter in settings:

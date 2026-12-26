@@ -10,6 +10,7 @@ import subprocess
 import time
 from pathlib import Path
 
+from e2e.conftest import LEGACY_STOP_SIGNALS
 from e2e.conftest import output
 from e2e.conftest import start
 from e2e.conftest import stop
@@ -61,7 +62,7 @@ def run_pair (server: str, port: int, client: Path) -> None:
 		capture_output=True, text=True, errors="replace", timeout=CLIENT_SECONDS
 	)
 
-	code = stop (process)
+	code = stop (process, LEGACY_STOP_SIGNALS)
 
 	assert result.returncode == 0, f"{client.name} exited {result.returncode}:\n{result.stdout[-4000:]}\n{result.stderr[-2000:]}\nserver:\n{output (process)}"
 	assert code is not None, f"{server} did not stop:\n{output (process)}"

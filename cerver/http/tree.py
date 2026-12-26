@@ -25,7 +25,7 @@ __all__ = [
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
 	"http_group_set_max_body_size", "http_group_set_body_streaming", "http_group_set_cors", "http_group_set_etag",
 	"http_group_set_priority",
-	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener",
+	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener", "http_group_set_limiter",
 	"http_group_add_before", "http_group_add_after",
 	"http_endpoint_get_path", "http_endpoint_get_method",
 	"http_endpoint_set_modifier", "http_endpoint_set_auth", "http_endpoint_set_decode_data",
@@ -34,7 +34,7 @@ __all__ = [
 	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_body_streaming",
 	"http_endpoint_set_priority",
 	"http_endpoint_set_cors",
-	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool",
+	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool", "http_endpoint_set_limiter",
 	"http_endpoint_add_before", "http_endpoint_add_after",
 	"http_tree_path_validate", "http_tree_print", "http_tree_get_n_endpoints",
 	"http_tree_path_error",
@@ -409,6 +409,18 @@ http_group_set_listener = lib_function (
 	"""
 )
 
+http_group_set_limiter = lib_function (
+	"http_group_set_limiter", [c_void_p, c_void_p], None,
+	"""Sets the limiter of the endpoints of a group and of its subgroups (since cerver 2.1b-40), it is checked after the one of the cerver.
+
+	A subgroup or an endpoint with its own limiter uses that one instead of this one.
+
+	Args:
+		group: The HttpGroup.
+		limiter: An HttpLimiter of the same cerver (http_cerver_limiter_create ()), or None.
+	"""
+)
+
 http_group_add_before = lib_function (
 	"http_group_add_before", [c_void_p, c_void_p], c_uint8,
 	"""Adds a middleware that runs before the handlers of the endpoints of a group.
@@ -660,6 +672,18 @@ http_endpoint_set_pool = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		name: The name of the pool as bytes; None or b"default" for the thpool of the cerver.
+	"""
+)
+
+http_endpoint_set_limiter = lib_function (
+	"http_endpoint_set_limiter", [c_void_p, c_void_p], None,
+	"""Sets the limiter of an endpoint (since cerver 2.1b-40), it is checked after the one of the cerver.
+
+	It replaces the one that the endpoint would inherit from its groups, also its rate.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		limiter: An HttpLimiter of the same cerver (http_cerver_limiter_create ()), or None.
 	"""
 )
 

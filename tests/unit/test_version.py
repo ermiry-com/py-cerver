@@ -37,8 +37,8 @@ CONFIGURED_PATH = "/srv/libcerver.so"
 
 # in the order of the versions, that is not the one of their texts
 ORDERED_VERSIONS = [
-	"1.9.9", "1.9.10", "2.0b-9", "2.0b-88", "2.0b-89", "2.0b-100", "2.0", "2.0.1", "2.0.10",
-	"2.1b-1", "2.1b-36", "2.1b-37", "2.1b-38", "2.1b-39", "2.1", "3.0b-1", "10.0"
+	"1.9.9", "1.9.10", "2.0b-9", "2.0b-88", "2.0b-89", "2.0b-100", "2.0", "2.0.1", "2.0.2", "2.0.10",
+	"2.1b-1", "2.1b-36", "2.1b-37", "2.1b-38", "2.1b-39", "2.1b-40", "2.1", "3.0b-1", "10.0"
 ]
 
 def library_with_version (version: str) -> SimpleNamespace:

@@ -26,6 +26,7 @@ __all__ = [
 	"http_route_set_authentication_handler", "http_route_set_authentication_with_body",
 	"http_route_set_pool",
 	"http_route_get_custom_data", "http_route_set_custom_data", "http_route_set_delete_custom_data",
+	"http_route_set_limiter",
 	"http_route_print", "http_route_methods_string",
 	"http_route_duration_buckets"
 ]
@@ -282,6 +283,16 @@ http_route_set_delete_custom_data = lib_function (
 	Args:
 		route: The HttpRoute.
 		delete_custom_data: A RouteDeleteCustom kept by the caller, or the address of a C function.
+	"""
+)
+
+http_route_set_limiter = lib_function (
+	"http_route_set_limiter", [c_void_p, c_void_p], None,
+	"""Sets the limiter of a route (since cerver 2.1b-40), it is checked after the one of the cerver.
+
+	Args:
+		route: The HttpRoute.
+		limiter: An HttpLimiter of the same cerver (http_cerver_limiter_create ()), or None.
 	"""
 )
 

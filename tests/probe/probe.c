@@ -12,12 +12,17 @@
 
 #include <cerver/http/http.h>
 #include <cerver/http/clients/client.h>
+#include <cerver/http/core/health.h>
+#include <cerver/http/core/limiter.h>
 
 #define CONSTANT(name) printf ("constant %s %lld\n", #name, (long long) (name));
 
 #define SIZE(name, type) printf ("size %s %zu\n", #name, sizeof (type));
 
 #define OFFSET(name, type, field) printf ("offset %s.%s %zu\n", #name, #field, offsetof (type, field));
+
+// a field of a structure that pycerver does not mirror, that a test reads
+#define FIELD(type, field) printf ("field %s.%s %zu\n", #type, #field, offsetof (type, field));
 
 static void probe_constants_core (void) {
 
@@ -148,6 +153,7 @@ static void probe_constants_http (void) {
 
 	CONSTANT (HTTP_CERVER_DEFAULT_HEADERS_TIMEOUT) CONSTANT (HTTP_CERVER_DEFAULT_MAX_BODY_SIZE)
 	CONSTANT (HTTP_CERVER_DEFAULT_MAX_FILE_SIZE) CONSTANT (HTTP_CERVER_DEFAULT_MAX_HEADERS)
+	CONSTANT (HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE) CONSTANT (HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE)
 	CONSTANT (HTTP_CERVER_DEFAULT_MAX_HEADER_SIZE) CONSTANT (HTTP_CERVER_DEFAULT_MAX_MULTIPART_PARTS)
 	CONSTANT (HTTP_CERVER_DEFAULT_MAX_URL_SIZE) CONSTANT (HTTP_CERVER_DEFAULT_REQUEST_TIMEOUT)
 	CONSTANT (HTTP_CERVER_DEFAULT_MAX_CUSTOM_HEADER_SIZE)
@@ -218,6 +224,9 @@ static void probe_constants_http (void) {
 	CONSTANT (HTTP_HEADER_TIMING_ALLOW_ORIGIN) CONSTANT (HTTP_HEADER_TRANSFER_ENCODING) CONSTANT (HTTP_HEADER_UNDEFINED)
 	CONSTANT (HTTP_HEADER_UPGRADE) CONSTANT (HTTP_HEADER_USER_AGENT) CONSTANT (HTTP_HEADER_VIA) CONSTANT (HTTP_HEADER_WARNING)
 	CONSTANT (HTTP_JWT_TOKEN_SIZE) CONSTANT (HTTP_JWT_BEARER_SIZE) CONSTANT (HTTP_CERVER_DEFAULT_JWT_MAX_SIZE)
+	CONSTANT (FILE_CERVER_DEFAULT_MIN_RECEIVE_RATE)
+	CONSTANT (HTTP_HEALTH_REQUEST_SIZE) CONSTANT (HTTP_HEALTH_TIMEOUT)
+	CONSTANT (HTTP_LIMITER_DEFAULT_MAX_CLIENTS) CONSTANT (HTTP_LIMITER_KEY_SIZE)
 	CONSTANT (HTTP_MIDDLEWARE_RESULT_CONTINUE) CONSTANT (HTTP_MIDDLEWARE_RESULT_NONE) CONSTANT (HTTP_MIDDLEWARE_RESULT_STOP)
 	CONSTANT (HTTP_MULTI_PART_DIRNAME_SIZE) CONSTANT (HTTP_MULTI_PART_FILENAME_SIZE)
 	CONSTANT (HTTP_MULTI_PART_GENERATED_FILENAME_SIZE) CONSTANT (HTTP_MULTI_PART_SAVED_FILENAME_SIZE)
@@ -395,6 +404,8 @@ static void probe_constants_game (void) {
 }
 
 static void probe_structures_core (void) {
+
+	FIELD (Cerver, cerver_data)
 
 	SIZE (String, String)
 	OFFSET (String, String, max_len) OFFSET (String, String, len) OFFSET (String, String, str)

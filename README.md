@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2b-28 | 2.1b-40 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-27 | 2.1b-38 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-26 | 2.1b-38 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-25 | 2.1b-38 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -49,7 +50,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-27.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-28.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -136,6 +137,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
 | `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
 | `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
+| `protection` | Limits for each client and for the requests at once, and a health listener in its own port |
 | `testing` | The tests of the routes of a service |
 | `websockets` | A WebSocket echo with permessage-deflate, a subprotocol and pings, a chat with rooms and broadcast, and the WebSocket client of cerver with reconnection |
 | `client` | A TCP and UDP client of a cerver, with reconnection |

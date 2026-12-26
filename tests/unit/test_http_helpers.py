@@ -314,6 +314,14 @@ class TestResponseHeaders:
 		assert http_response_header_add_with_name (response, name, b"one") == 1
 		assert http_response_header_set_with_name (response, name, b"one") == 1
 
+	@pytest.mark.parametrize ("name", [b"Connection", b"content-length", b"TRANSFER-ENCODING"])
+	def test_name_that_only_cerver_sets_is_rejected (self, response, name):
+		count = http_response_header_count_with_name (response, name)
+
+		assert http_response_header_add_with_name (response, name, b"1") == 1
+		assert http_response_header_set_with_name (response, name, b"1") == 1
+		assert http_response_header_count_with_name (response, name) == count
+
 	def test_undefined_header_is_rejected (self, response):
 		assert http_response_header_add (response, HTTP_HEADER_UNDEFINED, b"one") == 1
 		assert http_response_add_header (response, HTTP_HEADER_UNDEFINED, b"one") == 1
@@ -331,7 +339,7 @@ class TestFields:
 		]
 
 	@pytest.mark.parametrize ("headers, error", [
-		({"X Other": "value"}, ValueError), ({"X-Other:": "value"}, ValueError), ({"X-Other\n": "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
+		({"X Other": "value"}, ValueError), ({"X-Other:": "value"}, ValueError), ({"X-Other\n": "value"}, ValueError), ({"X" * 129: "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
 		({"Location": b"a\nb"}, ValueError), ({"Location": "a\0"}, ValueError), ({"Location": None}, TypeError),
 		({"content-length": 1}, ValueError), ({"Connection": "close"}, ValueError), ({"server": "other"}, ValueError), ({"Transfer-Encoding": "chunked"}, ValueError)
 	])

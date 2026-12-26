@@ -18,6 +18,7 @@ from pathlib import Path
 
 import h2.config
 import h2.connection
+import h2.errors
 import h2.events
 import h2.settings
 
@@ -34,15 +35,18 @@ from cerver.http import http2_frame_word_read
 from cerver.http import http2_settings
 from cerver.http import http_cerver_configuration
 from cerver.http import http_cerver_get
+from cerver.http import http_cerver_limiter_create
 from cerver.http import http_cerver_set_http2
 from cerver.http import http_cerver_set_http2_settings
 from cerver.http import http_group
 from cerver.http import http_json
+from cerver.http import http_limiter_set_rate
 from cerver.http import http_response_create
 from cerver.http import http_response_csv_send
 from cerver.http import http_response_delete
 from cerver.http import http_response_stream_begin
 from cerver.http import http_response_stream_end
+from cerver.http import http_response_stream_send
 from cerver.http import http_response_stream_write
 from cerver.testing import HttpTestClient
 
@@ -152,6 +156,12 @@ CHECKSUM_HEADER = b"x-checksum"
 STATUS_HEADER = b"x-stream-status"
 STATUS_VALUE = b"complete"
 CHECKSUM_FORMAT = "{:08x}"
+
+# more than what is joined before the headers of a stream are sent
+CUT_SIZE = 1 << 15
+
+# a client gets its request back after the test
+LIMITER_MILLISECONDS = 600000
 
 class Http2Response:
 
@@ -758,6 +768,52 @@ class TestResults:
 		assert (responses[fails].status, json.loads (responses[fails].body)) == (b"500", {"error": "Internal error!"})
 		assert (responses[rows].status, responses[rows].reset) == (STATUS_OK, None)
 		assert responses[rows].body.endswith (b"one,1\r\ntwo,2\r\n")
+
+class TestProtections:
+
+	def test_a_stream_that_fails_and_a_client_over_its_rate (self):
+		def create (port: int) -> int:
+			service = http_cerver_configuration ("protections", port=port)
+			cerver_set_handler_type (service, handler_type ())
+
+			http_cerver = http_cerver_get (service)
+			assert http_cerver_set_http2 (http_cerver, True) == 0
+
+			limiter = http_cerver_limiter_create (http_cerver, b"one")
+			http_limiter_set_rate (limiter, 1, LIMITER_MILLISECONDS, 1)
+
+			group = http_group (http_cerver, "api")
+
+			def pieces ():
+				yield b"x" * CUT_SIZE
+				raise RuntimeError ("private")
+
+			@group.get ("cut")
+			@http_json
+			def cut_handler (http_receive, request):
+				http_response_stream_send (http_receive, pieces ())
+
+			@group.get ("limited", limiter=limiter)
+			@http_json
+			def limited_handler (http_receive, request):
+				return "ok"
+
+			return service
+
+		with HttpTestClient (create) as test_client:
+			client = Http2Client (test_client.port)
+
+			# only the streams end, so the connection still takes the next request
+			responses = []
+			for name in ("cut", "limited", "limited"):
+				stream = client.request ("GET", f"/api/{name}")
+				responses.append (client.wait ()[stream])
+
+			client.close ()
+
+		cut, taken, rejected = responses
+		assert (cut.status, cut.reset) == (STATUS_OK, h2.errors.ErrorCodes.INTERNAL_ERROR)
+		assert (taken.status, rejected.status) == (STATUS_OK, b"429")
 
 class TestStreamOutput:
 
