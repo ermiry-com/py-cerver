@@ -3,6 +3,29 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.18 (from 1.1.17)
+
+- **The oldest cerver is now the 2.0.4:** with an older one `import cerver` raises `CerverLibraryError`. The 2.0.5 is
+  the recommended one, it is the one of the Dockerfiles, of the workflows and of `cerver-install.sh`.
+- **A tool of an MCP server without a schema** tells up to 64 of the arguments that it does not have, with the first 64
+  characters of each name.
+- **`Settings.load ()` reports a value that is not a text as a problem;** with an environment of your own,
+  `setting_str ()` returned it as it was.
+- **The default of a `setting_list ()` has the exact type of its items,** so the members of a `StrEnum` or an `IntEnum`
+  are still rejected: the environment never makes them.
+- **`HttpJson` with `once` raises `TypeError` above a signature:** `@http_signed_request` and `@http_signed_url` go above
+  it, so the signature is checked before a response that was kept.
+- **`HttpBeforeMiddleware`, `HttpDecodeData` and `SessionIdGenerator` have their own type since the 1.1.17,** they are not
+  the `CFUNCTYPE` with the same arguments anymore.
+- **Adding a middleware to a group or to a route raises `RuntimeError`** when cerver could not add it.
+- **The endpoints of an MCP server have their own `max_body_size`,** 4 bytes for each character of `body_max`: a bigger
+  body is answered 413 before the authentication. It replaces the limit of the group and of the cerver, also a smaller
+  one; with `max_body_size=None` they have theirs. `body_max` is a whole number, more than zero, whose bytes fit in C.
+- **The `Origin` of an MCP server is compared complete:** one with a final `/`, `?` or `#`, or with its scheme in upper
+  case, does not enter; no browser sends them.
+- **New:** the metrics of the application, the trace context, the log in JSON, `cerver_log_traceback ()`, the
+  `Cache-Control` and the compressed copies of the static files, and `cerver_broadcast_to_all_clients ()`.
+
 ## 1.1.17 (from 1.1.16)
 
 1.1.17 takes the same cervers as 1.1.16, from 2.0.2, and it is tested with the 2.0.3. What 1.1.16 had
