@@ -36,6 +36,9 @@ SERVER_ERROR = {"error": "Internal error!"}
 SECRET = "the secret of the exception"
 
 GONE_BODY_SIZE = 1 << 24
+
+# more than what is joined before the headers are sent
+STREAM_SIZE = 1 << 16
 WAIT_SECONDS = 4
 
 FILE_PATH = b"/home/pycerver/LICENSE"
@@ -78,6 +81,13 @@ def stream_then_error (http_receive, request):
 	stream (http_receive, request)
 	raise RuntimeError (SECRET)
 
+def stream_cut (http_receive, request):
+	def pieces ():
+		yield b"x" * STREAM_SIZE
+		raise RuntimeError (SECRET)
+
+	http_response_stream_send (http_receive, pieces ())
+
 def stream_then_http_error (http_receive, request):
 	http_response_stream_send (http_receive, [b"one", b"two"])
 	raise HttpError (HTTP_STATUS_NOT_FOUND, {"error": SECRET})
@@ -116,7 +126,8 @@ HANDLERS = {
 	"status": lambda http_receive, request: HttpResult ({}, 99),
 	"cookies": with_headers ({"Set-Cookie": ["a=1", b"b=2"], "Age": 4}),
 	"type": with_headers ({"content-type": "application/problem+json"}),
-	"unknown": with_headers ({"X-Other": "value"}),
+	"unknown": with_headers ({"X Other": "value"}),
+	"named": with_headers ({"X-Other": "value"}),
 	"break": with_headers ({"Location": "/\r\nSet-Cookie: stolen=1"}),
 	"nul": with_headers ({"Location": "/a\0b"}),
 	"length": with_headers ({"Content-Length": "1"}),
@@ -124,6 +135,7 @@ HANDLERS = {
 	"long": with_headers ({"Location": "h" * (1 << 20)}),
 	"stream": stream,
 	"stream-error": stream_then_error,
+	"stream-cut": stream_cut,
 	"stream-http-error": stream_then_http_error,
 	"file": file,
 	"marked": sent_then_marked,
@@ -199,6 +211,9 @@ class TestData:
 
 	def test_the_content_type_is_replaced (self, client):
 		assert client.get ("/json/type").headers.get_all ("Content-Type") == ["application/problem+json"]
+
+	def test_a_header_without_a_constant (self, client):
+		assert client.get ("/json/named").headers["X-Other"] == "value"
 
 	def test_a_status_without_a_body (self, client):
 		response = client.get ("/json/empty")
@@ -280,6 +295,18 @@ class TestResponded:
 		assert b"\"second\"" not in response
 
 		assert recorded_after ()[0] is None
+
+	def test_a_stream_that_fails_does_not_end (self, client):
+		response = raw (client, "/recorded/stream-cut")
+
+		assert response.startswith (b"HTTP/1.1 200")
+		assert response.count (b"HTTP/1.1 ") == 1
+		assert b"x" * STREAM_SIZE in response
+		assert not response.endswith (b"0\r\n\r\n")
+
+		result, error, _ = recorded_after ()
+		assert result is None
+		assert errors == [error]
 
 	def test_an_http_error_after_the_response_is_an_exception (self, client):
 		response = raw (client, "/recorded/stream-http-error")

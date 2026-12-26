@@ -186,7 +186,7 @@ class TestFields:
 		]
 
 	@pytest.mark.parametrize ("headers, error", [
-		({"X-Other": "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
+		({"X Other": "value"}, ValueError), ({"X-Other:": "value"}, ValueError), ({"X-Other\n": "value"}, ValueError), ({"X" * 129: "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
 		({"Location": b"a\nb"}, ValueError), ({"Location": "a\0"}, ValueError), ({"Location": None}, TypeError),
 		({"content-length": 1}, ValueError), ({"Connection": "close"}, ValueError), ({"server": "other"}, ValueError), ({"Transfer-Encoding": "chunked"}, ValueError)
 	])

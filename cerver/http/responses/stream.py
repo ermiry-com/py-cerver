@@ -27,7 +27,7 @@ from .core import http_response_fields, http_response_fields_add, http_response_
 
 __all__ = [
 	"http_response_stream_begin", "http_response_stream_write",
-	"http_response_stream_end", "http_response_stream_is_active",
+	"http_response_stream_end", "http_response_stream_abort", "http_response_stream_is_active",
 	"http_content_disposition",
 	"http_response_stream_send", "http_response_csv_send", "http_response_zip_send"
 ]
@@ -98,6 +98,23 @@ http_response_stream_end = lib_function (
 
 	Returns:
 		0 on success, 1 on error.
+	"""
+)
+
+http_response_stream_abort = lib_function (
+	"http_response_stream_abort", [c_void_p], c_uint8,
+	"""Ends the connection without the end of the body, so the client knows that it is not complete (since cerver 2.0.2).
+
+	A handler calls it when it can not produce the rest of a body: without it cerver ends the stream, and the client
+	takes a cut body as a complete one. The connection ends when the handler returns. The one of an HTTP/1.0 client is
+	reset, and what it did not receive yet is lost.
+
+	Args:
+		http_receive: The HttpReceive of the request.
+
+	Returns:
+		0 when it was aborted or it had already failed, and for a HEAD request; 1 for a stream that was not begun or
+		that already ended.
 	"""
 )
 
@@ -188,8 +205,9 @@ def http_response_stream_send (
 	"""Sends the pieces of a body as they are produced, joining the small ones.
 
 	The first bytes are produced before the headers are sent, so an error there can still be answered with its own
-	status. An error after them is raised too, but the client already has a 200: cerver ends the stream, so the client
-	gets a body that looks complete and is not. The log says it.
+	status. An error after them is raised too, but the client already has a 200: the connection ends without the end of
+	the body (http_response_stream_abort ()), so the client knows that it is not complete. The one of an HTTP/1.0 client
+	is reset, and it can lose bytes that were already sent. The log says it.
 
 	The headers are sent with the first 16 KiB of the body, or at its end if it is smaller. The request keeps its thread
 	until the end. The pieces of a HEAD request to a route are not produced; the ones of the catch all handler are,
@@ -231,6 +249,7 @@ def http_response_stream_send (
 
 	except BaseException:
 		if (begun):
+			http_response_stream_abort (http_receive)
 			cerver_log_error ("A stream failed after its first bytes, its client got an incomplete body")
 
 		raise

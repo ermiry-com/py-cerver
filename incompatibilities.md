@@ -3,6 +3,27 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.13 (from 1.1.12)
+
+1.1.13 needs cerver 2.0.2 (its lists are in the `incompatibilities.md` of cerver, from the version that you use to
+«2.0.2»): with an older one, `import cerver` raises `CerverLibraryError`.
+
+- **A static path does not serve its hidden files:** a file or a directory that starts with a dot is answered like one
+  that does not exist, except `/.well-known`. `http_static_path_set_hidden_files (static_path, True)` serves them.
+- **A download that fails after its first bytes is cut:** `http_response_stream_send ()`, `http_response_csv_send ()` and
+  `http_response_zip_send ()` end the connection without the end of the body, so the client gets an error and not a body
+  that looks complete. The connection of an HTTP/1.0 client is reset, and it can lose bytes that were already sent: a
+  proxy like nginx needs `proxy_http_version 1.1`.
+- **The headers of `HttpResult`, `HttpError` and the downloads can have any name,** also one without an `HTTP_HEADER_*`;
+  before, those were a `ValueError`. `Connection`, `Content-Length`, `Server` and `Transfer-Encoding` are still rejected.
+- **`http_multi_part_get_total_wrote ()` stops at 4294967295** for a file of more than 4 GB;
+  `http_multi_part_get_saved_size ()` has its size.
+- **A files cerver ends the uploads that are too slow:** the default upload handler asks for 1024 bytes per second, besides
+  4 receive timeouts. `file_cerver_set_min_receive_rate ()` changes it, but pycerver does not have a function that gets
+  the `FileCerver` of a cerver yet.
+- **New:** the limiters (`http_cerver_limiter_create ()`), the health listener (`http_cerver_set_health_listener ()`),
+  `http_response_stream_abort ()` and `http_response_header_add_with_name ()`.
+
 ## 1.1.12 (from 1.1.11)
 
 1.1.12 takes the same cervers as 1.1.11, from 2.0b-89, and it is tested with the 2.0.

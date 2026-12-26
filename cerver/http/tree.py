@@ -24,13 +24,14 @@ __all__ = [
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
 	"http_group_set_max_body_size", "http_group_set_cors", "http_group_set_etag",
-	"http_group_set_compression", "http_group_set_listener", "http_group_add_before", "http_group_add_after",
+	"http_group_set_compression", "http_group_set_listener", "http_group_set_limiter",
+	"http_group_add_before", "http_group_add_after",
 	"http_endpoint_get_path", "http_endpoint_get_method",
 	"http_endpoint_set_modifier", "http_endpoint_set_auth", "http_endpoint_set_decode_data",
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
 	"http_endpoint_set_authentication_with_body", "http_endpoint_set_custom_data",
 	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_cors",
-	"http_endpoint_set_etag", "http_endpoint_set_compression",
+	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_limiter",
 	"http_endpoint_add_before", "http_endpoint_add_after",
 	"http_tree_path_validate", "http_tree_print", "http_tree_get_n_endpoints",
 	"http_tree_path_error"
@@ -341,6 +342,16 @@ http_group_set_listener = lib_function (
 	"""
 )
 
+http_group_set_limiter = lib_function (
+	"http_group_set_limiter", [c_void_p, c_void_p], None,
+	"""Sets the limiter of the endpoints of a group and of its subgroups (since cerver 2.0.2), it is checked after the one of the cerver.
+
+	Args:
+		group: The HttpGroup.
+		limiter: An HttpLimiter of the same cerver (http_cerver_limiter_create ()), or None.
+	"""
+)
+
 http_group_add_before = lib_function (
 	"http_group_add_before", [c_void_p, c_void_p], c_uint8,
 	"""Adds a middleware that runs before the handlers of the endpoints of a group.
@@ -516,6 +527,16 @@ http_endpoint_set_compression = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		compression: True to compress them.
+	"""
+)
+
+http_endpoint_set_limiter = lib_function (
+	"http_endpoint_set_limiter", [c_void_p, c_void_p], None,
+	"""Sets the limiter of an endpoint (since cerver 2.0.2), it is checked after the one of the cerver.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		limiter: An HttpLimiter of the same cerver (http_cerver_limiter_create ()), or None.
 	"""
 )
 

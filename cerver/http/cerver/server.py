@@ -1,6 +1,6 @@
 """The HttpCerver of a web cerver: its creation, its static paths, its data and its stats."""
 
-from ctypes import c_void_p, c_char_p, c_uint8
+from ctypes import c_void_p, c_bool, c_char_p, c_uint8
 
 from ...lib import lib_function, lib_c_string
 
@@ -17,7 +17,7 @@ __all__ = [
 	"HttpDeleteCustom",
 	"http_cerver_get", "http_cerver_configuration",
 	"http_static_path_set_auth", "http_static_path_set_decode_data",
-	"http_static_path_set_authentication_handler",
+	"http_static_path_set_authentication_handler", "http_static_path_set_hidden_files",
 	"http_cerver_static_path_add", "http_receive_public_path_remove",
 	"http_cerver_get_custom_data", "http_cerver_set_custom_data",
 	"http_cerver_set_delete_custom_data", "http_cerver_set_default_delete_custom_data",
@@ -114,6 +114,20 @@ http_static_path_set_authentication_handler = lib_function (
 		static_path: The HttpStaticPath.
 		authentication_handler: An HttpAuthenticationHandler kept by the caller, it returns 0 on success
 			and 1 on error.
+	"""
+)
+
+http_static_path_set_hidden_files = lib_function (
+	"http_static_path_set_hidden_files", [c_void_p, c_bool], None,
+	"""Sets if the hidden files of a static path are served, by default they are not (since cerver 2.0.2).
+
+	A file is hidden when a part of its path inside the directory starts with a dot, like /.env or /.git/config, also
+	when it is the target of a link; it is answered like a file that does not exist. The directory /.well-known is
+	served, but not its hidden files. A ConfigMap or a Secret of Kubernetes that is served as a static path needs it.
+
+	Args:
+		static_path: The HttpStaticPath of http_cerver_static_path_add ().
+		hidden_files: True to serve them.
 	"""
 )
 
