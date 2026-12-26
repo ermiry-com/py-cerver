@@ -3,6 +3,20 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.16 (from 1.1.15)
+
+1.1.16 takes the same cervers as 1.1.15, from 2.0.2, and nothing that existed changes:
+
+- **New:** `cerver.http.mcp`, with `HttpMcp`, `McpRejection`, `McpToolError` and the functions of the protocol. It is
+  not imported by `cerver.http`: a service that does not use it does not load it.
+- **An MCP server is only as closed as its authentication:** `HttpMcp.mount ()` does not start without one, answers 401
+  when it returns nobody and 503 when it fails, and lets in any other value that it returns.
+- **The suite needs the official client of the protocol,** `mcp==2.4.0` in `tests/requirements.txt`: rebuild the image of
+  the tests. `tests/run.sh` sets `MCP_CLIENT_REQUIRED=1`, so a run without it fails instead of skipping its tests. The
+  client does not have a version for Python 3.10: there its tests are skipped, and the ones of the protocol run.
+- **`Settings.load ()` reports a `NAME_FILE` that is not a text as a problem;** with an environment of your own it was a
+  `TypeError`.
+
 ## 1.1.15 (from 1.1.14)
 
 1.1.15 takes the same cervers as 1.1.14, from 2.0.2, and it is tested with the 2.0.3. Nothing that 1.1.14 had changes
