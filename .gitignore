@@ -3,6 +3,9 @@
 bin
 objs
 
+cerver/bundled
+wheelhouse
+
 data
 uploads
 
@@ -38,6 +41,7 @@ parts/
 sdist/
 var/
 wheels/
+!/wheels/
 share/python-wheels/
 *.egg-info/
 .installed.cfg
