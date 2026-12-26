@@ -8,6 +8,7 @@ the caller already keeps.
 """
 
 import inspect
+import operator
 from typing import Any, Callable
 
 from .utils.log import cerver_log_error
@@ -30,11 +31,8 @@ def callback_own_type (name: str, base: Any) -> Any:
 	})
 
 def callback_number (result: Any) -> int:
-	"""Returns a result that is a number, any other one is an error."""
-	if (not isinstance (result, int)):
-		raise TypeError ("It is not a number")
-
-	return result
+	"""Returns a result that is a number, also one of another library like NumPy, any other one is an error."""
+	return operator.index (result)
 
 def callback_status (result: Any) -> int:
 	"""Returns a result where only 0 accepts: C keeps the last bits of a number, and 256 in one byte is a 0."""

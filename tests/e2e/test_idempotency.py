@@ -70,6 +70,7 @@ from cerver.http import http_request_get_custom_header_string
 from cerver.http import http_response_json_send
 from cerver.http import http_response_stream_send
 from cerver.http import http_signed_request
+from cerver.http import http_signed_url
 from cerver.http import signed_request_headers
 from cerver.testing import HttpTestClient
 
@@ -351,12 +352,6 @@ def create (http_cerver, prefix: str, store, **options) -> None:
 	def batch_signed (http_receive, request):
 		ran ("batch")
 		return item_signed (http_receive, request)
-
-	@api.post ("/signed")
-	@once
-	@http_signed_request (SIGNATURES)
-	def signed (http_receive, request):
-		return {"run": ran ("signed")}
 
 	@api.post ("/signed-first")
 	@http_signed_request (SIGNATURES)
@@ -668,7 +663,7 @@ class TestOnce:
 
 		assert runs == [route]
 
-	@pytest.mark.parametrize ("route", ["signed", "signed-first"])
+	@pytest.mark.parametrize ("route", ["signed-first"])
 	def test_a_request_whose_signature_is_rejected_does_not_use_its_key (self, client, prefix, route):
 		sent = headers ()
 		path = f"/{prefix}/{route}"
@@ -922,3 +917,11 @@ class TestDeadProcess:
 
 		finally:
 			stop (second)
+
+@pytest.mark.parametrize ("decorator", [http_signed_request (SIGNATURES), http_signed_url (SIGNATURES)])
+def test_a_signature_below_the_key_is_an_error (decorator):
+	with pytest.raises (TypeError, match="above"):
+		HttpJson (once=HttpIdempotency (HttpIdempotencyMemoryStore (), scope=scope)) (decorator (lambda http_receive, request: {}))
+
+	# without once, any order is good
+	HttpJson () (decorator (lambda http_receive, request: {}))

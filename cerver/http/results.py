@@ -3,13 +3,12 @@
 import functools
 import threading
 import time
-import traceback
 
 from json import dumps
 from typing import Any, Callable
 
 from ..lib import lib_c_string
-from ..utils.log import cerver_log_error
+from ..utils.log import LOG_TRACEBACK_SIZE, cerver_log_traceback
 
 from .cerver.receive import HTTP_STAGE_RESPONSE, http_receive_get_stage
 from .content import HTTP_CONTENT_TYPE_JSON
@@ -43,7 +42,7 @@ HTTP_JSON_EMPTY_STATUSES = (HTTP_STATUS_NO_CONTENT, HTTP_STATUS_RESET_CONTENT, H
 HTTP_JSON_UNSIZED_STATUSES = (HTTP_STATUS_NO_CONTENT, HTTP_STATUS_NOT_MODIFIED)
 
 # a message of the log of cerver has up to 4096 bytes, and the end of a traceback is what says the error
-HTTP_JSON_TRACEBACK_SIZE = 3584
+HTTP_JSON_TRACEBACK_SIZE = LOG_TRACEBACK_SIZE
 
 TEXT_ENCODING = "utf-8"
 
@@ -125,10 +124,7 @@ def http_json_log_error (request: int, error: BaseException) -> None:
 		request: The HttpRequest.
 		error: The exception.
 	"""
-	lines = "".join (traceback.format_exception (type (error), error, error.__traceback__))
-	text = lines.encode (TEXT_ENCODING, "backslashreplace")[-HTTP_JSON_TRACEBACK_SIZE:]
-
-	cerver_log_error (b"A handler failed:\n" + text)
+	cerver_log_traceback (error, b"A handler failed:")
 
 def http_json_is_responded (http_receive: int) -> bool:
 	"""Returns if some bytes of the response to a request were already sent.
@@ -228,10 +224,14 @@ class HttpJson:
 			The handler, for the decorators of a group.
 
 		Raises:
-			TypeError: If the function is already the handler of a route.
+			TypeError: If the function is already the handler of a route, or if it has a signature and there is a once.
 		"""
 		if (isinstance (function, HttpHandler)):
 			raise TypeError ("The decorator of the JSON goes below the one of the route")
+
+		# a response that was kept would be answered before the signature is checked
+		if ((self.once is not None) and getattr (function, "http_signed", False)):
+			raise TypeError ("With once, the decorator of the signature goes above the one of the JSON")
 
 		@functools.wraps (function)
 		def handler (http_receive: int, request: int) -> None:

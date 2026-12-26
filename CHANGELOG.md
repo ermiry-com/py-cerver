@@ -1,24 +1,27 @@
 ## General
-- Released pycerver 1.1.17, for cerver 2.0.2 or newer: calls to other services that never wait forever, & requests that never run twice
+- Released pycerver 1.1.18, for cerver 2.0.4 or newer: what cerver 2.0.4 adds for who operates a service
+- The Dockerfiles, the workflows & cerver-install.sh use cerver 2.0.5, that is the recommended one
 
 ## HTTP
-- Added ServiceClient, the client of another service, with a time for the whole call: its connection, its retries & its body
-- Sending again only what can be repeated: a GET, a HEAD, a PUT & a DELETE; a POST & a PATCH, only with an Idempotency-Key
-- Trying again after a failed connection, a 502, a 503 or a 504, with a random wait that grows & respects Retry-After
-- Added ServiceBreaker, that answers at once while a service is down, & then lets one call try
-- Sending the id & the traceparent of the request that is being answered; the token of the user is given in each call
-- Using only the standard library: it does not follow redirections nor read proxies or passwords from the environment
-- Added HttpIdempotency & the once argument of HttpJson: a request with the same Idempotency-Key gets the first response
-- The key that is kept has who the request is of, its method & its path, so a client never gets the response of another
-- Answering a 409 with Retry-After while the first request runs, & a 422 for the same key with another request
-- A request that is rejected before its handler, also by a schema or a signature, does not use its key
-- A before middleware that raises answers a 500 & its handler does not run, an authentication that raises rejects the request
-- Added HttpIdempotencyMemoryStore, for the tests, & HttpIdempotencyRedisStore, with commands of one key
-- Added http_json_response, the response of a body that is already encoded
-- Added a note to field: its pattern goes to the document as it is, so it uses what Python & JavaScript share
+- Added the metrics of the application: http_metric_counter, http_metric_gauge & http_metric_histogram, with their changes
+- Added http_cerver_set_trace_context & http_request_get_trace_id_string, the trace id of the traceparent of a request
+- Added http_static_path_set_cache_control & http_static_path_set_precompressed, for the static files
+- An HttpJson with once below which there is a signature is an error when it is created, with the right order
+- An error of cerver when a middleware is added to a group or to a route raises, & a number of another library is a number for what decides
+- The log of the key of a limiter that fails has only the type of its exception
+
+## MCP
+- The Origin is compared complete, & a body that never fits is not received before the authentication
+- A tool without a schema tells the arguments that it does not have with the limits of a schema
+- Answering 401 when an authentication returns a coroutine or a generator that already runs in another place
+
+## Settings
+- Reporting a variable that is not a text as one more problem, with an environment of your own
+
+## Library
+- Added cerver_log_set_format, the log in JSON, & cerver_log_traceback, an exception as one message of the log
+- Added cerver_broadcast_to_all_clients
 
 ## Tests
-- Added the tests of the calls, with services that drip their bytes, cut their bodies & close their connections
-- Added the tests of the requests that never run twice with a real Redis, that is now in the image of the tests
-- Added the tests of the functions that decide if a request is let in & fail
-- Added the examples of the calls & of the requests that never run twice
+- Added the tests of the metrics, the traces & the static files, & of what the log writes in JSON
+- Added the example of the metrics, the trace & the log in JSON of a service

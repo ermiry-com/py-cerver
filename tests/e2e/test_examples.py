@@ -43,6 +43,8 @@ CLIENT_SECONDS = 60
 WEB_EXAMPLES = [
 	("basics/quick.py", "GET", "/api/hello/world", None, STATUS_OK),
 	("basics/configuration.py", "GET", "/api/status", None, STATUS_OK),
+	("basics/observability.py", "POST", "/api/orders", None, STATUS_OK),
+	("basics/observability.py", "GET", "/api/broken", None, STATUS_OK),
 	("basics/settings.py", "GET", "/api/settings", None, STATUS_OK),
 	("basics/static.py", "GET", "/index.html", None, STATUS_OK),
 	("basics/version.py", "GET", "/version", None, STATUS_OK),

@@ -10,6 +10,8 @@ keep working. The C functions are kept as ``*_variadic`` for the callers that ne
 a real printf format.
 """
 
+import traceback
+
 from ctypes import c_int, c_uint, c_char_p, c_bool
 from typing import Any, TypeAlias
 
@@ -28,6 +30,8 @@ __all__ = [
 	"LogTimeType",
 	"LOG_TIME_TYPE_NONE", "LOG_TIME_TYPE_TIME", "LOG_TIME_TYPE_DATE", "LOG_TIME_TYPE_BOTH",
 	"cerver_log_get_output_type", "cerver_log_set_output_type",
+	"LogFormat", "LOG_FORMAT_TEXT", "LOG_FORMAT_JSON", "cerver_log_set_format",
+	"LOG_TRACEBACK_SIZE", "cerver_log_traceback",
 	"cerver_log_set_path", "cerver_log_set_update_interval",
 	"cerver_log_time_type_to_string", "cerver_log_time_type_description",
 	"cerver_log_get_time_config", "cerver_log_set_time_config",
@@ -93,6 +97,23 @@ cerver_log_set_output_type = lib_function (
 
 	Args:
 		type: LOG_OUTPUT_TYPE_STD (stdout and stderr), LOG_OUTPUT_TYPE_FILE or LOG_OUTPUT_TYPE_BOTH.
+	"""
+)
+
+LogFormat: TypeAlias = c_int
+
+LOG_FORMAT_TEXT = 0
+LOG_FORMAT_JSON = 1
+
+cerver_log_set_format = lib_function (
+	"cerver_log_set_format", [LogFormat], None,
+	"""Sets how the log writes its messages (since cerver 2.0.4).
+
+	In JSON each message is a line with its time, its type and, in a thread that handles a request, the id and the
+	trace id of the request (http_cerver_set_request_id () and http_cerver_set_trace_context ()).
+
+	Args:
+		format: LOG_FORMAT_TEXT, the default, or LOG_FORMAT_JSON.
 	"""
 )
 
@@ -396,3 +417,33 @@ def cerver_log_raw (message: str | bytes, *arguments: Any) -> None:
 		*arguments: The values of the ``%`` conversions of the message, formatted in Python.
 	"""
 	log_write (cerver_log_raw_variadic, message, arguments)
+
+TEXT_ENCODING = "utf-8"
+
+# a message of the log has up to LOG_MESSAGE_SIZE bytes, and the end of a traceback is what says the error
+LOG_TRACEBACK_SIZE = 3584
+
+# what is before a traceback has the rest of the message of the log
+LOG_TRACEBACK_MESSAGE_SIZE = 500
+
+def cerver_log_traceback (error: BaseException | None = None, message: str | bytes = b"An exception was raised:") -> None:
+	"""Writes an exception with its traceback to the log as one error message, instead of traceback.print_exc ().
+
+	It goes through the log of cerver: with its time, in its format (cerver_log_set_format ()) and, in the thread of a
+	request, with the id of the request. A traceback that does not fit keeps its end, with the message before it.
+
+	Args:
+		error: The exception, the one that is being handled by default.
+		message: What goes before the traceback.
+	"""
+	lines = traceback.format_exc () if (error is None) else "".join (
+		traceback.format_exception (type (error), error, error.__traceback__)
+	)
+
+	start = message if (isinstance (message, bytes)) else message.encode (TEXT_ENCODING, "backslashreplace")
+	start = start[:LOG_TRACEBACK_MESSAGE_SIZE]
+
+	# a text of C ends in its first zero
+	text = (start + b"\n" + lines.encode (TEXT_ENCODING, "backslashreplace")[-LOG_TRACEBACK_SIZE:]).replace (b"\0", b" ")
+
+	cerver_log_error (text)

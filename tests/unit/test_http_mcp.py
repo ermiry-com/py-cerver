@@ -4,9 +4,12 @@ import base64
 import gc
 import json
 import pytest
+import sys
 import time
 from pathlib import Path
 
+from cerver.http import HTTP_SCHEMA_MAX_ERRORS
+from cerver.http import HTTP_SCHEMA_NAME_SIZE
 from cerver.http import HttpSchema
 from cerver.http import field
 from cerver.http.mcp import MCP_VERSION
@@ -436,7 +439,10 @@ class TestAudit:
 		assert answer.status == 200
 		assert mcp_encode (answer.data).decode ("ascii")
 
-	@pytest.mark.parametrize ("origin", ["https://[", "https://app.example.com:x", "//app.example.com", "app.example.com"])
+	@pytest.mark.parametrize ("origin", [
+		"https://[", "https://app.example.com:x", "//app.example.com", "app.example.com",
+		"https://app.example.com/", "https://app.example.com/, https://other.example.com", "https://app.example.com?", "https://app.example.com#"
+	])
 	def test_an_origin_that_is_not_one_does_not_enter (self, mcp, origin: str):
 		seen = []
 		mcp.on_error = seen.append
@@ -511,6 +517,31 @@ class TestSecondAudit:
 
 		assert (answer.status, answer.data) == (401, None)
 
+	def test_what_already_runs_in_another_place_is_nobody (self, mcp):
+		answers = []
+
+		def steps ():
+			answers.append (modern (mcp, "tools/list", authenticate=lambda: running))
+			yield
+
+		running = steps ()
+		next (running)
+		running.close ()
+
+		assert [(answer.status, answer.data) for answer in answers] == [(401, None)]
+
+	def test_a_tool_without_a_schema_tells_its_errors_with_the_limits_of_a_schema (self, mcp):
+		@mcp.tool ("nothing")
+		def nothing (caller, values: dict):
+			return {}
+
+		arguments = {f"{index}{'x' * (HTTP_SCHEMA_NAME_SIZE * 2)}": 1 for index in range (HTTP_SCHEMA_MAX_ERRORS * 2)}
+		result = modern (mcp, "tools/call", {"name": "nothing", "arguments": arguments}).data["result"]
+		text = result["content"][0]["text"]
+
+		assert (result["isError"], text.count (" is unknown.")) == (True, HTTP_SCHEMA_MAX_ERRORS)
+		assert len (text) < (HTTP_SCHEMA_MAX_ERRORS * 3 * HTTP_SCHEMA_NAME_SIZE)
+
 	@pytest.mark.parametrize ("error", [SystemExit (1), KeyboardInterrupt ()])
 	def test_what_is_not_an_exception_is_answered_too (self, error: BaseException):
 		seen = []
@@ -549,6 +580,17 @@ class TestSecondAudit:
 		for ttl_ms in (float ("nan"), -1, "60", True):
 			with pytest.raises ((TypeError, ValueError)):
 				HttpMcp ("items", "1.0", ttl_ms=ttl_ms)
+
+		for body_max in (0, -1, 1e5, "60", True):
+			with pytest.raises ((TypeError, ValueError)):
+				HttpMcp ("items", "1.0", body_max=body_max)
+
+		# its bytes have to fit in the limit of cerver
+		assert HttpMcp ("items", "1.0", body_max=sys.maxsize // 4).body_max == sys.maxsize // 4
+
+		for body_max in ((sys.maxsize // 4) + 1, (1 << 62) + 1, 1 << 64):
+			with pytest.raises (ValueError, match="fit"):
+				HttpMcp ("items", "1.0", body_max=body_max)
 
 	def test_who_the_authentication_lets_in_is_written_where_it_is_given (self):
 		text = " ".join (HttpMcp.mount.__doc__.split ())

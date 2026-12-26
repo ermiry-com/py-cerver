@@ -104,6 +104,11 @@ def http_after_middleware (function: Callable) -> HttpAfterMiddleware:
 	"""
 	return callback_wrap (function, HttpAfterMiddleware)
 
+def http_middleware_added (errors: int) -> None:
+	"""Raises when cerver could not add a middleware: its routes would be served without it, so the cerver is not started."""
+	if (errors):
+		raise RuntimeError ("The middleware was not added")
+
 def http_endpoint_configure (
 	endpoint: int,
 	modifier: int | None = None, auth: int | None = None,
@@ -144,10 +149,10 @@ def http_endpoint_configure (
 			setter (endpoint, value)
 
 	for middleware in before:
-		http_endpoint_add_before (endpoint, http_before_middleware (middleware))
+		http_middleware_added (http_endpoint_add_before (endpoint, http_before_middleware (middleware)))
 
 	for middleware in after:
-		http_endpoint_add_after (endpoint, http_after_middleware (middleware))
+		http_middleware_added (http_endpoint_add_after (endpoint, http_after_middleware (middleware)))
 
 def http_group_root_check (method: int | None, handler: Callable | None) -> None:
 	"""Checks the endpoint of a group itself.
@@ -513,7 +518,7 @@ class HttpGroup:
 			The HttpBeforeMiddleware.
 		"""
 		middleware = http_before_middleware (function)
-		http_group_add_before (self.group, middleware)
+		http_middleware_added (http_group_add_before (self.group, middleware))
 		return middleware
 
 	def after (self, function: Callable) -> HttpAfterMiddleware:
@@ -526,7 +531,7 @@ class HttpGroup:
 			The HttpAfterMiddleware.
 		"""
 		middleware = http_after_middleware (function)
-		http_group_add_after (self.group, middleware)
+		http_middleware_added (http_group_add_after (self.group, middleware))
 		return middleware
 
 def http_group (

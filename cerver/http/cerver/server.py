@@ -17,6 +17,8 @@ __all__ = [
 	"HttpDeleteCustom",
 	"http_cerver_get", "http_cerver_configuration",
 	"http_static_path_set_auth", "http_static_path_set_decode_data",
+	"HTTP_STATIC_PATH_CACHE_CONTROL_SIZE",
+	"http_static_path_set_cache_control", "http_static_path_set_precompressed",
 	"http_static_path_set_authentication_handler", "http_static_path_set_hidden_files",
 	"http_cerver_static_path_add", "http_receive_public_path_remove",
 	"http_cerver_get_custom_data", "http_cerver_set_custom_data",
@@ -128,6 +130,36 @@ http_static_path_set_hidden_files = lib_function (
 	Args:
 		static_path: The HttpStaticPath of http_cerver_static_path_add ().
 		hidden_files: True to serve them.
+	"""
+)
+
+# the most bytes of the Cache-Control of a static path, with its end
+HTTP_STATIC_PATH_CACHE_CONTROL_SIZE = 256
+
+http_static_path_set_cache_control = lib_function (
+	"http_static_path_set_cache_control", [c_void_p, c_char_p], c_uint8,
+	"""Sets the Cache-Control of the files of a static path, before cerver_start () (since cerver 2.0.4).
+
+	Args:
+		static_path: The HttpStaticPath of http_cerver_static_path_add ().
+		cache_control: The value of the header, as bytes, like b"public, max-age=3600"; None for no header.
+
+	Returns:
+		0 when it was set; 1 with an empty value, one with a control character or that does not fit in
+		HTTP_STATIC_PATH_CACHE_CONTROL_SIZE, without a static path or without memory: it keeps the one that it had.
+	"""
+)
+
+http_static_path_set_precompressed = lib_function (
+	"http_static_path_set_precompressed", [c_void_p, c_bool], None,
+	"""Sets if a static path sends the compressed file that is next to the one that was asked (since cerver 2.0.4).
+
+	With it, a client that takes gzip gets "file.gz" when it exists and is not older than the original one, that it gets
+	otherwise: a copy whose date is before the one of its file is not used. It is set before cerver_start ().
+
+	Args:
+		static_path: The HttpStaticPath of http_cerver_static_path_add ().
+		precompressed: True to use them, False by default.
 	"""
 )
 

@@ -2,14 +2,15 @@
 
 import inspect
 import math
+import sys
 from typing import Any, Callable, NamedTuple, Optional, Sequence
-from urllib.parse import urlsplit
 
 from ...lib import lib_c_string
 from ...utils.log import cerver_log_warning
 
 from ..decorators import HttpGroup
-from ..requests.values import http_request_get_body_string, http_request_get_custom_header_string
+from ..requests.getters import http_request_get_custom_header
+from ..requests.values import http_request_get_body_string
 from ..responses.core import http_response_add_content_length_header
 from ..responses.core import http_response_compile, http_response_create, http_response_delete, http_response_send
 from ..responses.core import http_response_fields, http_response_fields_add
@@ -33,8 +34,11 @@ __all__ = [
 
 MCP_HEADER_ORIGIN = "Origin"
 
-MCP_ORIGIN_SCHEME = "https"
+MCP_ORIGIN_SCHEME = "https://"
 MCP_ORIGIN_SEPARATOR = "/"
+
+# the most bytes of a character of a body
+MCP_CHARACTER_SIZE = 4
 
 # what an authentication can answer instead of who calls
 MCP_REJECTION_STATUSES = (HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_TOO_MANY_REQUESTS)
@@ -81,15 +85,14 @@ def mcp_origin_allowed (origin: str | None, origins: Sequence[str]) -> bool:
 	if (not origin):
 		return True
 
-	parts = None
+	# the whole value: what a browser sends has no path, and two of them are joined by cerver
+	return origin in [MCP_ORIGIN_SCHEME + host for host in origins]
 
-	try:
-		parts = urlsplit (origin)
+def mcp_header (request: int, name: str) -> str | None:
+	"""Returns a header of a request, None only when it does not have it: one that is not a text is not a missing one."""
+	value = http_request_get_custom_header (request, lib_c_string (name))
 
-	except ValueError:
-		pass
-
-	return (parts is not None) and (parts.scheme == MCP_ORIGIN_SCHEME) and (parts.netloc in origins)
+	return value.decode (TEXT_ENCODING, "replace") if (value is not None) else None
 
 def mcp_origins (origins: Sequence[str]) -> tuple:
 	"""Returns the hosts of the known pages.
@@ -106,7 +109,7 @@ def mcp_origins (origins: Sequence[str]) -> tuple:
 		if (not isinstance (origin, str)):
 			raise TypeError ("The origins are a list of hosts")
 
-		# what urlsplit gives as the host of a page: without its scheme and without a path
+		# the host of a page as its browser sends it: without its scheme and without a path
 		if ((not origin) or (MCP_ORIGIN_SEPARATOR in origin)):
 			raise ValueError ("An origin is a host, like app.example.com")
 
@@ -120,7 +123,12 @@ def mcp_is_nobody (caller: Any) -> bool:
 	"""
 	if ((inspect.iscoroutine (caller)) or (inspect.isgenerator (caller))):
 		# it never runs, and one that is not closed warns when it is collected
-		caller.close ()
+		try:
+			caller.close ()
+
+		# one that already runs in another place can not be closed here
+		except Exception:
+			pass
 
 		return True
 
@@ -182,6 +190,15 @@ class HttpMcp:
 
 		if ((not math.isfinite (ttl_ms)) or (ttl_ms < 0)):
 			raise ValueError ("The time that the tools can be kept is not less than zero")
+
+		if ((isinstance (body_max, bool)) or (not isinstance (body_max, int))):
+			raise TypeError ("The most characters of a body are a whole number")
+
+		if (body_max <= 0):
+			raise ValueError ("The most characters of a body are more than zero")
+
+		if (body_max > (sys.maxsize // MCP_CHARACTER_SIZE)):
+			raise ValueError ("The bytes of the most characters of a body do not fit in the limit of cerver")
 
 		self.info = McpInfo (name, version, title, instructions, ttl_ms)
 		self.tools = {}
@@ -417,8 +434,10 @@ class HttpMcp:
 				to be awaited or is made by steps. An exception that it raises is answered 503 and nothing of the request runs. It can not
 				be async. **Any other value is who calls and enters:** an authentication that returns True, or the
 				same value for every request, leaves each tool open to anyone who reaches the route.
-			origins: The hosts of the pages that can call; a request without an Origin is not from a page and enters.
-			**settings: The settings of the three endpoints.
+			origins: The hosts of the pages that can call, as a browser sends them: in lower case and without the port 443. A request without an Origin is not from a page and enters.
+			**settings: The settings of the three endpoints. They have a max_body_size of their own when it is not given,
+				the bytes that body_max characters can have: a bigger body is answered 413 before the authentication. It
+				replaces the one of the group and of the cerver, also a smaller one: with max_body_size=None they have theirs.
 
 		Raises:
 			TypeError: If there is no authentication, or it is async: a server without one does not start.
@@ -438,7 +457,7 @@ class HttpMcp:
 		def post (http_receive: int, request: int) -> None:
 			answer = self.post (
 				lambda: http_request_get_body_string (request),
-				lambda name: http_request_get_custom_header_string (request, name),
+				lambda name: mcp_header (request, name),
 				lambda: authenticate (request), origins
 			)
 
@@ -446,6 +465,9 @@ class HttpMcp:
 
 		def other (http_receive: int, request: int) -> None:
 			self.send (http_receive, self.other ())
+
+		# cerver has the whole body before it calls a handler, also the one of a method that is not taken
+		settings.setdefault ("max_body_size", self.body_max * MCP_CHARACTER_SIZE)
 
 		group.add (REQUEST_METHOD_POST, path, post, **settings)
 		group.add (REQUEST_METHOD_GET, path, other, **settings)
