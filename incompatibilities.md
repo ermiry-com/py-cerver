@@ -3,6 +3,15 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.14 (from 1.1.13)
+
+1.1.14 takes the same cervers as 1.1.13, from 2.0.2, and it is tested with the 2.0.3. Nothing that 1.1.13 had changes.
+
+- **`cerver_broadcast_to_all_clients ()` of cerver 2.0.3 does not have a binding yet,** it will come in another version.
+
+- **New:** `cerver.settings`, with `Settings`, `Secret` and the `setting_*` functions. It uses only the standard
+  library, but `import cerver.settings` loads libcerver like the rest of the package.
+
 ## 1.1.13 (from 1.1.12)
 
 1.1.13 needs cerver 2.0.2 (its lists are in the `incompatibilities.md` of cerver, from the version that you use to

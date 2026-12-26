@@ -39,6 +39,7 @@ CLIENT_SECONDS = 60
 WEB_EXAMPLES = [
 	("basics/quick.py", "GET", "/api/hello/world", None, STATUS_OK),
 	("basics/configuration.py", "GET", "/api/status", None, STATUS_OK),
+	("basics/settings.py", "GET", "/api/settings", None, STATUS_OK),
 	("basics/static.py", "GET", "/index.html", None, STATUS_OK),
 	("basics/version.py", "GET", "/version", None, STATUS_OK),
 	("routing/groups.py", "GET", "/api/items/507f1f77bcf86cd799439011", None, STATUS_OK),
@@ -108,6 +109,15 @@ def test_tokens_login_and_profile ():
 
 	finally:
 		assert stop (process) == 0, output (process)
+
+def test_settings_example_reports_every_wrong_variable_without_its_value ():
+	result = subprocess.run (
+		[sys.executable, str (EXAMPLES / "basics" / "settings.py")], cwd=PACKAGE_ROOT,
+		env=dict (os.environ, PORT="hunter2", DEBUG="maybe", API_KEY="other"), capture_output=True, text=True, errors="replace", timeout=CLIENT_SECONDS
+	)
+
+	assert (result.returncode, result.stdout) == (1, "")
+	assert result.stderr.splitlines () == ["PORT is not a valid int", "DEBUG is not a valid bool"]
 
 def test_worker_example ():
 	process = start ([sys.executable, "-u", str (EXAMPLES / "workers" / "worker.py")], PACKAGE_ROOT)
