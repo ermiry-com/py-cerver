@@ -1,6 +1,7 @@
 """An HTTP response: its status, its headers, its body, and how it is compiled and sent."""
 
 import json
+import re
 
 from ctypes import c_void_p, c_char_p, c_size_t, c_uint8
 
@@ -10,7 +11,7 @@ from ...lib import lib_function, lib_c_string
 from ..content import ContentType, HTTP_CONTENT_TYPE_HTML, HTTP_CONTENT_TYPE_JSON
 from ..headers import HttpHeaderType
 from ..headers import HTTP_HEADER_CONNECTION, HTTP_HEADER_CONTENT_LENGTH, HTTP_HEADER_SERVER
-from ..headers import HTTP_HEADER_TRANSFER_ENCODING, HTTP_HEADER_UNDEFINED
+from ..headers import HTTP_HEADER_TRANSFER_ENCODING
 from ..headers import http_header_type_with_string
 from ..status import HttpStatus
 from ..utils import BytesRangePointer
@@ -18,7 +19,7 @@ from ..utils import BytesRangePointer
 __all__ = [
 	"http_response_delete", "http_response_get", "http_response_return",
 	"http_response_set_status", "http_response_set_header", "http_response_add_header",
-	"http_response_header_add",
+	"http_response_header_add", "http_response_header_add_with_name",
 	"http_response_fields", "http_response_fields_have", "http_response_fields_add",
 	"http_response_add_custom_header_variadic", "http_response_add_custom_header_value",
 	"http_response_add_content_type_header", "http_response_add_content_length_header",
@@ -44,6 +45,10 @@ TEXT_ENCODING = "utf-8"
 HEADERS_OF_CERVER = (
 	HTTP_HEADER_CONNECTION, HTTP_HEADER_CONTENT_LENGTH, HTTP_HEADER_SERVER, HTTP_HEADER_TRANSFER_ENCODING
 )
+# HTTP_HEADER_NAME_MAX, the most bytes of the name of a header
+HEADER_NAME_SIZE = 128
+# the characters of a token (RFC 9110)
+HEADER_NAME_PATTERN = re.compile (rb"[!#$%&'*+\-.^_`|~0-9A-Za-z]+")
 HEADER_INVALID_BYTES = (b"\r", b"\n", b"\0")
 
 http_response_delete = lib_function (
@@ -130,6 +135,21 @@ http_response_header_add = lib_function (
 	"""
 )
 
+http_response_header_add_with_name = lib_function (
+	"http_response_header_add_with_name", [c_void_p, c_char_p, c_char_p], c_uint8,
+	"""Adds a header to a response by its name, also one that cerver does not know, after the ones that it has (since 2.0.2).
+
+	Args:
+		response: The HttpResponse.
+		name: The name, as bytes.
+		value: The value, as bytes, without a CR, a LF or a NUL.
+
+	Returns:
+		0 on success, 1 on error: a name that is not valid, or one that cerver sets (Connection, Content-Length and
+		Transfer-Encoding).
+	"""
+)
+
 def http_response_field_value (name: str | bytes, value: str | bytes | int) -> bytes:
 	"""Returns the bytes of the value of a header.
 
@@ -158,19 +178,17 @@ def http_response_fields (headers: dict | None) -> list:
 
 	Raises:
 		TypeError: If a value is of another type.
-		ValueError: If cerver does not know a header, if it is one that cerver sets, or if a value can not be sent.
+		ValueError: If a name is not the one of a header, if it is one that cerver sets, or if a value can not be sent.
 	"""
 	fields = []
 
 	for name, value in (headers or {}).items ():
 		field = lib_c_string (name)
-		header_type = http_header_type_with_string (field)
 
-		# C would only read the name until its NUL
-		if ((header_type == HTTP_HEADER_UNDEFINED) or (b"\0" in field)):
-			raise ValueError (f"The header {name!r} is not one of cerver (HTTP_HEADER_*)")
+		if ((len (field) > HEADER_NAME_SIZE) or (not HEADER_NAME_PATTERN.fullmatch (field))):
+			raise ValueError (f"{name!r} is not the name of a header")
 
-		if (header_type in HEADERS_OF_CERVER):
+		if (http_header_type_with_string (field) in HEADERS_OF_CERVER):
 			raise ValueError (f"The header {name!r} is set by cerver")
 
 		values = value if (isinstance (value, (list, tuple))) else [value]
@@ -193,7 +211,7 @@ def http_response_fields_add (response: int, fields: list) -> None:
 		ValueError: If they do not fit in the response, see http_cerver_set_max_response_headers_size ().
 	"""
 	for field, value in fields:
-		if (http_response_header_add (response, http_header_type_with_string (field), value)):
+		if (http_response_header_add_with_name (response, field, value)):
 			raise ValueError ("The headers do not fit in the response")
 
 http_response_add_custom_header_variadic = lib_function (

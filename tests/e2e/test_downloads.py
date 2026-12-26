@@ -131,7 +131,7 @@ def create_service (port: int) -> int:
 	@api.get ("/source-header")
 	@http_json
 	def source_header (http_receive, request):
-		http_response_csv_send (http_receive, Source (ROWS), "rows.csv", headers={"X-Unknown": "value"})
+		http_response_csv_send (http_receive, Source (ROWS), "rows.csv", headers={"X Unknown": "value"})
 
 	@api.get ("/source-zip")
 	@http_json
@@ -144,7 +144,7 @@ def create_service (port: int) -> int:
 	stream ("fail-first", lambda: pieces_fail (0))
 	stream ("fail-later", lambda: pieces_fail (2))
 	stream ("forever", pieces_forever)
-	stream ("header", lambda: PIECES, headers={"X-Unknown": "value"})
+	stream ("header", lambda: PIECES, headers={"X Unknown": "value"})
 	stream ("text", lambda: ["a str"])
 
 	@api.get ("/rows")

@@ -116,7 +116,8 @@ HANDLERS = {
 	"status": lambda http_receive, request: HttpResult ({}, 99),
 	"cookies": with_headers ({"Set-Cookie": ["a=1", b"b=2"], "Age": 4}),
 	"type": with_headers ({"content-type": "application/problem+json"}),
-	"unknown": with_headers ({"X-Other": "value"}),
+	"unknown": with_headers ({"X Other": "value"}),
+	"named": with_headers ({"X-Other": "value"}),
 	"break": with_headers ({"Location": "/\r\nSet-Cookie: stolen=1"}),
 	"nul": with_headers ({"Location": "/a\0b"}),
 	"length": with_headers ({"Content-Length": "1"}),
@@ -199,6 +200,9 @@ class TestData:
 
 	def test_the_content_type_is_replaced (self, client):
 		assert client.get ("/json/type").headers.get_all ("Content-Type") == ["application/problem+json"]
+
+	def test_a_header_without_a_constant (self, client):
+		assert client.get ("/json/named").headers["X-Other"] == "value"
 
 	def test_a_status_without_a_body (self, client):
 		response = client.get ("/json/empty")
