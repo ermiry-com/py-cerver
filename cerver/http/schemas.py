@@ -22,7 +22,7 @@ from ..utils.utils import strtobool
 
 from .requests.body import http_request_get_body
 from .requests.values import http_request_get_query_value_string
-from .results import HttpError, HttpResult
+from .results import HttpError, HttpResult, http_json_guard, http_json_reject, http_json_starts
 from .status import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_OK
 from .validation.common import VALIDATION_REQUIRED, VALIDATION_INVALID, VALIDATION_LENGTH
 from .validation.common import VALIDATION_RANGE, VALIDATION_CHOICES, VALIDATION_ITEMS
@@ -213,7 +213,9 @@ def field (
 		max_items: The most items of a list.
 		description: What the field is, for the documentation.
 		pattern: The regular expression that a whole text matches, like "[0-9a-f]{24}". Its classes are the ones of
-			ASCII, like in the document of the service, and the length of the text is checked first.
+			ASCII, like in the document of the service, and the length of the text is checked first. It goes to the
+			document as it is, between "^(?:" and ")$": write it with what Python and JavaScript share, without the
+			groups with a name of Python, "\\Z" nor flags inside it.
 
 	Returns:
 		The HttpSchemaField.
@@ -912,8 +914,13 @@ class HttpSchemas:
 			values["body"] = http_schema_request_body (request, self.body, errors, self.strict)
 
 		if (errors):
-			raise HttpError (HTTP_STATUS_BAD_REQUEST, {"errors": errors})
+			# the function does not run: with an Idempotency-Key, the client can correct its data and use it again
+			error = HttpError (HTTP_STATUS_BAD_REQUEST, {"errors": errors})
+			http_json_reject (error.result)
 
+			raise error
+
+		http_json_starts (self.function)
 		result = self.function (http_receive, request, **values)
 
 		# what an async function returns is not awaited here, who called does it
@@ -953,7 +960,7 @@ def http_schemas (function: Callable) -> Callable:
 
 		handler.http_schemas = schemas
 
-		result = handler
+		result = http_json_guard (handler)
 
 	return result
 
