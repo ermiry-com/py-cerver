@@ -48,6 +48,8 @@ from cerver.http import http_response_stream_begin
 from cerver.http import http_response_stream_end
 from cerver.http import http_response_stream_send
 from cerver.http import http_response_stream_write
+from cerver.http.mcp import MCP_VERSION
+from cerver.http.mcp import HttpMcp
 from cerver.testing import HttpTestClient
 
 from e2e.conftest import SERVER_ADDRESS, REQUEST_SECONDS, RESPONSE_SIZE
@@ -814,6 +816,50 @@ class TestProtections:
 		cut, taken, rejected = responses
 		assert (cut.status, cut.reset) == (STATUS_OK, h2.errors.ErrorCodes.INTERNAL_ERROR)
 		assert (taken.status, rejected.status) == (STATUS_OK, b"429")
+
+class TestMcp:
+
+	def test_the_names_of_the_headers_are_in_lowercase (self):
+		"""The Origin and the headers of the protocol are read in HTTP/2, where every name is in lowercase."""
+		def create (port: int) -> int:
+			service = http_cerver_configuration ("mcp", port=port)
+			cerver_set_handler_type (service, handler_type ())
+
+			http_cerver = http_cerver_get (service)
+			assert http_cerver_set_http2 (http_cerver, True) == 0
+
+			mcp = HttpMcp ("names", version="1.0")
+
+			@mcp.tool ("name", description="Returns a name")
+			def tool_name (caller, values: dict) -> dict:
+				return {"name": caller}
+
+			mcp.mount (http_group (http_cerver, "api"), "/mcp", authenticate=lambda request: "ana", origins=["app.example.com"])
+
+			return service
+
+		meta = {"io.modelcontextprotocol/protocolVersion": MCP_VERSION, "io.modelcontextprotocol/clientCapabilities": {}}
+		body = json.dumps ({
+			"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "name", "arguments": {}, "_meta": meta}
+		}).encode ("utf-8")
+
+		with HttpTestClient (create) as test_client:
+			client = Http2Client (test_client.port)
+
+			responses = []
+			for name, origin in (("name", "https://app.example.com"), ("other", "https://app.example.com"), ("name", "https://other.example.com")):
+				stream = client.request ("POST", "/api/mcp", body, [
+					("content-type", "application/json"), ("origin", origin),
+					("mcp-protocol-version", MCP_VERSION), ("mcp-method", "tools/call"), ("mcp-name", name)
+				])
+				responses.append (client.wait ()[stream])
+
+			client.close ()
+
+		called, mismatch, foreign = responses
+		assert (called.status, json.loads (called.body)["result"]["structuredContent"]) == (STATUS_OK, {"name": "ana"})
+		assert (mismatch.status, json.loads (mismatch.body)["error"]["code"]) == (b"400", -32020)
+		assert foreign.status == b"403"
 
 class TestStreamOutput:
 
