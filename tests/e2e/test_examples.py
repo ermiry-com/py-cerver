@@ -36,6 +36,7 @@ STATUS_ACCEPTED = 202
 STATUS_MULTI_STATUS = 207
 STATUS_BAD_REQUEST = 400
 STATUS_UNAUTHORIZED = 401
+STATUS_FORBIDDEN = 403
 STATUS_NOT_FOUND = 404
 STATUS_METHOD_NOT_ALLOWED = 405
 STATUS_TOO_LARGE = 413
@@ -79,6 +80,8 @@ WEB_EXAMPLES = [
 	("workers/health.py", "GET", "/health", None, STATUS_OK),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
+	("auth/signatures.py", "GET", "/api/reports/42/link", None, STATUS_OK),
+	("auth/signatures.py", "GET", "/api/reports/42/file", None, STATUS_FORBIDDEN),
 	("uploads/files.py", "POST", "/api/images", None, STATUS_BAD_REQUEST),
 	("middleware/chain.py", "GET", "/api/orders", None, STATUS_OK),
 	("service/main.py", "POST", "/api/notes", {"title": "first"}, STATUS_CREATED),
