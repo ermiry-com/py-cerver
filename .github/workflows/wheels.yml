@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+env:
+  MANYLINUX_TAG: 2026.12.26-1
+
 jobs:
   wheel:
     name: Wheel ${{ matrix.arch }}
@@ -27,7 +30,7 @@ jobs:
 
       - name: Build the wheel with cerver inside
         run: |
-          docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_34_${{ matrix.arch }} \
+          docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_34_${{ matrix.arch }}:${{ env.MANYLINUX_TAG }} \
             bash wheels/build.sh wheelhouse
 
       - name: Check the wheel in clean systems

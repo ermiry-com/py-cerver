@@ -25,7 +25,7 @@ if that job fails, run it again, the release and its tag are already there.
 To build and check one by hand, in the machine of its architecture:
 
 ```
-docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_34_x86_64 bash wheels/build.sh wheelhouse
+docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_34_x86_64:2026.12.26-1 bash wheels/build.sh wheelhouse
 docker run --rm -v "$PWD:/src:ro" debian:12-slim bash -c 'bash /src/wheels/check.sh /src/wheelhouse/*.whl /src/wheelhouse/probe'
 ```
 

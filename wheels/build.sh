@@ -39,6 +39,12 @@ if [ "$(patchelf --print-soname "$LIBRARY")" != "libcerver.so" ]; then
 	echo "build: libcerver does not have its SONAME" >&2; exit 1
 fi
 
+# only the libraries that every system has: the C library, and the OpenSSL 3 that the package asks for
+NEEDED="$(patchelf --print-needed "$LIBRARY" | grep -vE '^(libc\.so\.6|libm\.so\.6|libssl\.so\.3|libcrypto\.so\.3|ld-linux[-a-z0-9_]*\.so\.[0-9])$' || true)"
+if [ -n "$NEEDED" ]; then
+	echo "build: libcerver needs libraries that the package does not bring: $NEEDED" >&2; exit 1
+fi
+
 # the OpenSSL and the glibc of the oldest systems must be enough
 objdump -T "$LIBRARY" > "$WORK/symbols.txt"
 if grep -o 'OPENSSL_[0-9][0-9.]*' "$WORK/symbols.txt" | sort -u | grep -v '^OPENSSL_3\.0\.0$'; then
@@ -65,11 +71,11 @@ rm -rf cerver/bundled build
 mkdir -p cerver/bundled
 install -m 755 "$LIBRARY" cerver/bundled/libcerver.so
 install -m 644 "$SOURCES/NOTICE" "$SOURCES/LICENSE.md" "$SOURCES/thirdparty.md" cerver/bundled/
-# the complete license of the base64 code, the thirdparty.md of this cerver does not have its third condition
-install -m 644 wheels/licenses/modp_b64.txt cerver/bundled/
+# the notices that the licenses of the code inside cerver ask for, its thirdparty.md does not have all of them
+install -m 644 wheels/licenses/thirdparty.txt wheels/licenses/modp_b64.txt wheels/licenses/MPL-2.0.txt cerver/bundled/
 printf '%s\n' "$BUILT_VERSION" > cerver/bundled/version.txt
 
-"$PYTHON" -m pip install -q --root-user-action ignore build wheel auditwheel
+"$PYTHON" -m pip install -q --root-user-action ignore build==1.6.1 wheel==0.48.0 auditwheel==6.8.2
 "$PYTHON" -m build --wheel --outdir "$WORK/dist" > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
 
 # the compiled package has the licenses of cerver and of the code that it includes, the source one only its own
@@ -77,11 +83,11 @@ printf '%s\n' "$BUILT_VERSION" > cerver/bundled/version.txt
 INFO="$(echo "$WORK"/unpacked/*/*.dist-info)"
 sed -i "s/^License-Expression: MIT\$/License-Expression: $BUNDLED_LICENSE/" "$INFO/METADATA"
 mkdir -p "$INFO/licenses/cerver/bundled"
-for name in modp_b64.txt thirdparty.md LICENSE.md NOTICE; do
+for name in MPL-2.0.txt modp_b64.txt thirdparty.txt thirdparty.md LICENSE.md NOTICE; do
 	cp "cerver/bundled/$name" "$INFO/licenses/cerver/bundled/$name"
 	sed -i "/^License-File: LICENSE\$/a License-File: cerver/bundled/$name" "$INFO/METADATA"
 done
-if [ "$(grep -c '^License-File: ' "$INFO/METADATA")" != "5" ] || ! grep -q "^License-Expression: $BUNDLED_LICENSE\$" "$INFO/METADATA"; then
+if [ "$(grep -c '^License-File: ' "$INFO/METADATA")" != "7" ] || ! grep -q "^License-Expression: $BUNDLED_LICENSE\$" "$INFO/METADATA"; then
 	echo "build: the licenses of cerver are not in the metadata of the wheel" >&2; exit 1
 fi
 rm "$WORK"/dist/*.whl
