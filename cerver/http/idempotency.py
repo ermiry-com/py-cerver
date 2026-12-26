@@ -346,10 +346,11 @@ class HttpIdempotency:
 	A request that is rejected before its handler does not use its key: by the authentication, a middleware, a limiter
 	or the size of its body, that are before all this, and by a schema or a signature. What a decorator below the
 	HttpJson checks is checked after the key: the one of a signature goes above it, so a request without a good one
-	never gets the response that was kept. What a decorator of the application below it answers, also when it only changes
-	the error of a schema, is of the handler, and so is what is rejected in another thread. What such a decorator does
-	before a schema or a signature rejects is done again with the next request of the key, and so is what a handler did
-	before a body that it reads by pieces was too big. When the store can not free a key, its reservation ends by itself.
+	never gets the response that was kept. What a decorator of the application below it answers, also when it only
+	changes the error of a schema, is of the handler, and so is what is rejected in another thread. One that works and
+	lets the error of a schema go on works again when the request is repeated: it goes below the schema. A
+	handler that reads its body by pieces runs again when the first one was too big. When the store can not free a key,
+	its reservation ends by itself.
 
 	Attributes:
 		store: The HttpIdempotencyStore.

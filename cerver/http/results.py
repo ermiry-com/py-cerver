@@ -232,13 +232,18 @@ class HttpJson:
 			The handler, for the decorators of a group.
 
 		Raises:
-			TypeError: If the function is already the handler of a route, or if it is async and its requests run once.
+			TypeError: If the function is already the handler of a route, or if there is a once and it is async or has a
+				signature.
 		"""
 		if (isinstance (function, HttpHandler)):
 			raise TypeError ("The decorator of the JSON goes below the one of the route")
 
 		if ((self.once is not None) and (inspect.iscoroutinefunction (function))):
 			raise TypeError ("A handler that runs once for each Idempotency-Key can not be async")
+
+		# a response that was kept would be answered before the signature is checked
+		if ((self.once is not None) and getattr (function, "http_signed", False)):
+			raise TypeError ("With once, the decorator of the signature goes above the one of the JSON")
 
 		@functools.wraps (function)
 		def handler (http_receive: int, request: int) -> None:

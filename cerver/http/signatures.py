@@ -440,6 +440,12 @@ async def http_signed_url_awaited (awaitable: Any) -> Any:
 	"""Returns what an async handler returned with the headers of a signed link."""
 	return http_signed_url_result (await awaitable)
 
+def http_signed_guard (handler: Callable) -> Callable:
+	"""Marks the handler of a signature, an HttpJson with once does not go above it."""
+	handler.http_signed = True
+
+	return http_json_guard (handler)
+
 def http_signed_url (keys: SignatureKeys) -> Callable:
 	"""Returns a decorator of a handler that only runs with a link that signed_url () made.
 
@@ -452,8 +458,9 @@ def http_signed_url (keys: SignatureKeys) -> Callable:
 	Referrer-Policy: no-referrer and Cache-Control: private; a handler that sends its own response, like a download,
 	gives it HTTP_SIGNED_URL_HEADERS as its headers.
 
-	With an HttpIdempotency it goes above the HttpJson: below it, a response that was kept is answered before the
-	signature is checked. There the handler gives its HttpResult the HTTP_SIGNED_URL_HEADERS too.
+	With an HttpIdempotency it goes above the HttpJson: below it, a response that was kept would be answered before the
+	signature is checked, and it is a TypeError. A decorator between them without functools.wraps hides it. Above it, the
+	handler gives its HttpResult the HTTP_SIGNED_URL_HEADERS too.
 
 	Args:
 		keys: The SignatureKeys.
@@ -482,7 +489,7 @@ def http_signed_url (keys: SignatureKeys) -> Callable:
 
 			return result
 
-		return http_json_guard (handler)
+		return http_signed_guard (handler)
 
 	return decorator
 
@@ -498,8 +505,8 @@ def http_signed_request (keys: SignatureKeys, margin: int = SIGNATURE_REQUEST_MA
 	The method, the path, the query, the time and the body are signed. A multipart request is rejected: cerver does not
 	keep the raw body of an upload. The same request can be repeated inside the margin.
 
-	With an HttpIdempotency it goes above the HttpJson: below it, a response that was kept is answered before the
-	signature is checked.
+	With an HttpIdempotency it goes above the HttpJson: below it, a response that was kept would be answered before the
+	signature is checked, and it is a TypeError. A decorator between them without functools.wraps hides it.
 
 	Args:
 		keys: The SignatureKeys.
@@ -537,6 +544,6 @@ def http_signed_request (keys: SignatureKeys, margin: int = SIGNATURE_REQUEST_MA
 
 			return result
 
-		return http_json_guard (handler)
+		return http_signed_guard (handler)
 
 	return decorator

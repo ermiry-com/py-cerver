@@ -1,27 +1,32 @@
 ## General
-- Released pycerver 1.2b-30, for cerver 2.1b-40 or newer: the calls to other services & the requests that never run twice of pycerver 1.1.17
+- Released pycerver 1.2b-31, for cerver 2.1b-40 or newer: compiled packages for Linux with their libcerver inside
+- Added compiled packages for x86_64 & aarch64, for glibc 2.34 or newer, that do not need cerver to be compiled
+- The compiled packages bring cerver 2.1b-40, its NOTICE & the licenses of all its code, & they use the OpenSSL 3 of the system
+- The cerver of the packages is built without libcurl & zlib: http_auth_request returns 1 & nothing is compressed
 
 ## HTTP
-- Added ServiceClient, the client of another service, with a time for the whole call: its connection, its retries & its body
-- Sending again only what can be repeated: a GET, a HEAD, a PUT & a DELETE; a POST & a PATCH, only with an Idempotency-Key
-- Trying again after a failed connection, a 502, a 503 or a 504, with a random wait that grows & respects Retry-After
-- Added ServiceBreaker, that answers at once while a service is down, & then lets one call try
-- Sending the id & the traceparent of the request that is being answered; the token of the user is given in each call
-- Using only the standard library: it does not follow redirections nor read proxies or passwords from the environment
-- Added HttpIdempotency & the once argument of HttpJson: a request with the same Idempotency-Key gets the first response
-- The key that is kept has who the request is of, its method & its path, so a client never gets the response of another
-- Answering a 409 with Retry-After while the first request runs, & a 422 for the same key with another request
-- A request that is rejected before its handler, also by a schema or a signature, does not use its key
-- A before middleware that raises answers a 500 & its handler does not run, an authentication that raises rejects the request
-- A validator of a param or a method that receives a file says no when it raises, & an async on_upgrade answers a 500
-- Added HttpIdempotencyMemoryStore, for the tests, & HttpIdempotencyRedisStore, with commands of one key
-- Rejecting an async handler that runs once for each Idempotency-Key when it is decorated, or when it returns what has to be awaited
-- Telling apart two bodies that are read by pieces with the same key only by their Content-Length
-- Added http_json_response, the response of a body that is already encoded
-- Added a note to field: its pattern goes to the document as it is, so it uses what Python & JavaScript share
+- An HttpJson with once below which there is a signature is an error when it is created, with the right order
+- An error of cerver when a middleware is added to a group or to a route raises
+- The log of the key of a limiter that fails has only the type of its exception
+
+## MCP
+- The Origin is compared complete, & a body that never fits is not received before the authentication, also over HTTP/2
+- A tool without a schema tells the arguments that it does not have with the limits of a schema
+- Answering 401 when an authentication returns a coroutine or a generator that already runs in another place
+
+## Settings
+- Reporting a variable that is not a text as one more problem, with an environment of your own
+
+## Library
+- Looking for libcerver by its name with the system linker, that sees LD_LIBRARY_PATH & the copy already loaded
+- Looking for the libcerver of the package at last, after CERVER_LIBRARY, /usr/local/lib & the system linker
+- The libcerver of the package does not take the place of one in CERVER_LIBRARY or in /usr/local/lib that can not be loaded
+- Saying where an old libcerver is & how to use the one of the package, & what to install without the OpenSSL 3
+
+## Workflows
+- Building the packages with fixed versions of their tools, & stopping if libcerver needs a library that is not of the system
+- Added the wheels workflow, that builds the packages & checks them in six clean systems in every pull request
+- Attaching the packages & their SHA256SUMS to the GitHub Pre-Release, in a job after the one that creates it, only if its tag is of the same commit
 
 ## Tests
-- Added the tests of the calls, with services that drip their bytes, cut their bodies & close their connections
-- Added the tests of the requests that never run twice with a real Redis, that is now in the image of the tests
-- Added the tests of the functions that decide if a request is let in & fail
-- Added the examples of the calls & of the requests that never run twice
+- Added the tests of the order of the libraries, of the hints of the errors & of the cerver of the packages

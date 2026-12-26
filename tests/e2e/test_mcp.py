@@ -16,6 +16,7 @@ from cerver.http import field
 from cerver.http import http_cerver_configuration
 from cerver.http import http_cerver_get
 from cerver.http import http_group_set_body_streaming
+from cerver.http import http_group_set_max_body_size
 from cerver.http import http_request_get_header_string
 from cerver.http.mcp import MCP_VERSION
 from cerver.http.mcp import HttpMcp
@@ -46,6 +47,9 @@ OFFICIAL_MODULES = ("httpx2", "mcp", "mcp.client.streamable_http")
 OFFICIAL_PYTHON = (3, 11)
 
 META = {"io.modelcontextprotocol/protocolVersion": MCP_VERSION, "io.modelcontextprotocol/clientCapabilities": {}}
+
+# a body that is rejected is small: cerver closes a connection with more bytes than the ones that it drains
+FEW_CHARACTERS = 256
 
 class Sum (HttpSchema):
 	first: int = field (description="A number.")
@@ -83,6 +87,15 @@ def create_service (port: int) -> int:
 	http_group_set_body_streaming (pieces.group, True)
 
 	mcp.mount (pieces, "/mcp", authenticate=authenticate)
+
+	mcp.mount (api, "/small", authenticate=authenticate, max_body_size=128)
+
+	limited = HttpGroup.create (http_cerver_get (service), "limited")
+	http_group_set_max_body_size (limited.group, 128)
+
+	mcp.mount (limited, "/group", authenticate=authenticate, max_body_size=None)
+
+	HttpMcp ("few", version="1.0", body_max=FEW_CHARACTERS).mount (api, "/few", authenticate=authenticate)
 
 	return service
 
@@ -146,6 +159,35 @@ def test_without_a_good_token_it_says_where_to_ask (client):
 		response = client.post (PATH, body="{", headers=headers)
 
 		assert (response.status, response.body, response.headers["WWW-Authenticate"]) == (401, b"", CHALLENGE)
+
+def test_a_body_that_never_fits_is_not_kept_for_the_authentication (client):
+	# the limit is of characters, and each one has up to 4 bytes
+	assert client.post ("/api/few", body=b"x" * (FEW_CHARACTERS * 4 + 1)).status == 413
+	assert client.post ("/api/few", body=b"x" * (FEW_CHARACTERS * 4)).status == 401
+
+def test_a_body_in_chunks_that_never_fits (client):
+	connection = http.client.HTTPConnection ("127.0.0.1", client.port, timeout=10)
+
+	try:
+		connection.request (
+			"POST", "/api/few", body=iter ([b"x" * (FEW_CHARACTERS * 4), b"x"]), encode_chunked=True,
+			headers={"Transfer-Encoding": "chunked"}
+		)
+
+		assert connection.getresponse ().status == 413
+
+	finally:
+		connection.close ()
+
+@pytest.mark.parametrize ("method", ["GET", "DELETE"])
+def test_a_method_that_is_not_taken_does_not_keep_a_big_body (client, method: str):
+	assert client.request (method, "/api/few", body=b"x" * (FEW_CHARACTERS * 4 + 1)).status == 413
+	assert client.request (method, "/api/few", body=b"x" * (FEW_CHARACTERS * 4)).status == 405
+
+@pytest.mark.parametrize ("path", ["/api/small", "/limited/group"])
+def test_the_limit_of_the_body_can_be_another_or_the_one_of_its_group (client, path):
+	assert client.post (path, body=b"x" * 129).status == 413
+	assert client.post (path, body=b"x" * 128).status == 401
 
 def test_too_many_requests (client):
 	response = client.post (PATH, body="{", headers={"Authorization": "Bearer slow"})
@@ -255,10 +297,10 @@ class TestOfficialClient:
 
 @pytest.mark.parametrize ("origins", [
 	["https://app.example.com", "https://other.example.com"], ["https://other.example.com", "https://app.example.com"],
-	["https://app.example.com", "https://app.example.com"]
+	["https://app.example.com", "https://app.example.com"], ["https://app.example.com/", "https://other.example.com"], [b"https://\xff.example.com"]
 ])
-def test_a_request_with_two_origins_does_not_enter (client, origins: list):
-	"""A browser sends one: with two, none of them is chosen."""
+def test_a_request_with_two_origins_or_one_that_is_not_text_does_not_enter (client, origins: list):
+	"""A browser sends one: with two, none of them is chosen, and one that can not be read is not a missing one."""
 	body = json.dumps ({"jsonrpc": "2.0", "id": 1, "method": "ping"}).encode ("utf-8")
 
 	connection = http.client.HTTPConnection ("127.0.0.1", client.port, timeout=OFFICIAL_SECONDS)

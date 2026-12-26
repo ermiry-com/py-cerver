@@ -3,6 +3,43 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-31 (from 1.2b-30)
+
+1.2b-31 takes the same cervers as 1.2b-30, from 2.1b-40. Its compiled packages bring cerver 2.1b-40 inside.
+
+- **libcerver is looked for in a new order:** the path in `CERVER_LIBRARY`, `/usr/local/lib/libcerver.so`, the name
+  `libcerver.so` as the system linker finds it, and at last the library of a compiled package. Before, the third step
+  asked `ctypes.util.find_library ()`, that only knows the cache of `ldconfig`.
+- **With cerver already installed nothing changes:** a library in `CERVER_LIBRARY` or in `/usr/local/lib` is still the
+  one that is used, also with a compiled package, and one that is older than the package needs is still a
+  `CerverLibraryError`. The library of the package is used only when there is no other that can be loaded: one that
+  only the system linker finds, and that can not be loaded, gives its place to it.
+- **A library in `LD_LIBRARY_PATH` is found now.** Before it was only found through `CERVER_LIBRARY`. If it is an old
+  one, `import cerver` raises `CerverLibraryError` with its path, where before the next library was used.
+- **With a compiled package, a library that can not be loaded is an error:** a `CERVER_LIBRARY` that does not exist, or
+  a `/usr/local/lib/libcerver.so` of another architecture, raises `CerverLibraryError`; the library of the package
+  does not take its place. Without a compiled package this does not change.
+- **The cerver of the compiled packages is built without `CURL=1` and without `ZLIB=1`:** `http_auth_request ()` always
+  returns 1, and neither the responses nor the messages of the WebSockets are compressed. A service that uses them needs
+  its own cerver.
+- **The compiled packages need the OpenSSL 3 of the system** (`libssl.so.3`) and glibc 2.34 or newer. Fedora 45 has a
+  newer OpenSSL, and the 3 is in `openssl3-libs`. Alpine has no compiled package.
+- **`HttpJson` with `once` raises `TypeError` above a signature:** `@http_signed_request` and `@http_signed_url` go above
+  it, so the signature is checked before a response that was kept.
+- **The endpoints of an MCP server have their own `max_body_size`,** 4 bytes for each character of `body_max`: a bigger
+  body is answered 413 before the authentication. It replaces the limit of the group and of the cerver, also a smaller
+  one; with `max_body_size=None` they have theirs. `body_max` is a whole number, more than zero, whose bytes fit in C.
+- **The `Origin` of an MCP server is compared complete:** one with a final `/`, `?` or `#`, or with its scheme in upper
+  case, does not enter; no browser sends them.
+- **A tool of an MCP server without a schema** tells up to 64 of the arguments that it does not have, with the first 64
+  characters of each name.
+- **`Settings.load ()` reports a value that is not a text as a problem;** with an environment of your own,
+  `setting_str ()` returned it as it was.
+- **Adding a middleware to a group or to a route raises `RuntimeError`** when cerver could not add it.
+- **`HttpBeforeMiddleware`, `HttpDecodeData` and `SessionIdGenerator` have their own type since 1.2b-30,** they are not the
+  `CFUNCTYPE` with the same arguments anymore.
+- **New:** `CERVER_LIBRARY_LINKER_NAME` and `CERVER_LIBRARY_PACKAGED_PATH` in `cerver.lib`.
+
 ## 1.2b-30 (from 1.2b-29)
 
 1.2b-30 takes the same cervers as 1.2b-29, from 2.1b-40. What 1.2b-29 had changes in two things:

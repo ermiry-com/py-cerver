@@ -17,6 +17,7 @@ from cerver.core.connections import ConnectionCustomReceive
 from cerver.core.files import FileUploadHandler
 from cerver.games.games import Comparator
 from cerver.http import HTTP_AUTHENTICATION_PENDING
+from cerver.http import decorators
 from cerver.http import HTTP_MIDDLEWARE_RESULT_CONTINUE
 from cerver.http import HTTP_MIDDLEWARE_RESULT_STOP
 from cerver.http import HTTP_ROUTE_AUTH_TYPE_CUSTOM
@@ -29,6 +30,7 @@ from cerver.http import HttpAuthResponseHandler
 from cerver.http import HttpAuthenticationHandler
 from cerver.http import HttpBeforeMiddleware
 from cerver.http import HttpDecodeData
+from cerver.http import HttpGroup
 from cerver.http import HttpIdempotency
 from cerver.http import HttpIdempotencyMemoryStore
 from cerver.http import HttpJson
@@ -42,12 +44,14 @@ from cerver.http import http_cerver_register_param_validator
 from cerver.http import http_cerver_set_http2
 from cerver.http import http_cerver_set_not_found_handler
 from cerver.http import http_cerver_static_path_add
+from cerver.http import http_endpoint_configure
 from cerver.http import http_group
 from cerver.http import http_group_add_before
 from cerver.http import http_group_set_auth
 from cerver.http import http_group_set_authentication_handler
 from cerver.http import http_json
 from cerver.http import http_param_value
+from cerver.http import http_limiter_key
 from cerver.http import http_request_get_custom_header_string
 from cerver.http import http_response_json_send
 from cerver.http import http_static_path_set_auth
@@ -253,7 +257,8 @@ def test_what_fails_does_not_let_a_stream_of_http2_in (client, method, path, sta
 @pytest.mark.parametrize ("callback_type, arguments, no", [
 	(Delegate, 1, 1), (HttpAuthenticationHandler, 2, 1), (HttpParamValidate, 2, False), (ConnectionCustomReceive, 3, 1),
 	(FileUploadHandler, 7, 1), (ClientFileUploadHandler, 6, 1), (HttpBeforeMiddleware, 2, HTTP_MIDDLEWARE_RESULT_STOP),
-	(HttpDecodeData, 1, None), (SessionIdGenerator, 1, None), (HttpAuthResponseHandler, 4, 1), (HttpWebSocketOnUpgrade, 3, False)
+	(HttpDecodeData, 1, None), (SessionIdGenerator, 1, None), (HttpAuthResponseHandler, 4, 1), (HttpWebSocketOnUpgrade, 3, False),
+	(HttpLimiterKey, 3, 0)
 ], ids=lambda value: getattr (value, "__name__", None))
 def test_a_callback_that_fails_says_no (monkeypatch, callback_type, arguments, no, kind):
 	if ((kind == "text") and (callback_type in (HttpParamValidate, HttpWebSocketOnUpgrade))):
@@ -327,3 +332,41 @@ def test_the_log_has_the_type_of_the_exception_and_not_its_text (client, capfd):
 	written = "".join (capfd.readouterr ())
 	assert SECRET not in written
 	assert written.count ("RuntimeError") == 2
+
+class Number:
+	"""A number of another library, like the ones of NumPy."""
+
+	def __init__ (self, value: int):
+		self.value = value
+
+	def __index__ (self) -> int:
+		return self.value
+
+def test_a_number_of_another_library_is_a_number ():
+	accept = callback_wrap (lambda *values: Number (0), HttpAuthenticationHandler)
+	reject = callback_wrap (lambda *values: Number (1), HttpAuthenticationHandler)
+	stop = callback_wrap (lambda *values: Number (HTTP_MIDDLEWARE_RESULT_STOP), HttpBeforeMiddleware)
+
+	assert (accept (0, 0), reject (0, 0), stop (0, 0)) == (0, 1, HTTP_MIDDLEWARE_RESULT_STOP)
+
+def test_the_key_of_a_limiter_that_fails_has_no_length_and_its_text_is_not_in_the_log (monkeypatch):
+	written = []
+	monkeypatch.setattr (callbacks_module, "cerver_log_error", written.append)
+
+	key = http_limiter_key (lambda http_receive, request: fails ("raises", None))
+	for _ in range (50):
+		assert key (0, 0, 0) == 0
+
+	assert ("RuntimeError" in written[0]) and (SECRET not in written[0])
+
+@pytest.mark.parametrize ("name, add", [
+	("http_group_add_before", lambda group: group.before (before_at ("group"))),
+	("http_group_add_after", lambda group: group.after (lambda http_receive, request: None)),
+	("http_endpoint_add_before", lambda group: http_endpoint_configure (0, before=(before_at ("group"), ))),
+	("http_endpoint_add_after", lambda group: http_endpoint_configure (0, after=(lambda http_receive, request: None, )))
+])
+def test_a_middleware_that_was_not_added_is_an_error (monkeypatch, name, add):
+	monkeypatch.setattr (decorators, name, lambda owner, middleware: 1)
+
+	with pytest.raises (RuntimeError, match="not added"):
+		add (HttpGroup (1, None, ""))

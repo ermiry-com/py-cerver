@@ -8,7 +8,7 @@ import time
 from typing import Any, Callable
 
 from ..openapi import http_openapi_schema
-from ..schemas import HttpSchema, HttpSchemaError
+from ..schemas import HTTP_SCHEMA_NAME_SIZE, HTTP_SCHEMA_UNKNOWN, HttpSchema, HttpSchemaError, HttpSchemaErrors
 
 __all__ = [
 	"MCP_TOOL_TIMEOUT", "MCP_TOOL_FAILED", "MCP_TOOL_TIMED_OUT",
@@ -128,8 +128,16 @@ class McpTool:
 			raise HttpSchemaError ({"arguments": MCP_TOOL_ARGUMENTS})
 
 		if (self.schema is None):
-			if (arguments):
-				raise HttpSchemaError ({name: f"Field {name} is unknown." for name in arguments})
+			# the same limits of a schema: the names are of the client
+			errors = HttpSchemaErrors ()
+			for name in arguments:
+				if (errors.is_full ()):
+					break
+
+				errors.add (name[:HTTP_SCHEMA_NAME_SIZE], HTTP_SCHEMA_UNKNOWN)
+
+			if (errors.count > 0):
+				raise HttpSchemaError (errors)
 
 			return {}
 

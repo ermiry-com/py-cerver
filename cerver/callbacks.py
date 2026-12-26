@@ -31,7 +31,7 @@ def callback_own_type (name: str, base: Any) -> Any:
 	})
 
 def callback_number (result: Any) -> int:
-	"""Returns a result that is a number, any other one is an error."""
+	"""Returns a result that is a number, also one of another library like NumPy, any other one is an error."""
 	return operator.index (result)
 
 def callback_status (result: Any) -> int:
