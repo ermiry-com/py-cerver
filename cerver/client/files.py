@@ -3,6 +3,7 @@
 from ctypes import CFUNCTYPE, c_char_p, c_void_p, c_uint8, c_size_t
 from typing import TypeAlias
 
+from ..callbacks import callback_failures, callback_status
 from ..lib import lib_function
 
 from ..types.string import StringPointer
@@ -22,6 +23,8 @@ CLIENT_FILES_MAX_PATHS = 32
 ClientFileUploadHandler: TypeAlias = CFUNCTYPE ( # type: ignore
 	c_uint8, c_void_p, c_void_p, c_void_p, c_void_p, c_size_t, c_void_p
 )
+
+callback_failures[ClientFileUploadHandler] = (1, callback_status)
 
 # void (*) (Client *, Connection *, const char *saved_filename)
 ClientFileUploadCallback: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p, c_char_p) # type: ignore

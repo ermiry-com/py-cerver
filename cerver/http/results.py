@@ -1,6 +1,7 @@
 """Handlers that return their data: it is encoded and answered with its status, its headers and its errors."""
 
 import functools
+import threading
 import time
 import traceback
 
@@ -22,7 +23,7 @@ from .status import HTTP_STATUS_NOT_MODIFIED, HTTP_STATUS_INTERNAL_SERVER_ERROR
 __all__ = [
 	"HTTP_JSON_RESPONDED", "HTTP_JSON_SERVER_ERROR",
 	"HttpResult", "HttpError",
-	"http_json_encode", "http_json_log_error", "http_json_is_responded",
+	"http_json_encode", "http_json_log_error", "http_json_is_responded", "http_json_response",
 	"HttpJson", "http_json"
 ]
 
@@ -48,6 +49,42 @@ TEXT_ENCODING = "utf-8"
 
 CONTENT_TYPE_NAME = b"Content-Type"
 
+class HttpJsonRun (threading.local):
+	"""What happened with the function of the request of this thread, for who frees its Idempotency-Key.
+
+	Attributes:
+		started: True when the function of the application started: what rejects after it is one more thing that it did.
+		rejected: True when a decorator of the package answered instead of it.
+		answer: The HttpResult of that decorator, None when it sent its own response.
+	"""
+
+	started = False
+	rejected = False
+	answer = None
+
+http_json_run = HttpJsonRun ()
+
+def http_json_guard (handler: Callable) -> Callable:
+	"""Marks the handler of a decorator that can reject a request before its function, functools.wraps copies the mark."""
+	handler.http_guard = True
+
+	return handler
+
+def http_json_starts (function: Callable) -> None:
+	"""A decorator that can reject let a request in: without another one below it, the function of the application starts."""
+	if (not getattr (function, "http_guard", False)):
+		http_json_run.started = True
+
+		# what was rejected before is not the answer of a function that runs
+		http_json_run.rejected = False
+		http_json_run.answer = None
+
+def http_json_reject (answer: Any = None) -> None:
+	"""A decorator answers instead of its function; inside a function that already started it says nothing of it."""
+	if (not http_json_run.started):
+		http_json_run.rejected = True
+		http_json_run.answer = answer
+
 class HttpResult:
 	"""What a handler answers when its data is not enough: its status and its headers.
 
@@ -55,12 +92,16 @@ class HttpResult:
 		data: The data, encoded as the body. It is not sent with a status that has no body, like 204.
 		status: An HTTP_STATUS_* value.
 		headers: The headers by their name; a value is a str, bytes, an int, or a list of them to repeat the header.
+		fields: The (name, value) of the headers that were answered, as bytes; None until its response is created.
+		body: The bytes of the body that was answered, None until its response is created.
 	"""
 
 	def __init__ (self, data: Any = None, status: int = HTTP_STATUS_OK, headers: dict | None = None):
 		self.data = data
 		self.status = status
 		self.headers = headers
+		self.fields = None
+		self.body = None
 
 class HttpError (Exception):
 	"""An error that a handler answers from any depth: its status, its body and its headers.
@@ -97,6 +138,47 @@ def http_json_is_responded (http_receive: int) -> bool:
 	"""
 	return http_receive_get_stage (http_receive) == HTTP_STAGE_RESPONSE
 
+def http_json_response (status: int, fields: list, body: bytes) -> int:
+	"""Creates the compiled response of a body that is already encoded.
+
+	Args:
+		status: An HTTP_STATUS_* value.
+		fields: The headers, from http_response_fields ().
+		body: The bytes of the body, it is not sent with a status that has none.
+
+	Returns:
+		The HttpResponse.
+
+	Raises:
+		ValueError: If a header can not be sent.
+		RuntimeError: If cerver could not create or compile it.
+	"""
+	is_empty = status in HTTP_JSON_EMPTY_STATUSES
+	if (is_empty):
+		body = b""
+
+	response = http_response_create (status, None if (is_empty) else body, len (body))
+	if (not response):
+		raise RuntimeError ("The response could not be created")
+
+	try:
+		http_response_fields_add (response, fields)
+
+		if ((not is_empty) and (not http_response_fields_have (fields, CONTENT_TYPE_NAME))):
+			http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_JSON)
+
+		if (status not in HTTP_JSON_UNSIZED_STATUSES):
+			http_response_add_content_length_header (response, len (body))
+
+		if (http_response_compile (response)):
+			raise RuntimeError ("The response could not be compiled")
+
+	except BaseException:
+		http_response_delete (response)
+		raise
+
+	return response
+
 class HttpJson:
 	"""A decorator of the handlers that return their data, and how it is answered.
 
@@ -118,7 +200,7 @@ class HttpJson:
 
 	def __init__ (
 		self, encode: Callable [[Any], str | bytes] = http_json_encode,
-		on_error: Callable | None = None, after: Callable | None = None
+		on_error: Callable | None = None, after: Callable | None = None, once: Any = None
 	):
 		"""Configures how the handlers are answered.
 
@@ -128,10 +210,13 @@ class HttpJson:
 				sent, and for any one after its first bytes; http_json_log_error () by default.
 			after: Called with (request, result, exception, seconds) once the response was sent, in the thread of the
 				request. The result is the HttpResult that was answered, None if the handler sent its own response.
+			once: An HttpIdempotency: a request that is sent again with the same Idempotency-Key gets the response of
+				the first one, and its handler does not run again.
 		"""
 		self.encode = encode
 		self.on_error = on_error or http_json_log_error
 		self.after = after
+		self.once = once
 
 	def __call__ (self, function: Callable) -> Callable:
 		"""Returns the handler of a function that returns its data.
@@ -152,7 +237,11 @@ class HttpJson:
 		def handler (http_receive: int, request: int) -> None:
 			start = time.monotonic ()
 
-			response, result, error = self.call (function, http_receive, request)
+			if (self.once is None):
+				response, result, error = self.call (function, http_receive, request)
+
+			else:
+				response, result, error = self.once.run (self, function, http_receive, request)
 
 			if (response):
 				# when it fails the client is gone, there is nobody to answer again
@@ -225,32 +314,14 @@ class HttpJson:
 		if (not (HTTP_JSON_STATUS_MIN <= result.status <= HTTP_JSON_STATUS_MAX)):
 			raise ValueError (f"{result.status} is not the status of a response")
 
-		is_empty = result.status in HTTP_JSON_EMPTY_STATUSES
-
 		fields = http_response_fields (result.headers)
-		body = b"" if (is_empty) else lib_c_string (self.encode (result.data))
+		body = b"" if (result.status in HTTP_JSON_EMPTY_STATUSES) else lib_c_string (self.encode (result.data))
 
-		response = http_response_create (result.status, None if (is_empty) else body, len (body))
-		if (not response):
-			raise RuntimeError ("The response could not be created")
+		# what is answered, for who keeps it to answer it again
+		result.fields = fields
+		result.body = body
 
-		try:
-			http_response_fields_add (response, fields)
-
-			if ((not is_empty) and (not http_response_fields_have (fields, CONTENT_TYPE_NAME))):
-				http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_JSON)
-
-			if (result.status not in HTTP_JSON_UNSIZED_STATUSES):
-				http_response_add_content_length_header (response, len (body))
-
-			if (http_response_compile (response)):
-				raise RuntimeError ("The response could not be compiled")
-
-		except BaseException:
-			http_response_delete (response)
-			raise
-
-		return response
+		return http_json_response (result.status, fields, body)
 
 	def guard (self, function: Callable, *arguments: Any) -> None:
 		"""Calls a function of the application, its exceptions are only logged: the request goes on."""

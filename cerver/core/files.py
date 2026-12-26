@@ -5,6 +5,7 @@ from ctypes import c_int, c_uint, c_uint8, c_uint32, c_uint64, c_char, c_char_p,
 from ctypes import c_size_t, c_ssize_t, byref, create_string_buffer, string_at
 from typing import TypeAlias
 
+from ..callbacks import callback_failures, callback_status
 from ..lib import lib_function, lib_take_c_string, lib_c_string, lib_text, libc_free
 
 from ..types.string import StringPointer
@@ -51,6 +52,8 @@ FILES_DEFAULT_DIRECTORY_MODE = 0o755
 FileUploadHandler: TypeAlias = CFUNCTYPE ( # type: ignore
 	c_uint8, c_void_p, c_void_p, c_void_p, c_void_p, c_void_p, c_size_t, c_void_p
 )
+
+callback_failures[FileUploadHandler] = (1, callback_status)
 
 # void (*) (Cerver *, Client *, Connection *, const char *saved_filename)
 FileUploadCallback: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p, c_void_p, c_char_p) # type: ignore

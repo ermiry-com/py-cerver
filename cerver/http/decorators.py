@@ -2,16 +2,20 @@
 
 from typing import Any, Callable
 
-from ..callbacks import callbacks, callback_keep, callback_wrap
+from ..callbacks import callbacks, callback_failed, callback_keep, callback_wrap
 from ..core.cerver import cerver_releases
 from ..lib import lib_c_string
 
 from .cerver.server import http_cerver_get
+from .middleware import HTTP_MIDDLEWARE_RESULT_STOP, http_middleware_result
 from .middleware import HttpBeforeMiddleware, HttpAfterMiddleware
 from .requests.methods import REQUEST_METHOD_GET, REQUEST_METHOD_HEAD, REQUEST_METHOD_POST
 from .requests.methods import REQUEST_METHOD_PUT, REQUEST_METHOD_PATCH, REQUEST_METHOD_DELETE
 from .requests.methods import REQUEST_METHOD_OPTIONS
+from .responses.json import http_response_json_send
+from .results import HTTP_JSON_SERVER_ERROR, http_json_is_responded
 from .routes import HttpHandler
+from .status import HTTP_STATUS_INTERNAL_SERVER_ERROR
 from .tree import http_cerver_group_create, http_group_create, http_group_route_add
 from .tree import http_group_root_add
 from .tree import http_group_add_before, http_group_add_after
@@ -58,13 +62,36 @@ def http_handler (function: Callable) -> HttpHandler:
 def http_before_middleware (function: Callable) -> HttpBeforeMiddleware:
 	"""Returns a function as a kept HttpBeforeMiddleware.
 
+	A function that raises, or that returns something that is not a number, answers a 500 and its handler does not run.
+	Neither does it when the function already sent a response, with any result; one that rejects still returns
+	HTTP_MIDDLEWARE_RESULT_STOP, because a response to a client that is gone does not count as sent.
+
 	Args:
-		function: A Python function (http_receive, request) that returns an HTTP_MIDDLEWARE_RESULT_*.
+		function: A Python function (http_receive, request) that returns an HTTP_MIDDLEWARE_RESULT_*, None continues.
 
 	Returns:
 		The HttpBeforeMiddleware.
 	"""
-	return callback_wrap (function, HttpBeforeMiddleware)
+	def middleware (http_receive: int, request: int) -> int:
+		try:
+			result = http_middleware_result (function (http_receive, request))
+
+			# who answered and did not say it: the request has its response
+			if (http_json_is_responded (http_receive)):
+				result = HTTP_MIDDLEWARE_RESULT_STOP
+
+		except BaseException as error:
+			callback_failed (error)
+			result = HTTP_MIDDLEWARE_RESULT_STOP
+
+			# if this fails too, the callback stops the request and cerver answers it
+			if (not http_json_is_responded (http_receive)):
+				http_response_json_send (http_receive, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_JSON_SERVER_ERROR)
+
+		return result
+
+	# a callback that is already one is kept as it is
+	return callback_wrap (function if (isinstance (function, HttpBeforeMiddleware)) else middleware, HttpBeforeMiddleware)
 
 def http_after_middleware (function: Callable) -> HttpAfterMiddleware:
 	"""Returns a function as a kept HttpAfterMiddleware.

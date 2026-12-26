@@ -3,6 +3,25 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.17 (from 1.1.16)
+
+1.1.17 takes the same cervers as 1.1.16, from 2.0.2, and it is tested with the 2.0.3. What 1.1.16 had
+changes in one thing:
+
+- **What decides if a request is let in says no when it fails:** a `before` middleware that raises, or that returns
+  something that is not a number or None, answers a 500 and its handler does not run, nor after a middleware that
+  already sent a response. With `callback_wrap ()`, so do an `HttpAuthenticationHandler`, an `HttpParamValidate`, a
+  `Delegate`, a `FileUploadHandler` and a `ConnectionCustomReceive`, where only a 0 accepts (a validator, any true
+  value); an `HttpDecodeData` and a `SessionIdGenerator` that fail give None. The log has the type of the exception.
+- **The image of the tests has `redis-server`** and `tests/requirements.txt` has `redis`: the tests of the requests that
+  never run twice start their own Redis, and they fail without it. The package does not import `redis`.
+- **`HttpResult` has two more attributes,** `fields` and `body`, with what was answered once its response is created.
+
+- **New:** `ServiceClient`, `ServiceBreaker`, `ServiceResponse`, `ServiceError` with `ServiceTimeout`,
+  `ServiceUnavailable` and `ServiceResponseTooBig`, `service_deadline`, `HttpIdempotency`, `HttpIdempotencyStore`,
+  `HttpIdempotencyMemoryStore`, `HttpIdempotencyRedisStore`, `http_idempotency_fingerprint`, `http_json_response` and
+  the `once` argument of `HttpJson`, all in `cerver.http`. They use only the standard library.
+
 ## 1.1.16 (from 1.1.15)
 
 1.1.16 takes the same cervers as 1.1.15, from 2.0.2, and nothing that existed changes:
