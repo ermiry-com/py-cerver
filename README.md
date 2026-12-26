@@ -117,7 +117,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 | Folder | What they show |
 |---|---|
-| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files and the version |
+| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files, the version, and the metrics, the trace & the log in JSON of a service |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
 | `requests` | Query, JSON body, headers, typed validators, schemas with their OpenAPI document, calls to other services, and the real IP behind proxies with request ids |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
@@ -133,12 +133,15 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `deployment` | A compose with nginx in front of the service |
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
-`HttpJson` with `once=`, so the signature is checked first. Below it, a request without a valid signature gets the
-response that was kept for its key.
+`HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
+handler is created.
 
 **An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
 it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
 with `HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
+
+**An `HttpDecodeData` that fails gives no data to a request whose token is good:** its handler takes a request without
+its data as one that is rejected, never as one without limits.
 
 ## TypeScript and zod
 
