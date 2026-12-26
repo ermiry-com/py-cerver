@@ -29,6 +29,9 @@ from cerver.http import HTTP2_STREAM_ID_MAX
 from cerver.http import HTTP2_WINDOW_DEFAULT_SIZE
 from cerver.http import HTTP_PROTOCOL_VERSION_1_1
 from cerver.http import HTTP_PROTOCOL_VERSION_2
+from cerver.http import HttpIdempotency
+from cerver.http import HttpIdempotencyMemoryStore
+from cerver.http import HttpJson
 from cerver.http import HttpResult
 from cerver.http import http2_frame_header_parse
 from cerver.http import http2_frame_word_read
@@ -39,6 +42,7 @@ from cerver.http import http_cerver_limiter_create
 from cerver.http import http_cerver_set_http2
 from cerver.http import http_cerver_set_http2_settings
 from cerver.http import http_group
+from cerver.http import http_group_set_body_streaming
 from cerver.http import http_json
 from cerver.http import http_limiter_set_rate
 from cerver.http import http_response_create
@@ -817,6 +821,50 @@ class TestProtections:
 		assert (cut.status, cut.reset) == (STATUS_OK, h2.errors.ErrorCodes.INTERNAL_ERROR)
 		assert (taken.status, rejected.status) == (STATUS_OK, b"429")
 
+class TestOnce:
+
+	def test_a_request_runs_once_in_its_streams (self):
+		"""The streams of a connection with the same Idempotency-Key get the response of the first one."""
+		runs = []
+
+		def create (port: int) -> int:
+			service = http_cerver_configuration ("once", port=port)
+			cerver_set_handler_type (service, handler_type ())
+
+			http_cerver = http_cerver_get (service)
+			assert http_cerver_set_http2 (http_cerver, True) == 0
+
+			api = http_group (http_cerver, "api")
+			once = HttpJson (once=HttpIdempotency (HttpIdempotencyMemoryStore (), scope=lambda request: "ana"))
+
+			def item_create (http_receive, request):
+				runs.append (1)
+
+				return HttpResult ({"run": len (runs)}, 201)
+
+			api.post ("/items") (once (item_create))
+			api.post ("/pieces", body_streaming=True) (once (item_create))
+
+			return service
+
+		def sent (path: str, body: bytes, key: str) -> tuple:
+			stream = client.request ("POST", path, body, [("content-type", "application/json"), ("idempotency-key", key)])
+			response = client.wait ()[stream]
+
+			return response.status, json.loads (response.body)
+
+		with HttpTestClient (create) as test_client:
+			client = Http2Client (test_client.port)
+
+			whole = [sent ("/api/items", body, "whole") for body in (b'{"a": 1}', b'{"a": 1}', b'{"a": 2}')]
+			pieces = [sent ("/api/pieces", body, "pieces") for body in (b'{"a": 1}', b'{"a": 1}', b'{"a": 10}')]
+
+			client.close ()
+
+		assert whole[:2] == [(b"201", {"run": 1})] * 2
+		assert pieces[:2] == [(b"201", {"run": 2})] * 2
+		assert (whole[2][0], pieces[2][0], len (runs)) == (b"422", b"422", 2)
+
 class TestMcp:
 
 	def test_the_names_of_the_headers_are_in_lowercase (self):
@@ -836,6 +884,10 @@ class TestMcp:
 
 			mcp.mount (http_group (http_cerver, "api"), "/mcp", authenticate=lambda request: "ana", origins=["app.example.com"])
 
+			pieces = http_group (http_cerver, "pieces")
+			http_group_set_body_streaming (pieces.group, True)
+			mcp.mount (pieces, "/mcp", authenticate=lambda request: "ana")
+
 			return service
 
 		meta = {"io.modelcontextprotocol/protocolVersion": MCP_VERSION, "io.modelcontextprotocol/clientCapabilities": {}}
@@ -854,9 +906,17 @@ class TestMcp:
 				])
 				responses.append (client.wait ()[stream])
 
+			# a group that reads its bodies by pieces gives the whole one to the server
+			stream = client.request ("POST", "/pieces/mcp", body, [
+				("content-type", "application/json"),
+				("mcp-protocol-version", MCP_VERSION), ("mcp-method", "tools/call"), ("mcp-name", "name")
+			])
+			pieces = client.wait ()[stream]
+
 			client.close ()
 
 		called, mismatch, foreign = responses
+		assert (pieces.status, json.loads (pieces.body)["result"]["structuredContent"]) == (STATUS_OK, {"name": "ana"})
 		assert (called.status, json.loads (called.body)["result"]["structuredContent"]) == (STATUS_OK, {"name": "ana"})
 		assert (mismatch.status, json.loads (mismatch.body)["error"]["code"]) == (b"400", -32020)
 		assert foreign.status == b"403"
