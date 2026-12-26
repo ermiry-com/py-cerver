@@ -15,6 +15,7 @@ from ..lib import lib_function
 from ..network.network import Protocol, PROTOCOL_TCP, MAX_UDP_PACKET_SIZE
 
 from ..utils.histograms import Histogram
+from ..utils.log import cerver_log_error
 
 __all__ = [
 	"CERVER_DEFAULT_ALIAS", "CERVER_DEFAULT_PORT", "CERVER_DEFAULT_PROTOCOL",
@@ -79,7 +80,7 @@ __all__ = [
 	"cerver_handlers_print_info", "cerver_handlers_add",
 	"cerver_get_n_handlers", "cerver_get_n_handlers_alive", "cerver_get_n_handlers_working",
 	"cerver_create", "cerver_create_web",
-	"cerver_start", "cerver_shutdown", "cerver_teardown"
+	"cerver_start", "cerver_shutdown", "cerver_teardown", "cerver_releases"
 ]
 
 CERVER_DEFAULT_ALIAS = "my-cerver"
@@ -1029,9 +1030,10 @@ cerver_shutdown = lib_function (
 	"""
 )
 
-cerver_teardown = lib_function (
+cerver_teardown_release = lib_function (
 	"cerver_teardown", [c_void_p], c_uint8,
-	"""Stops the cerver, drains its connections with its drain policy and releases it.
+	"""Stops the cerver, drains its connections with its drain policy and releases it: the function of cerver, see
+	cerver_teardown ().
 
 	Args:
 		cerver: The cerver, it must not be used after this call.
@@ -1040,3 +1042,25 @@ cerver_teardown = lib_function (
 		0 on success, 1 on error.
 	"""
 )
+
+# what the package forgets of a cerver right before it is released: another cerver can get its address
+cerver_releases = []
+
+def cerver_teardown (cerver: int) -> int:
+	"""Stops the cerver, drains its connections with its drain policy and releases it.
+
+	Args:
+		cerver: The cerver, it must not be used after this call.
+
+	Returns:
+		0 on success, 1 on error.
+	"""
+	# what one of them could not forget does not leave the cerver without its release
+	for release in cerver_releases:
+		try:
+			release (cerver)
+
+		except Exception as error:
+			cerver_log_error (f"A release of the cerver failed: {error!r}".encode ("utf-8", "backslashreplace"))
+
+	return cerver_teardown_release (cerver)
