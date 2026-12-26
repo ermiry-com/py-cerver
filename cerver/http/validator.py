@@ -3,6 +3,7 @@
 from ctypes import CFUNCTYPE, c_bool, c_char_p, c_size_t, c_void_p, string_at
 from typing import TypeAlias
 
+from ..callbacks import callback_failures, callback_truth
 from ..lib import lib_function
 
 __all__ = [
@@ -16,7 +17,10 @@ __all__ = [
 # returns true if the raw value of a route param is valid,
 # the value is a slice of the url: it is not percent-decoded nor terminated with '\0',
 # so it is read with http_param_value (value, length)
+# callback_wrap () creates one that does not take the value when its function fails
 HttpParamValidate: TypeAlias = CFUNCTYPE (c_bool, c_void_p, c_size_t) # type: ignore
+
+callback_failures[HttpParamValidate] = (False, callback_truth)
 
 HTTP_PARAM_VALIDATOR_OBJECTID = "objectid"
 HTTP_PARAM_VALIDATOR_INT = "int"

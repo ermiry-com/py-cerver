@@ -7,7 +7,7 @@ from ctypes import CFUNCTYPE, c_char_p, c_size_t, c_uint, c_void_p, memmove
 from types import NoneType
 from typing import Callable, TypeAlias
 
-from ...callbacks import callback_wrap
+from ...callbacks import callback_failures, callback_number, callback_wrap
 from ...lib import lib_c_string, lib_function
 from ...utils.log import cerver_log_error
 
@@ -26,6 +26,9 @@ HTTP_LIMITER_KEY_SIZE = 128
 
 # size_t (*) (const HttpReceive *, const HttpRequest *, char *), writes the key of a client and returns its length
 HttpLimiterKey: TypeAlias = CFUNCTYPE (c_size_t, c_void_p, c_void_p, c_void_p) # type: ignore
+
+# with callback_wrap (), a function that fails does not limit the rate, like the one of http_limiter_key ()
+callback_failures[HttpLimiterKey] = (0, callback_number)
 
 http_cerver_limiter_create = lib_function (
 	"http_cerver_limiter_create", [c_void_p, c_char_p], c_void_p,

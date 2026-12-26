@@ -110,6 +110,12 @@ def test_the_body_is_whole_in_a_group_that_reads_by_pieces (client):
 
 	assert (response.status, response.json ()) == (200, {"jsonrpc": "2.0", "id": 1, "result": {}})
 
+@pytest.mark.parametrize ("method", ["GET", "DELETE"])
+def test_only_a_post_is_answered_in_a_group_that_reads_by_pieces (client, method: str):
+	response = client.request (method, PIECES_PATH, headers={"Authorization": TOKEN})
+
+	assert (response.status, response.headers["Allow"], response.body) == (405, "POST", b"")
+
 def test_a_body_by_pieces_is_not_a_setting_of_it ():
 	mcp = HttpMcp ("sums", version="1.0")
 

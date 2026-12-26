@@ -36,6 +36,7 @@ VERIFIED_PATH = "/verified"
 REMOTE_URL = "/api/remote/private"
 DOWN_URL = "/api/down/private"
 IGNORED_URL = "/api/ignored/private"
+BROKEN_URL = "/api/broken/private"
 
 # e2e/handler.py: only an event loop leaves a request waiting
 HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
@@ -130,6 +131,15 @@ class TestRemoteAuthentication:
 
 		assert status (response) == STATUS_UNAUTHORIZED, output (authentication)
 		assert b"authenticated" not in response
+
+	def test_an_answer_that_can_not_be_decided_rejects (self, authentication):
+		before = verified ()
+
+		for _ in range (REPEATED_REQUESTS):
+			assert status (get (AUTHENTICATION_PORT, REMOTE_URL, TOKEN)) == STATUS_OK, output (authentication)
+			assert status (get (AUTHENTICATION_PORT, BROKEN_URL, TOKEN)) == STATUS_UNAUTHORIZED, output (authentication)
+
+		assert verified ()["requests"] == before["requests"] + (REPEATED_REQUESTS * 2)
 
 	# cerver 2.1b-35: the handler has to return the value of http_auth_request ()
 	@pytest.mark.skipif (os.environ.get (HANDLER_VARIABLE) != HANDLER_EVENTS, reason="only a request that waits")

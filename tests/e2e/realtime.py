@@ -5,6 +5,7 @@
 /ws/upgrade		on_upgrade () rejects the requests with X-Reject (409), gives its data to the others,
 				adds headers to their 101 and takes the protocol of X-Protocol; "query" answers its query
 /ws/broken		a method that raises: the connection is closed with 1011, an upgrade with X-Raise is a 500
+/ws/async		an on_upgrade () that is async, every upgrade is a 500
 /ws/stats		"cerver" answers the stats of the cerver and "connection" the ones of the connection
 /ws/stream		every message is answered in two pieces of one message
 /ws/later		every message is answered from another thread, after its method returned
@@ -106,6 +107,9 @@ def _broken_upgrade (http_receive, request, upgrade):
 
 	return True
 
+async def _async_upgrade (http_receive, request, upgrade):
+	return False
+
 def _broken_message (web_socket, opcode, data):
 	raise RuntimeError ("on_message () failed")
 
@@ -175,6 +179,7 @@ def _routes (http_cerver):
 		group, b"broken", ws.web_socket_handlers (on_upgrade=_broken_upgrade, on_message=_broken_message)
 	)
 
+	ws.http_group_web_socket_add (group, b"async", ws.web_socket_handlers (on_upgrade=_async_upgrade, on_message=_echo))
 	ws.http_group_web_socket_add (group, b"stats", ws.web_socket_handlers (on_message=_stats))
 	ws.http_group_web_socket_add (group, b"stream", ws.web_socket_handlers (on_message=_stream))
 	ws.http_group_web_socket_add (group, b"later", ws.web_socket_handlers (on_message=_later))

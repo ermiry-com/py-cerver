@@ -34,7 +34,7 @@ from .requests.query import http_request_get_query
 from .requests.values import http_request_content_type_is_multi_part, http_request_get_custom_header_string
 from .requests.values import http_request_get_url_string
 from .responses.json import http_response_json_send
-from .results import HTTP_JSON_RESPONDED, HttpResult
+from .results import HTTP_JSON_RESPONDED, HttpResult, http_json_guard, http_json_reject, http_json_starts
 from .status import HTTP_STATUS_FORBIDDEN
 
 __all__ = [
@@ -417,6 +417,8 @@ def http_signed_query (request: int) -> str | None:
 
 def http_signed_forbid (http_receive: int) -> Any:
 	"""Answers the 403 of a signature, the same one for every reason."""
+	http_json_reject ()
+
 	http_response_json_send (http_receive, HTTP_STATUS_FORBIDDEN, HTTP_SIGNED_FORBIDDEN)
 
 	return HTTP_JSON_RESPONDED
@@ -450,6 +452,9 @@ def http_signed_url (keys: SignatureKeys) -> Callable:
 	Referrer-Policy: no-referrer and Cache-Control: private; a handler that sends its own response, like a download,
 	gives it HTTP_SIGNED_URL_HEADERS as its headers.
 
+	With an HttpIdempotency it goes above the HttpJson: below it, a response that was kept is answered before the
+	signature is checked. There the handler gives its HttpResult the HTTP_SIGNED_URL_HEADERS too.
+
 	Args:
 		keys: The SignatureKeys.
 
@@ -471,12 +476,13 @@ def http_signed_url (keys: SignatureKeys) -> Callable:
 				result = http_signed_forbid (http_receive)
 
 			else:
+				http_json_starts (function)
 				result = function (http_receive, request, *arguments, **values)
 				result = http_signed_url_awaited (result) if (inspect.isawaitable (result)) else http_signed_url_result (result)
 
 			return result
 
-		return handler
+		return http_json_guard (handler)
 
 	return decorator
 
@@ -491,6 +497,9 @@ def http_signed_request (keys: SignatureKeys, margin: int = SIGNATURE_REQUEST_MA
 
 	The method, the path, the query, the time and the body are signed. A multipart request is rejected: cerver does not
 	keep the raw body of an upload. The same request can be repeated inside the margin.
+
+	With an HttpIdempotency it goes above the HttpJson: below it, a response that was kept is answered before the
+	signature is checked.
 
 	Args:
 		keys: The SignatureKeys.
@@ -523,10 +532,11 @@ def http_signed_request (keys: SignatureKeys, margin: int = SIGNATURE_REQUEST_MA
 				result = http_signed_forbid (http_receive)
 
 			else:
+				http_json_starts (function)
 				result = function (http_receive, request, *arguments, **values)
 
 			return result
 
-		return handler
+		return http_json_guard (handler)
 
 	return decorator
