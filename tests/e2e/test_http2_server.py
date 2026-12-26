@@ -921,6 +921,37 @@ class TestMcp:
 		assert (mismatch.status, json.loads (mismatch.body)["error"]["code"]) == (b"400", -32020)
 		assert foreign.status == b"403"
 
+	def test_a_body_that_never_fits_is_rejected_before_the_authentication (self):
+		asked = []
+
+		def authenticate (request: int) -> None:
+			asked.append (request)
+
+		def create (port: int) -> int:
+			service = http_cerver_configuration ("mcp", port=port)
+			cerver_set_handler_type (service, handler_type ())
+
+			http_cerver = http_cerver_get (service)
+			assert http_cerver_set_http2 (http_cerver, True) == 0
+
+			# each character has up to 4 bytes
+			HttpMcp ("few", version="1.0", body_max=8).mount (http_group (http_cerver, "api"), "/few", authenticate=authenticate)
+
+			return service
+
+		with HttpTestClient (create) as test_client:
+			client = Http2Client (test_client.port)
+
+			statuses = []
+			for size in (33, 32):
+				stream = client.request ("POST", "/api/few", b"x" * size, [("content-type", "application/json")])
+				statuses.append (client.wait ()[stream].status)
+
+			client.close ()
+
+		assert statuses == [b"413", b"401"]
+		assert len (asked) == 1
+
 class TestStreamOutput:
 
 	@pytest.mark.skipif (os.environ.get (HANDLER_VARIABLE) != HANDLER_EVENTS, reason="only the event loops keep the output")
