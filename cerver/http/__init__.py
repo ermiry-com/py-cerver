@@ -1,11 +1,12 @@
 """The HTTP cerver: its configuration, routes, requests, responses, validators and HTTP/2, and the HTTP client."""
 
-from . import algorithms, clients, compression, conditional, content, date, decorators, headers
+from . import algorithms, calls, clients, compression, conditional, content, date, decorators, headers
 from . import middleware, multipart, openapi, origin, proxy, remote, results, routes, schemas, signatures
 from . import status, tree, url, utils, validator
 from . import cerver, http2, requests, responses, validation, websockets
 
 from .algorithms import *
+from .calls import *
 from .cerver import *
 from .clients import *
 from .compression import *
@@ -36,7 +37,7 @@ from .validator import *
 from .websockets import *
 
 __all__ = (
-	algorithms.__all__ + cerver.__all__ + clients.__all__ + compression.__all__ + conditional.__all__ +
+	algorithms.__all__ + calls.__all__ + cerver.__all__ + clients.__all__ + compression.__all__ + conditional.__all__ +
 	content.__all__ + date.__all__ + decorators.__all__ + headers.__all__ + http2.__all__ +
 	middleware.__all__ + multipart.__all__ + openapi.__all__ + origin.__all__ + proxy.__all__ + remote.__all__ +
 	requests.__all__ + responses.__all__ + results.__all__ + routes.__all__ +
