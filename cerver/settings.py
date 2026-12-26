@@ -82,8 +82,10 @@ class Secret:
 	__slots__ = ("__value",)
 
 	def __init__ (self, value: str):
-		# the error of another type would have the value in it
+		# the error of another type would have the value in it, and neither does the frame of this one
 		if (not isinstance (value, str)):
+			value = None
+
 			raise TypeError ("A secret is a text")
 
 		self.__value = value
@@ -140,6 +142,10 @@ def setting_text (name: str, environ: Mapping[str, str]) -> Optional[str]:
 
 	if (value is not None):
 		raise SettingProblem (f"and {name}{SETTING_FILE_SUFFIX} are both set")
+
+	# a number would be read as a file that the process already has open, and closed
+	if (not isinstance (path, str)):
+		raise SettingProblem ("has a file that can not be read")
 
 	problem = None
 
