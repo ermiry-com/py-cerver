@@ -1,12 +1,14 @@
 """The downloads that are sent as they are produced: streams, CSVs and ZIPs."""
 
 import csv
+import http.client
 import io
 import os
 import pytest
 import socket
 import struct
 import threading
+import time
 import zipfile
 
 from decimal import Decimal
@@ -26,6 +28,7 @@ from cerver.testing import HttpTestClient
 pytestmark = [pytest.mark.e2e]
 
 WAIT_SECONDS = 8
+POLL_SECONDS = 0.02
 
 PIECES = [f"piece {index} ".encode ("utf-8") for index in range (1 << 12)]
 BIG_PIECE = b"x" * (1 << 20)
@@ -239,7 +242,24 @@ class TestStream:
 	def test_a_head_route_does_not_produce_the_body (self, client):
 		assert client.head ("/api/only-head").status == 200
 		assert produced == []
+
+		# the client has all the response before the handler returns
+		deadline = time.monotonic () + WAIT_SECONDS
+		while ((not sent) and (time.monotonic () < deadline)):
+			time.sleep (POLL_SECONDS)
+
 		assert sent == [True]
+
+	def test_an_error_after_the_headers_in_http_1_0 (self, client):
+		with socket.create_connection (("127.0.0.1", client.port), timeout=WAIT_SECONDS) as connection:
+			connection.sendall (b"GET /api/fail-later HTTP/1.0\r\n\r\n")
+
+			# the end of the connection would be the end of the body, so it is reset
+			with pytest.raises (ConnectionResetError):
+				while (connection.recv (1 << 16)):
+					pass
+
+		assert closed.wait (WAIT_SECONDS)
 
 	@pytest.mark.parametrize ("name", ["fail-first", "header", "text"])
 	def test_an_error_before_the_headers_is_a_500 (self, client, name):
@@ -249,11 +269,11 @@ class TestStream:
 		assert response.json () == {"error": "Internal error!"}
 
 	def test_an_error_after_the_headers (self, client):
-		response = client.get ("/api/fail-later")
+		with pytest.raises (http.client.IncompleteRead) as raised:
+			client.get ("/api/fail-later")
 
-		# cerver ends the stream, so the client can not tell that it is not complete
-		assert response.status == 200
-		assert response.body == BIG_PIECE * 2
+		# the client gets what was produced, and knows that it is not everything
+		assert raised.value.partial == BIG_PIECE * 2
 		assert closed.is_set ()
 		assert sent == []
 
