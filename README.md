@@ -119,6 +119,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
 | `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
 | `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
+| `protection` | Limits for each client and for the requests at once, and a health listener in its own port |
 | `testing` | The tests of the routes of a service |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
 | `deployment` | A compose with nginx in front of the service |
