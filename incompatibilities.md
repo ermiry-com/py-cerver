@@ -3,6 +3,13 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-26 (from 1.2b-25)
+
+1.2b-26 takes the same cervers as 1.2b-25, from 2.1b-38, and nothing that existed changes:
+
+- **New:** `cerver.settings`, with `Settings`, `Secret` and the `setting_*` functions of pycerver 1.1.14. It uses only
+  the standard library, but `import cerver.settings` loads libcerver like the rest of the package.
+
 ## 1.2b-25 (from 1.2b-24)
 
 1.2b-25 takes the same cervers as 1.2b-24, from 2.1b-38, and nothing that existed changes:
