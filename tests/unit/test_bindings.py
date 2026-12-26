@@ -56,7 +56,7 @@ INCLUDED_HEADERS = (
 	"utils/histogram.h", "utils/log.h",
 	"http/clients/client.h",
 	"http/core/admin.h", "http/core/handler.h", "http/core/health.h", "http/core/http.h",
-	"http/core/limits.h",
+	"http/core/limiter.h", "http/core/limits.h",
 	"http/core/metrics.h", "http/core/pairs.h", "http/core/pool.h", "http/core/public.h", "http/core/routes.h",
 	"http/core/settings.h", "http/core/stats.h", "http/core/uploads.h", "http/core/utils.h",
 	"http/headers/buffer.h", "http/headers/header.h", "http/headers/types.h",
