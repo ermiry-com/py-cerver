@@ -578,3 +578,37 @@ class TestThirdAudit:
 
 		with pytest.raises (ValueError):
 			setting_list (setting_int (), default=[True])
+
+class TestFourthAudit:
+	"""The minor findings of the fourth audit of the 25th of December."""
+
+	@pytest.mark.parametrize ("path", [[SECRET], (SECRET,), {"a": SECRET}, 5, 3.5, True, None.__class__, object ()])
+	def test_a_file_that_is_not_a_path_is_one_more_problem (self, path):
+		with pytest.raises (SettingsError) as raised:
+			Config.load ({ "MONGO_URI_FILE": path, "PORT": "x" })
+
+		assert raised.value.problems == (("PORT", "is not a valid int"), ("MONGO_URI", "has a file that can not be read"))
+		assert (raised.value.__context__, raised.value.__cause__) == (None, None)
+		assert all (SECRET not in text for text in frames_texts (raised.value))
+
+	def test_a_number_as_a_file_does_not_close_what_the_process_has_open (self, tmp_path):
+		with open (tmp_path / "kept", "w") as kept:
+			assert problem (setting_secret (), { "VALUE_FILE": kept.fileno () }) == "has a file that can not be read"
+
+			kept.write ("still open")
+
+	@pytest.mark.parametrize ("value", [SECRET.encode (), [SECRET]])
+	def test_no_frame_keeps_what_was_not_a_secret (self, value):
+		with pytest.raises (TypeError) as raised:
+			Secret (value)
+
+		texts = frames_texts (raised.value)
+
+		assert texts
+		assert all (SECRET not in text for text in texts)
+
+	def test_the_default_of_a_list_has_the_type_of_its_items (self):
+		with pytest.raises (ValueError):
+			setting_list (setting_float (), default=[1])
+
+		assert one (setting_list (setting_float (), default=[1.0, 2.5]), dict ()) == [1.0, 2.5]
