@@ -1,25 +1,26 @@
 ## General
-- Added the schemas of the data of a route, their OpenAPI document & the signed links of pycerver 1.1.15
-- A JSON body with thousands of levels is not valid, also in the data of a token; it was an error of the handler
+- Released pycerver 1.2b-28, for cerver 2.1b-40 or newer: the limits for the clients, the health listener & the downloads that say when they are cut of pycerver 1.1.13
+- Using cerver 2.1b-40 in the Dockerfiles, the workflows & cerver-install.sh
+- Checking the certificate of the download of cerver in the Dockerfiles & in the tests workflow
+- Installing the pycerver of its own tree in the Docker images
 
 ## HTTP
-- Added HttpSchema & field, that declare the body or the query of a route once with the annotations of a class
-- Added http_body, http_query & http_response, the decorators of a handler that gets its validated data
-- Answering every error of a request together with a 400, by the path of its field & up to 64 of them
-- A body is strict: a text is not a number, a bool is not an integer, a null is not a missing field & NaN is not a value
-- Converting the texts of a query, with its lists between commas; an empty value is a missing one
-- A date is "2026-12-25" & a date with its time "2026-12-25T18:00:00Z", with an optional zone
-- Added given (), that tells a null from a missing field, & dump (), the values as what a JSON has
-- Added http_openapi, the OpenAPI 3.1 document of the routes of the groups of a cerver; it is off until it is called
-- Added http_openapi_schema, the JSON schema of an HttpSchema alone
-- A body that rejects the fields that its schema does not have is in the document with its own name, that ends with Strict
-- Remembering the routes of each HttpGroup with their function, in HttpGroupRoute; cerver_teardown forgets them
-- Added SignatureKeys, with several keys at once: the first one signs & all of them verify
-- Added signed_url & http_signed_url, links that end by themselves; one that is not valid is a 403 that does not say why
-- Added signed_request_headers & http_signed_request, that sign the method, the path, the query, the time & the body
-- Signing the path & the query as they are sent, so only the link exactly as it was made is valid
+- Added the limiters, with a rate for each client & a max number of requests at once, for a cerver, a group, an endpoint or a route
+- Added http_limiter_key, that tells the clients of a limiter with a function of Python
+- Added http_cerver_set_health_listener, that answers /health & /ready in its own port when every thread is busy
+- Added http_static_path_set_hidden_files, the static paths of cerver do not serve their hidden files by default
+- Added http_response_stream_abort, & using it in the streams, the CSVs & the ZIPs that fail after their first bytes
+- Added http_cerver_set_max_response_headers_size, the most bytes of all the headers of a response
+- Added http_multi_part_get_saved_size, for the files of more than 4 GB
+
+## Cerver
+- Added cerver_broadcast_to_all_clients, that sends a packet to every client while they connect & leave
+
+## Files
+- Added the binding of file_cerver_set_min_receive_rate, that needs the FileCerver of a cerver, & pycerver does not have its getter yet
 
 ## Tests
-- Added the tests of the schemas, with their document checked by a validator of OpenAPI 3.1
-- Added the tests of the signed links & requests against a real cerver
-- Added the examples of the schemas & of the signatures
+- Added the e2e tests of the limiters, the health listener, the hidden files, the downloads that are cut & the slow uploads
+- Added the e2e tests of a limiter & of a stream that is cut over HTTP/2, & of the headers of two cervers in a process
+- Added the example of a service with limits & a health listener
+- Repeating the signal that stops the servers of tests/legacy, up to three times
