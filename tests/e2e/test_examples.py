@@ -29,6 +29,7 @@ EXAMPLES = PACKAGE_ROOT / "examples"
 
 EXAMPLE_PORT = 8097
 ECHO_PORT = 7097
+HEALTH_PORT = 7098
 
 STATUS_OK = 200
 STATUS_CREATED = 201
@@ -78,6 +79,7 @@ WEB_EXAMPLES = [
 	("responses/downloads.py", "GET", "/api/visits.csv", None, STATUS_OK),
 	("responses/downloads.py", "GET", "/api/examples.zip", None, STATUS_OK),
 	("workers/health.py", "GET", "/health", None, STATUS_OK),
+	("protection/limits.py", "GET", "/api/reports", None, STATUS_OK),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
 	("auth/signatures.py", "GET", "/api/reports/42/link", None, STATUS_OK),
@@ -111,7 +113,7 @@ def request (method: str, path: str, body: dict | None) -> int:
 
 @pytest.mark.parametrize ("example, method, path, body, status", WEB_EXAMPLES)
 def test_web_example (example, method, path, body, status):
-	process = start ([sys.executable, "-u", str (EXAMPLES / example)], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
+	process = start ([sys.executable, "-u", str (EXAMPLES / example)], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT), "HEALTH_PORT": str (HEALTH_PORT)})
 
 	try:
 		assert wait_listening (process, EXAMPLE_PORT), output (process)
