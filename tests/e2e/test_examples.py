@@ -63,6 +63,7 @@ WEB_EXAMPLES = [
 	("responses/downloads.py", "GET", "/api/examples.zip", None, STATUS_OK),
 	("workers/health.py", "GET", "/health", None, STATUS_OK),
 	("protection/limits.py", "GET", "/api/reports", None, STATUS_OK),
+	("protection/once.py", "POST", "/api/orders", {"product": "chair"}, STATUS_BAD_REQUEST),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
 	("auth/signatures.py", "GET", "/api/reports/42/link", None, STATUS_OK),
