@@ -18,6 +18,8 @@ __all__ = [
 	"http_cerver_set_max_body_size", "http_cerver_set_max_url_size",
 	"http_cerver_set_max_header_size", "http_cerver_set_max_headers",
 	"http_cerver_set_max_custom_header_size",
+	"HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE", "HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE",
+	"http_cerver_set_max_response_headers_size",
 	"http_cerver_set_max_multipart_parts", "http_cerver_set_max_file_size",
 	"http_cerver_set_headers_timeout", "http_cerver_set_request_timeout",
 	"http_cerver_set_headers_timeout_milliseconds", "http_cerver_set_request_timeout_milliseconds",
@@ -47,6 +49,8 @@ HTTP_CERVER_DEFAULT_MAX_URL_SIZE = 1 << 13
 HTTP_CERVER_DEFAULT_MAX_HEADER_SIZE = 1 << 16
 HTTP_CERVER_DEFAULT_MAX_HEADERS = 1 << 7
 HTTP_CERVER_DEFAULT_MAX_CUSTOM_HEADER_SIZE = 1 << 13
+HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE = 16384
+HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE = 1 << 10
 HTTP_CERVER_DEFAULT_MAX_MULTIPART_PARTS = 1 << 10
 HTTP_CERVER_DEFAULT_MAX_FILE_SIZE = 1 << 29
 
@@ -181,6 +185,20 @@ http_cerver_set_max_headers = lib_function (
 	Args:
 		http_cerver: The HttpCerver.
 		max_headers: The number of headers, 0 disables the limit.
+	"""
+)
+
+http_cerver_set_max_response_headers_size = lib_function (
+	"http_cerver_set_max_response_headers_size", [c_void_p, c_size_t], None,
+	"""Sets the most bytes of all the headers of a response, before the cerver starts (since cerver 2.1b-39).
+
+	A header that does not fit is not added. In a process with more than one HTTP cerver, all the responses have the
+	limit of the first one that started.
+
+	Args:
+		http_cerver: The HttpCerver.
+		max_response_headers_size: The size in bytes, at least HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE; 0 sets
+			HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE.
 	"""
 )
 
