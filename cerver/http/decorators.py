@@ -17,7 +17,7 @@ from .tree import http_group_set_listener
 from .tree import http_endpoint_set_modifier, http_endpoint_set_auth
 from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
-from .tree import http_endpoint_set_authentication_with_body
+from .tree import http_endpoint_set_authentication_with_body, http_endpoint_set_limiter
 from .tree import http_endpoint_add_before, http_endpoint_add_after
 
 __all__ = [
@@ -71,7 +71,8 @@ def http_endpoint_configure (
 	max_body_size: int | None = None, cors: bool | None = None,
 	authentication_with_body: bool | None = None,
 	etag: bool | None = None, compression: bool | None = None,
-	before: tuple = (), after: tuple = ()
+	before: tuple = (), after: tuple = (),
+	limiter: int | None = None
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
 
@@ -86,6 +87,7 @@ def http_endpoint_configure (
 		compression: True to compress with gzip.
 		before: Python functions that run before the handler.
 		after: Python functions that run after the handler.
+		limiter: An HttpLimiter of the cerver, see http_cerver_limiter_create ().
 	"""
 	settings = (
 		(modifier, http_endpoint_set_modifier),
@@ -94,7 +96,8 @@ def http_endpoint_configure (
 		(cors, http_endpoint_set_cors),
 		(authentication_with_body, http_endpoint_set_authentication_with_body),
 		(etag, http_endpoint_set_etag),
-		(compression, http_endpoint_set_compression)
+		(compression, http_endpoint_set_compression),
+		(limiter, http_endpoint_set_limiter)
 	)
 
 	for value, setter in settings:
