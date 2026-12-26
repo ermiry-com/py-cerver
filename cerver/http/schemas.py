@@ -213,7 +213,9 @@ def field (
 		max_items: The most items of a list.
 		description: What the field is, for the documentation.
 		pattern: The regular expression that a whole text matches, like "[0-9a-f]{24}". Its classes are the ones of
-			ASCII, like in the document of the service, and the length of the text is checked first.
+			ASCII, like in the document of the service, and the length of the text is checked first. It goes to the
+			document as it is, between "^(?:" and ")$": write it with what Python and JavaScript share, without the
+			groups with a name of Python, "\\Z" nor flags inside it.
 
 	Returns:
 		The HttpSchemaField.
