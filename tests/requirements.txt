@@ -6,3 +6,5 @@ cbor2==5.6.5
 websockets==15.0.1
 h2==4.2.0
 openapi-spec-validator==0.7.1
+# the official client of MCP, only for the tests of cerver.http.mcp; it does not have a version for Python 3.10
+mcp==2.4.0; python_version >= "3.11"
