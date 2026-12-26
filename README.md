@@ -39,7 +39,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 | 1.1 | 2.0b-72 or newer | 3.10 to 3.14 |
 | 1.0 | 2.0b-64 or newer | 3.10 to 3.14 |
 
-PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, and then from the paths of the system linker. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.2b-23). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
+PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, then by its name, as the system linker finds it (the copy that the process already loaded, `LD_LIBRARY_PATH` and the paths of the system), and at last the one that a compiled package brings. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.2b-23). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
 
 ## Installation
 
@@ -56,6 +56,21 @@ pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-30.ta
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
+
+### Compiled packages
+
+The releases have compiled packages for Linux `x86_64` and `aarch64` (glibc 2.34 or newer) with their `libcerver.so` inside, so cerver does not need to be compiled. The name of the file has the version without its dash:
+
+``` bash
+pip install pycerver-1.2b31-py3-none-manylinux_2_34_x86_64.whl
+```
+
+- The cerver inside is the one in `cerver/bundled/version.txt`, with its `NOTICE` and its licenses next to it
+- OpenSSL is not inside: the package uses the OpenSSL 3 of the system (`libssl3` in Debian and Ubuntu; `openssl-libs` in Fedora, or `openssl3-libs` where the system has a newer OpenSSL, like Fedora 45), so its security fixes come from there. Alpine and the systems without OpenSSL 3 need cerver compiled as before
+- A `libcerver.so` in `CERVER_LIBRARY`, in `/usr/local/lib` or where the system linker finds it is used first. The one of the package does not take the place of a `CERVER_LIBRARY` or of a file in `/usr/local/lib` that can not be loaded: that is an error. If it is older than the table above, `import cerver` raises `CerverLibraryError` with its path and how to use the one of the package: it is never skipped in silence
+- A library that is linked with `-l cerver` uses the copy that pycerver loaded when `cerver` is imported before it; loaded first, it needs a cerver in the system, and pycerver uses that same copy when `CERVER_LIBRARY` and `/usr/local/lib` do not have another one
+- Its cerver is built without `CURL=1`: `http_auth_request ()` always returns 1, the remote authentication needs a cerver that is compiled with it. It is also built without `ZLIB=1`, so its responses are not compressed with gzip, nor the messages of its WebSockets
+- The license of the compiled package is the one of pycerver (MIT) with the ones of cerver (Apache 2.0) and of the code that it includes, in `cerver/bundled/`, with their notices in `thirdparty.txt`
 
 You can also use the source distribution without installing it, with your `PYTHONPATH` pointing to it:
 
@@ -148,12 +163,15 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `deployment` | A compose with nginx in front of the service |
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
-`HttpJson` with `once=`, so the signature is checked first. Below it, a request without a valid signature gets the
-response that was kept for its key.
+`HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
+handler is created.
 
 **An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
 it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
 with `HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
+
+**An `HttpDecodeData` that fails gives no data to a request whose token is good:** its handler takes a request without
+its data as one that is rejected, never as one without limits.
 
 ## TypeScript and zod
 
