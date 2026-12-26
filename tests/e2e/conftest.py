@@ -22,6 +22,10 @@ SERVER_SCRIPT = Path (__file__).parent / "server.py"
 
 READY_SECONDS = 16
 STOP_SECONDS = 16
+
+# the servers of legacy/ call cerver_start () in the main thread, a signal only stops them when it interrupts their accept ()
+LEGACY_STOP_SIGNALS = 3
+
 POLL_SECONDS = 0.1
 REQUEST_SECONDS = 16
 
@@ -39,17 +43,28 @@ def wait_listening (process, port: int) -> bool:
 
 	return port_is_open (port)
 
-def stop (process) -> int | None:
-	"""Stops the server like the orchestrator does, returns its exit code, None if it hung."""
+def stop (process, signals: int = 1) -> int | None:
+	"""Stops the server like the orchestrator does, returns its exit code, None if it hung.
+
+	Args:
+		process: The process of the server.
+		signals: The most signals that are sent, the next one only if the server did not stop with the one before.
+	"""
 	code = None
 
-	if (process.poll () is None):
-		process.send_signal (signal.SIGINT)
+	while ((code is None) and (signals > 0)):
+		if (process.poll () is None):
+			process.send_signal (signal.SIGINT)
 
-	try:
-		code = process.wait (timeout=STOP_SECONDS)
+		signals -= 1
 
-	except subprocess.TimeoutExpired:
+		try:
+			code = process.wait (timeout=STOP_SECONDS)
+
+		except subprocess.TimeoutExpired:
+			pass
+
+	if (code is None):
 		process.kill ()
 		process.wait ()
 
