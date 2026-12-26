@@ -115,6 +115,7 @@ curl http://localhost:8080/api/hello/world
 | `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
+| `cerver.http.mcp` | `HttpMcp`, an MCP server in the routes of a service: tools that a model calls, with who calls in each request. It does not start without an authentication, and whoever that one lets in can call every tool |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
 | `cerver.client` | The cerver client: connections, events, errors and files |
 | `cerver.testing` | `HttpTestClient`, that tests the routes of an application against its real cerver |
@@ -139,9 +140,22 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
 | `protection` | Limits for each client and for the requests at once, and a health listener in its own port |
 | `testing` | The tests of the routes of a service |
+| `agents` | An MCP server with two tools and its authentication |
 | `websockets` | A WebSocket echo with permessage-deflate, a subprotocol and pings, a chat with rooms and broadcast, and the WebSocket client of cerver with reconnection |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
 | `deployment` | A compose with nginx in front of the service |
+
+## TypeScript and zod
+
+The OpenAPI document of a service (`http_openapi`) is enough to generate the types and the zod schemas of its clients, pycerver does not have a generator of its own. With [`@hey-api/openapi-ts`](https://heyapi.dev) and zod 4:
+
+``` javascript
+import { createClient } from "@hey-api/openapi-ts";
+
+await createClient ({ input: "openapi.json", output: "src/api", plugins: ["@hey-api/typescript", "zod"] });
+```
+
+It writes a schema for each `HttpSchema` (`zItem`) and one for the query, the body and the response of each route, and the same document gives the same files: a CI that generates them again finds a change of the contract.
 
 ## Tests
 
