@@ -143,10 +143,13 @@ client_set_data = lib_function (
 	"client_set_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets the app data of the client, releasing the previous one.
 
+	Without an action it is released with free (), so it has to be memory of malloc (): the one of a Python object, like
+	bytes, would end the process.
+
 	Args:
 		client: The client.
 		data: The data.
-		delete_data: An Action kept by the caller that releases it, or None.
+		delete_data: An Action kept by the caller that releases it, None uses free ().
 	"""
 )
 

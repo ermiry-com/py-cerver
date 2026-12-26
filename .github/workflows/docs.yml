@@ -11,9 +11,8 @@ jobs:
     steps:
       - name: Checkout reposistory
         uses: actions/checkout@v4
-
-      - name: Checkout submodules
-        uses: textbook/git-checkout-submodule-action@master
+        with:
+          submodules: true
 
       - name: Upload Documentation to Wiki
         uses: SwiftDocOrg/github-wiki-publish-action@v1

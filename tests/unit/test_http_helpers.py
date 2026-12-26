@@ -38,6 +38,7 @@ from cerver.http import HTTP2_PRIORITY_URGENCIES
 from cerver.http import http_response_set_data
 from cerver.http import http_response_set_header
 from cerver.http import http_response_set_priority
+from cerver.http import http_content_disposition, http_response_fields, http_response_fields_add
 from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
@@ -320,3 +321,40 @@ class TestResponseHeaders:
 	def test_long_value_is_complete (self, response):
 		assert http_response_add_header (response, HTTP_HEADER_SET_COOKIE, LONG_VALUE) == 0
 		assert http_response_header_value (response, HTTP_HEADER_SET_COOKIE) == LONG_VALUE
+
+class TestFields:
+
+	def test_the_values (self):
+		assert http_response_fields (None) == []
+		assert http_response_fields ({"location": "/ñ", b"Age": 4, "Set-Cookie": [b"a=1", "b=2"]}) == [
+			(b"location", "/ñ".encode ("utf-8")), (b"Age", b"4"), (b"Set-Cookie", b"a=1"), (b"Set-Cookie", b"b=2")
+		]
+
+	@pytest.mark.parametrize ("headers, error", [
+		({"X Other": "value"}, ValueError), ({"X-Other:": "value"}, ValueError), ({"X-Other\n": "value"}, ValueError), ({"": "value"}, ValueError), ({"Content-Type\0x": "value"}, ValueError), ({"Location": "a\r"}, ValueError),
+		({"Location": b"a\nb"}, ValueError), ({"Location": "a\0"}, ValueError), ({"Location": None}, TypeError),
+		({"content-length": 1}, ValueError), ({"Connection": "close"}, ValueError), ({"server": "other"}, ValueError), ({"Transfer-Encoding": "chunked"}, ValueError)
+	])
+	def test_a_header_that_can_not_be_sent (self, headers, error):
+		with pytest.raises (error):
+			http_response_fields (headers)
+
+	def test_a_header_without_a_constant (self):
+		response = http_response_create (HTTP_STATUS_OK, None, 0)
+		http_response_fields_add (response, http_response_fields ({"X-Other": ["one", "two"]}))
+
+		assert http_response_header_count_with_name (response, b"x-other") == 2
+		assert http_response_header_value_with_name (response, b"X-Other", 1) == b"two"
+
+		http_response_delete (response)
+
+class TestContentDisposition:
+
+	@pytest.mark.parametrize ("filename, value", [
+		("a.csv", "attachment; filename=\"a.csv\"; filename*=UTF-8''a.csv"),
+		("año 1.csv", "attachment; filename=\"ano 1.csv\"; filename*=UTF-8''a%C3%B1o%201.csv"),
+		("\"\\\r\n", "attachment; filename=\"____\"; filename*=UTF-8''%22%5C%0D%0A"),
+		("\u5199\u771f", "attachment; filename=\"__\"; filename*=UTF-8''%E5%86%99%E7%9C%9F")
+	])
+	def test_the_two_names (self, filename, value):
+		assert http_content_disposition (filename) == value

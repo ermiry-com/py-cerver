@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2b-25 | 2.1b-38 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-24 | 2.1b-38 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-23 | 2.1b-37 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-22 | 2.1b-35 to 2.1b-36 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -43,11 +44,13 @@ PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRA
 bash cerver-install.sh
 ```
 
-2. Install pycerver
+2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install pycerver==1.0
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-25.tar.gz
 ```
+
+[PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
 
 You can also use the source distribution without installing it, with your `PYTHONPATH` pointing to it:
 
@@ -106,10 +109,11 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
-| `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers and the worker manager |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
+| `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
 | `cerver.client` | The cerver client: connections, events, errors and files |
+| `cerver.testing` | `HttpTestClient`, that tests the routes of an application against its real cerver |
 | `cerver.types`, `cerver.utils` | The `String` of cerver and the log |
 
 Every package has an explicit `__all__`, and the raw bindings keep the names of the C functions. A callback that is passed to a raw binding has to be a `CFUNCTYPE` object (like `HttpHandler (function)`); the helpers (`http_group`, `HttpGroup`, `http_handler`, `cerver_event_on`, `Worker`, ...) take plain Python functions and keep them alive.
@@ -123,12 +127,13 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), static files and the version |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
 | `requests` | Query, JSON body, headers, typed validators, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, the bodies that are read by pieces, and the clients that leave with the timeouts in milliseconds |
-| `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip |
+| `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
 | `auth` | JWTs, a custom authentication and the admin routes with their metrics |
 | `uploads` | Multipart uploads, a validated image and the files deleted when the request ends |
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
 | `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
-| `workers` | A job queue that handles requests in its own thread, the worker manager and a worker without HTTP |
+| `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
+| `testing` | The tests of the routes of a service |
 | `websockets` | A WebSocket echo with permessage-deflate, a subprotocol and pings, a chat with rooms and broadcast, and the WebSocket client of cerver with reconnection |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
 | `deployment` | A compose with nginx in front of the service |

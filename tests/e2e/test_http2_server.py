@@ -7,6 +7,7 @@ was asked for HTTP/2 does not start: the server exits with an error before it li
 
 import http.client
 import json
+import os
 import socket
 import time
 import pytest
@@ -20,17 +21,35 @@ import h2.connection
 import h2.events
 import h2.settings
 
-from cerver.http import HTTP_PROTOCOL_VERSION_1_1
-from cerver.http import HTTP_PROTOCOL_VERSION_2
+from cerver import cerver_set_handler_type
 from cerver.http import HTTP2_FRAME_HEADER_SIZE
 from cerver.http import HTTP2_FRAME_TYPE_GOAWAY
 from cerver.http import HTTP2_STREAM_ID_MAX
 from cerver.http import HTTP2_WINDOW_DEFAULT_SIZE
+from cerver.http import HTTP_PROTOCOL_VERSION_1_1
+from cerver.http import HTTP_PROTOCOL_VERSION_2
+from cerver.http import HttpResult
 from cerver.http import http2_frame_header_parse
 from cerver.http import http2_frame_word_read
+from cerver.http import http2_settings
+from cerver.http import http_cerver_configuration
+from cerver.http import http_cerver_get
+from cerver.http import http_cerver_set_http2
+from cerver.http import http_cerver_set_http2_settings
+from cerver.http import http_group
+from cerver.http import http_json
+from cerver.http import http_response_create
+from cerver.http import http_response_csv_send
+from cerver.http import http_response_delete
+from cerver.http import http_response_stream_begin
+from cerver.http import http_response_stream_end
+from cerver.http import http_response_stream_write
+from cerver.testing import HttpTestClient
 
 from e2e.conftest import SERVER_ADDRESS, REQUEST_SECONDS, RESPONSE_SIZE
 from e2e.conftest import e2e_raw, output, port_is_open, start, stop, wait_listening
+
+from handler import handler_type
 
 pytestmark = [pytest.mark.e2e]
 
@@ -54,6 +73,16 @@ KEPT_REQUESTS = 3
 
 HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
 HANDLER_POLL = "poll"
+HANDLER_EVENTS = "events"
+
+STATUS_OK_CODE = 200
+
+# the window of a stream and of a connection before any WINDOW_UPDATE (RFC 9113 section 6.9.2)
+HTTP2_DEFAULT_WINDOW = 65535
+
+OUTPUT_PIECE = b"z" * (1 << 12)
+OUTPUT_PIECES = 128
+OUTPUT_SETTLE_SECONDS = 0.5
 
 # the seconds that the server with poll has to fail its start
 FAILED_START_SECONDS = 16
@@ -689,6 +718,102 @@ class TestBodyByPiecesKeptHttp1:
 
 		assert response.startswith (b"HTTP/1.1 200"), output (http1_kept_server)
 		assert CONNECTION_CLOSE in response.lower ()
+
+class TestResults:
+
+	def test_the_data_and_the_rows_of_the_handlers (self):
+		def create (port: int) -> int:
+			service = http_cerver_configuration ("results", port=port)
+			cerver_set_handler_type (service, handler_type ())
+
+			http_cerver = http_cerver_get (service)
+			assert http_cerver_set_http2 (http_cerver, True) == 0
+
+			group = http_group (http_cerver, "api")
+
+			@group.get ("data")
+			@http_json
+			def data_handler (http_receive, request):
+				return HttpResult ({"msg": "Hello!"}, headers={"X-Trace": "one"})
+
+			@group.get ("fails")
+			@http_json
+			def fails_handler (http_receive, request):
+				raise RuntimeError ("private")
+
+			@group.get ("rows")
+			def rows_handler (http_receive, request):
+				http_response_csv_send (http_receive, [["one", 1], ["two", 2]], "rows.csv")
+
+			return service
+
+		with HttpTestClient (create) as test_client:
+			client = Http2Client (test_client.port)
+			data, fails, rows = [client.request ("GET", f"/api/{name}") for name in ("data", "fails", "rows")]
+			responses = client.wait ()
+			client.close ()
+
+		assert (responses[data].status, json.loads (responses[data].body)) == (STATUS_OK, {"msg": "Hello!"})
+		assert responses[data].headers[b"x-trace"] == b"one"
+		assert (responses[fails].status, json.loads (responses[fails].body)) == (b"500", {"error": "Internal error!"})
+		assert (responses[rows].status, responses[rows].reset) == (STATUS_OK, None)
+		assert responses[rows].body.endswith (b"one,1\r\ntwo,2\r\n")
+
+class TestStreamOutput:
+
+	@pytest.mark.skipif (os.environ.get (HANDLER_VARIABLE) != HANDLER_EVENTS, reason="only the event loops keep the output")
+	@pytest.mark.parametrize ("max_stream_output", [1 << 14, 1 << 17])
+	def test_a_handler_waits_when_its_stream_is_full (self, max_stream_output):
+		written = []
+
+		def create (port: int) -> int:
+			service = http_cerver_configuration ("output", port=port)
+			cerver_set_handler_type (service, handler_type ())
+
+			http_cerver = http_cerver_get (service)
+
+			settings = http2_settings ()
+			settings.max_stream_output = max_stream_output
+			assert http_cerver_set_http2 (http_cerver, True) == 0
+			assert http_cerver_set_http2_settings (http_cerver, settings) == 0
+
+			@http_group (http_cerver, "api").get ("output")
+			def output_handler (http_receive, request):
+				response = http_response_create (STATUS_OK_CODE, None, 0)
+				http_response_stream_begin (http_receive, response)
+				http_response_delete (response)
+
+				for _ in range (OUTPUT_PIECES):
+					if (http_response_stream_write (http_receive, OUTPUT_PIECE, len (OUTPUT_PIECE))):
+						break
+
+					written.append (len (OUTPUT_PIECE))
+
+				http_response_stream_end (http_receive)
+
+			return service
+
+		with HttpTestClient (create) as test_client:
+			client = Http2Client (test_client.port)
+			client.acknowledges = False
+			stream_id = client.request ("GET", "/api/output")
+
+			# what the window of the client takes, and then what waits in the stream
+			client.receive_until (lambda: len (client.responses[stream_id].body) == HTTP2_DEFAULT_WINDOW)
+
+			before = -1
+			while (len (written) != before):
+				before = len (written)
+				time.sleep (OUTPUT_SETTLE_SECONDS)
+
+			waiting = sum (written) - HTTP2_DEFAULT_WINDOW
+			assert (max_stream_output - 2 * len (OUTPUT_PIECE)) <= waiting <= max_stream_output
+
+			client.window (OUTPUT_PIECES * len (OUTPUT_PIECE))
+			client.window (OUTPUT_PIECES * len (OUTPUT_PIECE), stream_id)
+
+			assert client.wait ()[stream_id].body == OUTPUT_PIECE * OUTPUT_PIECES
+			client.close ()
 
 class TestHttp2Poll:
 
