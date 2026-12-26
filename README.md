@@ -110,7 +110,7 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
 | `cerver.network` | Address resolution and parsing, sockets and UDP |
@@ -128,9 +128,9 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 |---|---|
 | `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files and the version |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
-| `requests` | Query, JSON body, headers, typed validators, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, the bodies that are read by pieces, and the clients that leave with the timeouts in milliseconds |
+| `requests` | Query, JSON body, headers, typed validators, schemas with their OpenAPI document, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, the bodies that are read by pieces, and the clients that leave with the timeouts in milliseconds |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
-| `auth` | JWTs, a custom authentication and the admin routes with their metrics |
+| `auth` | JWTs, a custom authentication, signed links and requests, and the admin routes with their metrics |
 | `uploads` | Multipart uploads, a validated image and the files deleted when the request ends |
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
 | `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
