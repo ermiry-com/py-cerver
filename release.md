@@ -12,15 +12,31 @@ SANITIZER=address,undefined CERVER_DIR=/path/to/cerver ./tests/build.sh
 ./tests/run.sh asan
 ```
 
-2. Build, from a clean tree
+2. Build the source package, from a clean tree
 
 ```
-rm -rf build dist
-python3 -m build
+rm -rf build dist cerver/bundled wheelhouse
+python3 -m build --sdist
 ```
 
-3. Upload
+3. The compiled packages are built by the `PyCerver Wheels` workflow, with the cerver of `wheels/cerver.txt` inside. It
+runs in every pull request, and the release workflow attaches them to the GitHub Release with their `SHA256SUMS`, in a job after the one that creates it:
+if that job fails, run it again, the release and its tag are already there.
+To build and check one by hand, in the machine of its architecture:
 
 ```
-python3 -m twine upload dist/*
+docker run --rm -v "$PWD:/src" -w /src quay.io/pypa/manylinux_2_34_x86_64:2026.12.26-1 bash wheels/build.sh wheelhouse
+docker run --rm -v "$PWD:/src:ro" debian:12-slim bash -c 'bash /src/wheels/check.sh /src/wheelhouse/*.whl /src/wheelhouse/probe'
+```
+
+A security fix of cerver needs a new release of pycerver with that cerver in `wheels/cerver.txt`.
+
+4. Upload to PyPI, only the files of the GitHub Release
+
+```
+mkdir upload && cd upload
+gh release download <version> --repo ermiry-com/py-cerver --pattern '*.whl' --pattern '*.tar.gz' --pattern SHA256SUMS
+sha256sum -c SHA256SUMS
+python3 -m twine check *.whl *.tar.gz
+python3 -m twine upload *.whl *.tar.gz
 ```

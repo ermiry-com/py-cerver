@@ -25,7 +25,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 | 1.1 | 2.0b-72 or newer | 3.10 to 3.14 |
 | 1.0 | 2.0b-64 or newer | 3.10 to 3.14 |
 
-PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, and then from the paths of the system linker. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.1.11). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
+PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, then by its name, as the system linker finds it (the copy that the process already loaded, `LD_LIBRARY_PATH` and the paths of the system), and at last the one that a compiled package brings. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.1.11). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
 
 ## Installation
 
@@ -42,6 +42,20 @@ pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.16.tar
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
+
+### Compiled packages
+
+The releases have compiled packages for Linux `x86_64` and `aarch64` (glibc 2.34 or newer) with their `libcerver.so` inside, so cerver does not need to be compiled:
+
+``` bash
+pip install pycerver-<version>-py3-none-manylinux_2_34_x86_64.whl
+```
+
+- The cerver inside is the one in `cerver/bundled/version.txt`, with its `NOTICE` and its licenses next to it
+- OpenSSL is not inside: the package uses the OpenSSL 3 of the system (`libssl3` in Debian and Ubuntu; `openssl-libs` in Fedora, or `openssl3-libs` where the system has a newer OpenSSL, like Fedora 45), so its security fixes come from there. Alpine and the systems without OpenSSL 3 need cerver compiled as before
+- A `libcerver.so` in `CERVER_LIBRARY`, in `/usr/local/lib` or where the system linker finds it is used first. The one of the package does not take the place of a `CERVER_LIBRARY` or of a file in `/usr/local/lib` that can not be loaded: that is an error. If it is older than the table above, `import cerver` raises `CerverLibraryError` with its path and how to use the one of the package: it is never skipped in silence
+- A library that is linked with `-l cerver` uses the copy that pycerver loaded when `cerver` is imported before it; loaded first, it needs a cerver in the system, and pycerver uses that same copy when `CERVER_LIBRARY` and `/usr/local/lib` do not have another one
+- The license of the compiled package is the one of pycerver (MIT) with the ones of cerver (Apache 2.0) and of the code that it includes, in `cerver/bundled/`, with their notices in `thirdparty.txt`
 
 You can also use the source distribution without installing it, with your `PYTHONPATH` pointing to it:
 
