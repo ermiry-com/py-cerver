@@ -51,6 +51,7 @@ WEB_EXAMPLES = [
 	("requests/values.py", "GET", "/api/search?page=0", None, STATUS_BAD_REQUEST),
 	("requests/values.py", "POST", "/api/orders", {"product": "chair", "quantity": 2, "date": "2026-11-09"}, STATUS_CREATED),
 	("requests/proxied.py", "GET", "/api/client", None, STATUS_OK),
+	("requests/calls.py", "GET", "/api/report", None, STATUS_OK),
 	("requests/schemas.py", "POST", "/api/items", {"name": "chair", "price": 120.5}, STATUS_CREATED),
 	("requests/schemas.py", "POST", "/api/items", {"name": "", "price": "120"}, STATUS_BAD_REQUEST),
 	("requests/schemas.py", "GET", "/api/openapi.json", None, STATUS_OK),
