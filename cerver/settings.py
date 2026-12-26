@@ -209,6 +209,12 @@ class Setting:
 
 			return self.read_default ()
 
+		# only an environment of the application has them
+		if (not isinstance (text, str)):
+			text = None
+
+			raise SettingProblem (f"is not a valid {self.kind}")
+
 		reason = None
 		value = None
 
@@ -391,7 +397,8 @@ def setting_list (
 
 	Args:
 		item: The setting that converts each item, setting_str () when None. Its default is not used.
-		default: The value when it is not set; a list is copied in each load.
+		default: The value when it is not set; a list is copied in each load. Each item has the type that its setting
+			makes, so the members of a StrEnum or an IntEnum are not good.
 		separator: The text between two items.
 		min_items: The least items.
 		max_items: The most items.

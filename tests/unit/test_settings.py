@@ -153,6 +153,12 @@ class TestKinds:
 	def test_a_text_that_is_missing_is_an_error_and_not_none (self):
 		assert problem (setting_str (), dict ()) == "is missing"
 
+	@pytest.mark.parametrize ("value", [5, 1.5, True, b"abc", ["abc"]])
+	def test_what_is_not_a_text_is_an_error (self, value):
+		assert problem (setting_str (), { "VALUE": value }) == "is not a valid str"
+		assert problem (setting_str (max_len=3), { "VALUE": value }) == "is not a valid str"
+		assert problem (setting_int (), { "VALUE": value }) == "is not a valid int"
+
 	def test_an_empty_text (self):
 		assert problem (setting_str (), { "VALUE": "" }) == "is empty"
 		assert one (setting_str (empty=True), { "VALUE": "" }) == ""
