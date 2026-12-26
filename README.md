@@ -99,7 +99,7 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, downloads by parts, validation, JWTs, origins, proxies, compression and metrics |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, calls to other services with a total time, requests that never run twice, downloads by parts, validation, JWTs, origins, proxies, compression and metrics |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
 | `cerver.http.mcp` | `HttpMcp`, an MCP server in the routes of a service: tools that a model calls, with who calls in each request. It does not start without an authentication, and whoever that one lets in can call every tool |
@@ -118,18 +118,26 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 |---|---|
 | `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files and the version |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
-| `requests` | Query, JSON body, headers, typed validators, schemas with their OpenAPI document, and the real IP behind proxies with request ids |
+| `requests` | Query, JSON body, headers, typed validators, schemas with their OpenAPI document, calls to other services, and the real IP behind proxies with request ids |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
 | `auth` | JWTs, a custom authentication, signed links and requests, and the admin routes with their metrics |
 | `uploads` | Multipart uploads, a validated image and the files deleted when the request ends |
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
 | `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
 | `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
-| `protection` | Limits for each client and for the requests at once, and a health listener in its own port |
+| `protection` | Limits for each client and for the requests at once, a health listener in its own port, and requests that never run twice |
 | `testing` | The tests of the routes of a service |
 | `agents` | An MCP server with two tools and its authentication |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
 | `deployment` | A compose with nginx in front of the service |
+
+**The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
+`HttpJson` with `once=`, so the signature is checked first. Below it, a request without a valid signature gets the
+response that was kept for its key.
+
+**An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
+it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
+with `HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
 
 ## TypeScript and zod
 
