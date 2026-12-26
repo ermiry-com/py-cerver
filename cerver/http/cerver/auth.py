@@ -461,7 +461,7 @@ def http_jwt_token_decode (request: int) -> dict | None:
 				if (isinstance (loaded, dict)):
 					result = loaded
 
-			except ValueError:
+			except (ValueError, RecursionError):
 				pass
 
 	return result

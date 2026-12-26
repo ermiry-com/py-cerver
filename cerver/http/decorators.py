@@ -3,8 +3,10 @@
 from typing import Any, Callable
 
 from ..callbacks import callbacks, callback_keep, callback_wrap
+from ..core.cerver import cerver_releases
 from ..lib import lib_c_string
 
+from .cerver.server import http_cerver_get
 from .middleware import HttpBeforeMiddleware, HttpAfterMiddleware
 from .http2.priority import HTTP2_PRIORITY_DEFAULT_URGENCY
 from .http2.priority import HTTP2_PRIORITY_URGENCIES
@@ -30,8 +32,18 @@ __all__ = [
 	"http_callbacks", "http_callback_keep", "http_callback_wrap",
 	"http_handler", "http_before_middleware", "http_after_middleware",
 	"http_urgency_check", "http_endpoint_configure", "http_group_root_check",
+	"HttpGroupRoute", "http_groups", "http_groups_remember", "http_groups_forget", "http_groups_release",
+	"http_group_function_check",
 	"HttpGroup", "http_group"
 ]
+
+# the path of the endpoint of a group itself
+HTTP_GROUP_ROOT_PATH = ""
+
+PATH_SEPARATOR = "/"
+
+# the top level groups that were created with their cerver, by its HttpCerver
+http_groups = {}
 
 # the kept callbacks, shared with the rest of the package (cerver.callbacks)
 http_callbacks = callbacks
@@ -167,6 +179,78 @@ def http_group_root_check (method: int | None, handler: Callable | None) -> None
 	if ((method is None) != (handler is None)):
 		raise ValueError ("The root of a group needs both its method and its handler")
 
+def http_group_function_check (function: Any) -> None:
+	"""Checks that a function with schemas has who answers their errors.
+
+	Args:
+		function: The Python function of a route, or its HttpHandler.
+
+	Raises:
+		TypeError: If the function has schemas and it is not below an HttpJson.
+	"""
+	if ((getattr (function, "http_schemas", None) is not None) and (getattr (function, "http_json", None) is None)):
+		raise TypeError ("The schemas of a handler need the decorator of the JSON above them")
+
+def http_groups_remember (http_cerver: Any, group: "HttpGroup") -> None:
+	"""Remembers a top level group of a cerver, for what describes its routes.
+
+	Args:
+		http_cerver: The HttpCerver.
+		group: The group.
+	"""
+	http_groups.setdefault (http_cerver, []).append (group)
+
+def http_groups_forget (http_cerver: Any) -> None:
+	"""Forgets the groups of an HttpCerver: its address can be the one of another cerver after it is released.
+
+	cerver_teardown () does it for its cerver.
+
+	Args:
+		http_cerver: The HttpCerver.
+	"""
+	http_groups.pop (http_cerver, None)
+
+def http_groups_release (cerver: int) -> None:
+	"""Forgets the groups of the HttpCerver of a cerver that is going to be released, for cerver_teardown ().
+
+	Args:
+		cerver: The cerver.
+	"""
+	http_cerver = http_cerver_get (cerver)
+	if (http_cerver):
+		http_groups_forget (http_cerver)
+
+cerver_releases.append (http_groups_release)
+
+class HttpGroupRoute:
+	"""A route that a group remembers: what the documentation of the service is made of.
+
+	Attributes:
+		group: The HttpGroup that has it.
+		method: A REQUEST_METHOD_* value.
+		path: The path relative to the group, empty for the endpoint of the group itself.
+		function: The Python function, with what its decorators left in it; the HttpHandler when that was what was added.
+		settings: The settings of the endpoint that were given.
+	"""
+
+	def __init__ (self, group: "HttpGroup", method: int, path: str, function: Any, settings: dict):
+		self.group = group
+		self.method = method
+		self.path = path
+		self.function = function
+		self.settings = settings
+
+	def full_path (self) -> str | None:
+		"""Returns the path of the route from the root of the cerver, None if a group does not know its prefix."""
+		result = None
+
+		prefix = self.group.full_prefix ()
+		if (prefix is not None):
+			parts = [part for part in (prefix + PATH_SEPARATOR + self.path).split (PATH_SEPARATOR) if (part)]
+			result = PATH_SEPARATOR + PATH_SEPARATOR.join (parts)
+
+		return result
+
 class HttpGroup:
 	"""A group of routes with decorators.
 
@@ -182,13 +266,25 @@ class HttpGroup:
 
 	Attributes:
 		group: The HttpGroup of cerver.
+		http_cerver: The HttpCerver of a top level group, None when it was not given.
+		prefix: Its prefix relative to its parent, None for the root.
+		parent: The group that has it, None for a top level one.
+		known: False when the group was wrapped without its prefix, its routes are not described.
+		groups: Its subgroups.
+		routes: The HttpGroupRoute of each endpoint that was added with the group.
 	"""
 
-	def __init__ (self, group: int):
+	def __init__ (
+		self, group: int,
+		http_cerver: int | None = None, prefix: str | None = None, parent: "HttpGroup | None" = None
+	):
 		"""Wraps a group of cerver.
 
 		Args:
 			group: The HttpGroup.
+			http_cerver: The HttpCerver of a top level group.
+			prefix: Its prefix relative to its parent.
+			parent: The group that has it.
 
 		Raises:
 			ValueError: If the group is None (cerver could not create it).
@@ -197,6 +293,18 @@ class HttpGroup:
 			raise ValueError ("Failed to create the HTTP group, see the routes error of the cerver")
 
 		self.group = group
+		self.http_cerver = http_cerver
+		self.prefix = prefix
+		self.parent = parent
+		self.known = (http_cerver is not None) or (parent is not None)
+		self.groups = []
+		self.routes = []
+
+		if (parent is not None):
+			parent.groups.append (self)
+
+		elif (http_cerver is not None):
+			http_groups_remember (http_cerver, self)
 
 	@classmethod
 	def create (
@@ -223,7 +331,7 @@ class HttpGroup:
 		# the root is checked before the group is created, so an error leaves no group in the cerver
 		http_group_root_check (method, handler)
 
-		group = cls (http_cerver_group_create (http_cerver, lib_c_string (prefix)))
+		group = cls (http_cerver_group_create (http_cerver, lib_c_string (prefix)), http_cerver, prefix)
 
 		group.listener_set (listener)
 
@@ -250,13 +358,35 @@ class HttpGroup:
 		"""
 		http_group_root_check (method, handler)
 
-		group = HttpGroup (http_group_create (self.group, lib_c_string (prefix)))
+		group = HttpGroup (http_group_create (self.group, lib_c_string (prefix)), None, prefix, self)
 
 		group.listener_set (listener)
 
 		group.root_set (method, handler, **settings)
 
 		return group
+
+	def full_prefix (self) -> str | None:
+		"""Returns the prefix of the group from the root of the cerver, None if it or a parent does not know its own."""
+		result = None
+
+		if (self.known):
+			above = "" if (self.parent is None) else self.parent.full_prefix ()
+			if (above is not None):
+				result = above + PATH_SEPARATOR + (self.prefix or "")
+
+		return result
+
+	def remember (self, method: int, path: str, function: Any, settings: dict) -> None:
+		"""Remembers a route that was added to the group.
+
+		Args:
+			method: A REQUEST_METHOD_* value.
+			path: The path relative to the group.
+			function: The Python function, or its HttpHandler.
+			settings: The settings of the endpoint.
+		"""
+		self.routes.append (HttpGroupRoute (self, method, path, function, settings))
 
 	def listener_set (self, listener: int | None) -> None:
 		"""Serves the group and its subgroups only in one listener, if there is one.
@@ -278,10 +408,13 @@ class HttpGroup:
 		Returns:
 			The HttpEndpoint, None on error (the cerver will not start).
 		"""
+		http_group_function_check (handler)
+
 		endpoint = http_group_root_add (self.group, method, http_handler (handler))
 
 		if (endpoint):
 			http_endpoint_configure (endpoint, **settings)
+			self.remember (method, HTTP_GROUP_ROOT_PATH, handler, settings)
 
 		return endpoint
 
@@ -312,11 +445,32 @@ class HttpGroup:
 
 		Returns:
 			The HttpEndpoint, None on error (the cerver will not start).
+
+		Raises:
+			TypeError: If the handler has schemas and it is not below an HttpJson.
 		"""
-		endpoint = http_group_route_add (self.group, method, lib_c_string (path), http_handler (handler))
+		return self.register (method, path, http_handler (handler), handler, settings)
+
+	def register (self, method: int, path: str, handler: HttpHandler, function: Any, settings: dict) -> int | None:
+		"""Adds a kept handler as an endpoint and remembers the function that it came from.
+
+		Args:
+			method: A REQUEST_METHOD_* value.
+			path: The path relative to the group.
+			handler: The HttpHandler.
+			function: The Python function of the handler, or the handler itself.
+			settings: The settings of the endpoint.
+
+		Returns:
+			The HttpEndpoint, None on error (the cerver will not start).
+		"""
+		http_group_function_check (function)
+
+		endpoint = http_group_route_add (self.group, method, lib_c_string (path), handler)
 
 		if (endpoint):
 			http_endpoint_configure (endpoint, **settings)
+			self.remember (method, path, function, settings)
 
 		return endpoint
 
@@ -333,7 +487,7 @@ class HttpGroup:
 		"""
 		def decorator (function: Callable) -> HttpHandler:
 			handler = http_handler (function)
-			self.add (method, path, handler, **settings)
+			self.register (method, path, handler, function, settings)
 			return handler
 
 		return decorator

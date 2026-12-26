@@ -3,6 +3,24 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-27 (from 1.2b-26)
+
+1.2b-27 takes the same cervers as 1.2b-26, from 2.1b-38. Nothing that 1.2b-26 had changes for a service, and these
+are worth knowing:
+
+- **`http_request_get_body_json ()` returns `None` for a body with thousands of levels,** like for any other body that
+  is not a JSON object; before, it raised a `RecursionError` and the request was answered with a 500. The same for
+  the data of a token, in `http_request_get_decoded_json ()`.
+- **`cerver_teardown ()` is a function of Python** that calls the one of cerver, and before it forgets what the package
+  remembers of the cerver. It takes the same argument and returns the same value.
+- **An `HttpGroup` remembers its routes** while it lives: the method, the path, the function and the settings of each
+  one. `HttpGroup (group)` still works, and it has three more optional arguments.
+
+- **New:** `HttpSchema`, `field`, `http_body`, `http_query`, `http_response`, `http_openapi`, `http_openapi_schema`,
+  `SignatureKeys`, `signed_url`, `http_signed_url`, `signed_request_headers` and `http_signed_request` of pycerver
+  1.1.15, all in `cerver.http`. They use only the standard library. The tests of the document need
+  `openapi-spec-validator`, that is in `tests/requirements.txt`.
+
 ## 1.2b-26 (from 1.2b-25)
 
 1.2b-26 takes the same cervers as 1.2b-25, from 2.1b-38, and nothing that existed changes:
