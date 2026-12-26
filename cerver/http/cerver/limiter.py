@@ -6,9 +6,8 @@ from ctypes import CFUNCTYPE, c_char_p, c_size_t, c_uint, c_void_p, memmove
 from types import NoneType
 from typing import Callable, TypeAlias
 
-from ...callbacks import callback_wrap
+from ...callbacks import callback_failed, callback_failures, callback_number, callback_wrap
 from ...lib import lib_c_string, lib_function
-from ...utils.log import cerver_log_error
 
 __all__ = [
 	"HTTP_LIMITER_DEFAULT_MAX_CLIENTS", "HTTP_LIMITER_KEY_SIZE",
@@ -25,6 +24,9 @@ HTTP_LIMITER_KEY_SIZE = 128
 
 # size_t (*) (const HttpReceive *, const HttpRequest *, char *), writes the key of a client and returns its length
 HttpLimiterKey: TypeAlias = CFUNCTYPE (c_size_t, c_void_p, c_void_p, c_void_p) # type: ignore
+
+# without a length the rate of the request is not limited
+callback_failures[HttpLimiterKey] = (0, callback_number)
 
 http_cerver_limiter_create = lib_function (
 	"http_cerver_limiter_create", [c_void_p, c_char_p], c_void_p,
@@ -130,6 +132,8 @@ def http_limiter_key (function: Callable) -> HttpLimiterKey:
 	"""
 	def limiter_key (http_receive: int, request: int, key: int) -> int:
 		# an exception that leaves the callback gives C a length that no one set
+		length = 0
+
 		try:
 			value = function (http_receive, request)
 			if (not isinstance (value, (str, bytes, NoneType))):
@@ -145,8 +149,7 @@ def http_limiter_key (function: Callable) -> HttpLimiterKey:
 			length = len (value)
 
 		except BaseException as error:
-			cerver_log_error (f"The key of a limiter failed: {error!r}")
-			length = 0
+			callback_failed (error)
 
 		return length
 
