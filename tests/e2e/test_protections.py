@@ -286,7 +286,13 @@ class TestBusy:
 				thread.join ()
 
 			assert answers == [STATUS_OK]
-			assert client.get ("/api/slow").status == STATUS_OK
+
+			# the place is free after the response was sent, so the next request can still be rejected
+			deadline = time.monotonic () + WAIT_SECONDS
+			while (((status := client.get ("/api/slow").status) == STATUS_UNAVAILABLE) and (time.monotonic () < deadline)):
+				time.sleep (POLL_SECONDS)
+
+			assert status == STATUS_OK
 
 	def test_a_cerver_without_a_place_is_not_ready (self):
 		entered, leave = threading.Event (), threading.Event ()
