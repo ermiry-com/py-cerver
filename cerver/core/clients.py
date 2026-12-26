@@ -1,6 +1,7 @@
 """The clients of a cerver: anyone that connects to it, its connections and how the cerver drops them."""
 
-from ctypes import c_int, c_int32, c_char_p, c_void_p, c_uint8
+from ctypes import POINTER
+from ctypes import c_int, c_int32, c_char_p, c_void_p, c_uint8, c_size_t
 from typing import TypeAlias
 
 from ..lib import lib_function
@@ -16,7 +17,8 @@ __all__ = [
 	"client_disconnect", "client_got_disconnected", "client_drop",
 	"client_connection_add", "client_connection_remove", "client_connection_drop",
 	"client_remove_connection_with_sock_fd",
-	"client_get_with_sock_fd", "client_get_with_session_id", "client_broadcast_to_all_avl"
+	"client_get_with_sock_fd", "client_get_with_session_id", "client_broadcast_to_all_avl",
+	"cerver_broadcast_to_all_clients"
 ]
 
 ClientConnectionsStatus: TypeAlias = c_int # type: ignore
@@ -136,8 +138,8 @@ client_connection_remove = lib_function (
 		connection: The connection.
 
 	Returns:
-		0 on success, 1 on error, if it is not a connection of the client or if it is already ending: the client deletes
-		it.
+		0 on success, 1 on error, if it is not a connection of the client, if it is already ending, and the client
+		deletes it, or if a thread of the cerver already receives from it.
 	"""
 )
 
@@ -201,11 +203,31 @@ client_get_with_session_id = lib_function (
 
 client_broadcast_to_all_avl = lib_function (
 	"client_broadcast_to_all_avl", [c_void_p, c_void_p, c_void_p], None,
-	"""Sends a packet to every client of an AVL node of a cerver.
+	"""Sends a packet to the clients of a node of the tree of a cerver and of its subtrees.
+
+	The tree can change after its root is read, so cerver_broadcast_to_all_clients () is the one that sends to every
+	client. A node that is not in the tree gets nothing, and an error is logged.
 
 	Args:
-		node: The AVLNode of the clients of the cerver.
+		node: An AVLNode of the clients of the cerver.
 		cerver: The cerver.
 		packet: The Packet.
+	"""
+)
+
+cerver_broadcast_to_all_clients = lib_function (
+	"cerver_broadcast_to_all_clients", [c_void_p, c_void_p, POINTER (c_size_t)], c_uint8,
+	"""Sends a packet to every connection of every client of a cerver (since cerver 2.1b-40).
+
+	The clients can connect and leave meanwhile. It waits for a client that does not read, up to the send timeout of its
+	connection. The clients of an UDP cerver do not get it.
+
+	Args:
+		cerver: The cerver.
+		packet: The Packet, ready to be sent and still of the caller; two threads can not send the same one.
+		sent: byref () of a c_size_t that gets the connections that received the packet, or None.
+
+	Returns:
+		0 when it was sent, also if a connection failed; 1 for an UDP cerver, one that has not started, or an error.
 	"""
 )

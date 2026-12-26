@@ -283,6 +283,9 @@ client_connection_stop = lib_function (
 	"client_connection_stop", [c_void_p, c_void_p], c_int,
 	"""Closes the socket of a connection without sending a close packet to the cerver.
 
+	In a cerver, a connection that another thread receives from is only shut down here: that thread closes and removes it,
+	so it is not used after the call. In the events of a new connection, that is done when their actions return.
+
 	Args:
 		client: The client.
 		connection: The connection.

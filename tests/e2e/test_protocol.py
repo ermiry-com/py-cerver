@@ -32,6 +32,8 @@ ECHO_REQUEST = 7
 RECEIVE_SECONDS = 8
 
 APP_REQUEST = 3
+BROADCAST_REQUEST = 9
+BROADCAST_PORT = 8073
 APP_DATA = "ñandú".encode ("utf-8")
 
 # the keys of the fields of a CerverSummary and of an ErrorMessage
@@ -60,10 +62,11 @@ def receive_packet (connection: socket.socket) -> tuple[PacketHeader, bytes]:
 
 	return header, receive_exactly (connection, header.packet_size - PACKET_HEADER_SIZE)
 
-def send_packet (connection: socket.socket, packet_type: int, request_type: int, data: bytes) -> None:
+def send_packet (connection: socket.socket, packet_type: int, request_type: int, data: bytes, flags: int = 0) -> None:
 	header = PacketHeader ()
 	header.packet_type = packet_type
 	header.request_type = request_type
+	header.flags = flags
 	header.packet_size = PACKET_HEADER_SIZE + len (data)
 
 	connection.sendall (packet_header_to_bytes (header) + data)
@@ -134,3 +137,38 @@ class TestProtocol:
 		message = cbor2.loads (data)
 		assert message[ERROR_TYPE] == CERVER_ERROR_PACKET_ERROR
 		assert message[ERROR_MESSAGE]
+
+class TestBroadcast:
+
+	def test_every_client_gets_the_packet (self):
+		server = start (["python3", "-u", str (ECHO_SCRIPT), "tcp", PROTOCOL_ADDRESS, str (BROADCAST_PORT)])
+
+		try:
+			assert wait_listening (server, BROADCAST_PORT), output (server)
+
+			address = (PROTOCOL_ADDRESS, BROADCAST_PORT)
+
+			with (
+				socket.create_connection (address, timeout=RECEIVE_SECONDS) as first,
+				socket.create_connection (address, timeout=RECEIVE_SECONDS) as second
+			):
+				# the clients that got an answer are already in the cerver
+				for client in (first, second):
+					receive_packet (client)
+					send_packet (client, PACKET_TYPE_APP, APP_REQUEST, APP_DATA)
+					receive_packet (client)
+
+				send_packet (first, PACKET_TYPE_APP, BROADCAST_REQUEST, APP_DATA)
+
+				for client in (first, second):
+					header, data = receive_packet (client)
+					assert (header.packet_type, header.request_type, data) == (PACKET_TYPE_APP, BROADCAST_REQUEST, APP_DATA)
+
+				# the connection that checked the port can still be a client too
+				result, sent = receive_packet (first)[1].split ()
+				assert (result == b"0") and (int (sent) >= 2)
+
+		finally:
+			code = stop (server)
+
+		assert code == 0, output (server)
