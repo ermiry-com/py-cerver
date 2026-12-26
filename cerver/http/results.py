@@ -168,6 +168,9 @@ class HttpJson:
 			if (self.after is not None):
 				self.guard (self.after, request, result, error, time.monotonic () - start)
 
+		# who adds the route and the schemas of the function know that it has who answers
+		handler.http_json = self
+
 		return handler
 
 	def call (self, function: Callable, http_receive: int, request: int) -> tuple:
