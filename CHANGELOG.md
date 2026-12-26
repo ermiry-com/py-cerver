@@ -1,26 +1,21 @@
 ## General
-- Released pycerver 1.2b-28, for cerver 2.1b-40 or newer: the limits for the clients, the health listener & the downloads that say when they are cut of pycerver 1.1.13
-- Using cerver 2.1b-40 in the Dockerfiles, the workflows & cerver-install.sh
-- Checking the certificate of the download of cerver in the Dockerfiles & in the tests workflow
-- Installing the pycerver of its own tree in the Docker images
+- Released pycerver 1.2b-29, for cerver 2.1b-40 or newer: the MCP server in the routes of a service of pycerver 1.1.16
+- Documented how to generate the types & the zod schemas of a client from the OpenAPI document of a service
 
 ## HTTP
-- Added the limiters, with a rate for each client & a max number of requests at once, for a cerver, a group, an endpoint or a route
-- Added http_limiter_key, that tells the clients of a limiter with a function of Python
-- Added http_cerver_set_health_listener, that answers /health & /ready in its own port when every thread is busy
-- Added http_static_path_set_hidden_files, the static paths of cerver do not serve their hidden files by default
-- Added http_response_stream_abort, & using it in the streams, the CSVs & the ZIPs that fail after their first bytes
-- Added http_cerver_set_max_response_headers_size, the most bytes of all the headers of a response
-- Added http_multi_part_get_saved_size, for the files of more than 4 GB
+- Added cerver.http.mcp, with HttpMcp, a server of the Model Context Protocol without sessions or streams
+- Speaking the revision 2026-07-28, where each request says its version, & the ones of 2025-11-25 & 2025-06-18
+- Added HttpMcp.tool, that makes a tool of a function, with an HttpSchema for its arguments & one for its data
+- Rejecting the arguments that a tool does not have, & telling every wrong one in the answer of the tool
+- Added HttpMcp.mount, that needs an authentication that returns who calls, or a McpRejection with 401, 403 or 429
+- Answering 401 when the authentication returns nobody, & 503 when it fails, before the body of the request is read as JSON
+- Checking the Origin of a page against the known hosts, & answering 405 to a GET or a DELETE
+- Reading the body of an MCP request whole, also in a group that reads its bodies by pieces
+- Never showing the text of an error of a tool or of the authentication, only its type goes to the log
 
-## Cerver
-- Added cerver_broadcast_to_all_clients, that sends a packet to every client while they connect & leave
-
-## Files
-- Added the binding of file_cerver_set_min_receive_rate, that needs the FileCerver of a cerver, & pycerver does not have its getter yet
+## Settings
+- Reporting the file of a variable that is not a path as one more problem, it was an error of load ()
 
 ## Tests
-- Added the e2e tests of the limiters, the health listener, the hidden files, the downloads that are cut & the slow uploads
-- Added the e2e tests of a limiter & of a stream that is cut over HTTP/2, & of the headers of two cervers in a process
-- Added the example of a service with limits & a health listener
-- Repeating the signal that stops the servers of tests/legacy, up to three times
+- Added the tests of the MCP server, also over HTTP/2 & with the official client of the protocol in its three modes
+- Added the example of an MCP server with two tools & its authentication
