@@ -6,7 +6,8 @@
 
 ARG SANITIZER=''
 
-ARG RUNTIME_DEPS='libssl3t64 libcurl4t64 libbrotli1 zlib1g'
+# redis-server is the real Redis of the tests of the requests that never run twice
+ARG RUNTIME_DEPS='libssl3t64 libcurl4t64 libbrotli1 zlib1g redis-server'
 
 FROM gcc:16.2 AS builder
 
