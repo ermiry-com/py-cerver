@@ -65,7 +65,7 @@ rm -rf cerver/bundled build
 mkdir -p cerver/bundled
 install -m 755 "$LIBRARY" cerver/bundled/libcerver.so
 install -m 644 "$SOURCES/NOTICE" "$SOURCES/LICENSE.md" "$SOURCES/thirdparty.md" cerver/bundled/
-# the complete license of the base64 code, the thirdparty.md of cerver 2.0.2 does not have its third condition
+# the complete license of the base64 code, the thirdparty.md of this cerver does not have its third condition
 install -m 644 wheels/licenses/modp_b64.txt cerver/bundled/
 printf '%s\n' "$BUILT_VERSION" > cerver/bundled/version.txt
 
