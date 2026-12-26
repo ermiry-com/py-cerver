@@ -225,6 +225,14 @@ class TestBody:
 	def test_body_that_is_not_an_object (self, server, content):
 		assert e2e_request ("POST", "/api/e2e/body", content, {"Content-Type": "application/json"}).status == 400
 
+	def test_body_with_thousands_of_levels (self, server):
+		content = b"[" * 100000
+
+		assert e2e_request ("POST", "/api/e2e/body", content, {"Content-Type": "application/json"}).status == 400
+
+		# the server still answers
+		assert e2e_request ("POST", "/api/e2e/body", b"{}", {"Content-Type": "application/json"}).status == 200
+
 class TestParser:
 
 	def test_query_with_a_body (self, server):
