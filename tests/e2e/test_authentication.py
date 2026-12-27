@@ -13,6 +13,7 @@ http_auth_request () rejects every request and the tests are skipped.
 import json
 import os
 import pytest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from e2e.conftest import e2e_raw, output, start, stop, wait_listening
@@ -37,6 +38,7 @@ REMOTE_URL = "/api/remote/private"
 DOWN_URL = "/api/down/private"
 IGNORED_URL = "/api/ignored/private"
 BROKEN_URL = "/api/broken/private"
+TRACED_URL = "/api/traced/private"
 
 # e2e/handler.py: only an event loop leaves a request waiting
 HANDLER_VARIABLE = "CERVER_TEST_HANDLER"
@@ -54,8 +56,9 @@ CURL_SYMBOL = "curl_easy_init"
 def _curl () -> bool:
 	return hasattr (lib, CURL_SYMBOL)
 
-def get (port: int, url: str, authorization: str | None = None) -> bytes:
+def get (port: int, url: str, authorization: str | None = None, trace: str | None = None) -> bytes:
 	headers = f"Authorization: {authorization}\r\n" if (authorization) else ""
+	headers += f"traceparent: 00-{trace}-b7ad6b7169203331-01\r\n" if (trace) else ""
 	request = f"GET {url} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n{headers}\r\n"
 
 	return e2e_raw (request.encode ("utf-8"), port)
@@ -111,7 +114,7 @@ class TestRemoteAuthentication:
 		response = get (AUTHENTICATION_PORT, REMOTE_URL, TOKEN)
 
 		assert status (response) == STATUS_OK, output (authentication)
-		assert json.loads (body (response)) == {"authenticated": True}
+		assert json.loads (body (response)) == {"authenticated": True, "trace": None}
 		assert verified ()["requests"] == before["requests"] + 1
 
 	def test_a_bad_token_is_rejected (self, authentication):
@@ -165,3 +168,27 @@ class TestRemoteAuthentication:
 		# the connection of verified () is one of them
 		assert after["requests"] == before["requests"] + (2 * REPEATED_REQUESTS)
 		assert (after["connections"] - before["connections"]) < REPEATED_REQUESTS
+
+	# cerver 2.1b-41: with an event loop, the thread that decides a request that waited does not have its ids in the log
+	def test_the_log_of_an_answer_never_has_another_request (self, authentication):
+		traces = [f"{number:032x}" for number in range (1, REPEATED_REQUESTS + 1)]
+
+		with ThreadPoolExecutor (REPEATED_REQUESTS) as executor:
+			responses = list (executor.map (lambda trace: get (AUTHENTICATION_PORT, TRACED_URL, TOKEN, trace), traces))
+
+		assert [json.loads (body (response))["trace"] for response in responses] == traces, output (authentication)
+
+		authentication.log_file.seek (0)
+		lines = authentication.log_file.read ().decode ("utf-8", "replace").splitlines ()
+
+		# the other messages go to the same file in blocks, so one of these can start after a piece of a line
+		messages = [json.loads (line[line.rindex ('{"time"'):]) for line in lines if ("The answer arrived:" in line)]
+
+		assert sorted (message["message"].split ()[-1] for message in messages) == traces
+
+		for message in messages:
+			if (os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS):
+				assert "trace_id" not in message
+
+			else:
+				assert message["trace_id"] == message["message"].split ()[-1]
