@@ -13,8 +13,18 @@ PYTHON="${PYTHON:-/opt/python/cp312-cp312/bin/python}"
 # the library never stays in the tree, a later build would take it
 trap 'rm -rf cerver/bundled build pycerver.egg-info "$WORK"' EXIT
 
+# the mirrors of the system can stop answering, and dnf waits without a limit
 if [ ! -f /usr/include/openssl/ssl.h ]; then
-	dnf install -y -q openssl-devel
+	for attempt in 1 2 3; do
+		timeout -k 10 120 dnf install -y -q openssl-devel && break
+
+		if [ "$attempt" = 3 ]; then
+			echo "build: openssl-devel could not be installed" >&2; exit 1
+		fi
+
+		echo "build: attempt $attempt to install openssl-devel failed, trying again" >&2
+		sleep 5
+	done
 fi
 
 SOURCES="$WORK/cerver-${CERVER_VERSION}"
