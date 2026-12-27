@@ -10,6 +10,7 @@ keep working. The C functions are kept as ``*_variadic`` for the callers that ne
 a real printf format.
 """
 
+import sys
 import traceback
 
 from ctypes import c_int, c_uint, c_char_p, c_bool
@@ -111,6 +112,8 @@ cerver_log_set_format = lib_function (
 
 	In JSON each message is a line with its time, its type and, in a thread that handles a request, the id and the
 	trace id of the request (http_cerver_set_request_id () and http_cerver_set_trace_context ()).
+
+	Call it before cerver_start ().
 
 	Args:
 		format: LOG_FORMAT_TEXT, the default, or LOG_FORMAT_JSON.
@@ -426,6 +429,30 @@ LOG_TRACEBACK_SIZE = 3584
 # what is before a traceback has the rest of the message of the log
 LOG_TRACEBACK_MESSAGE_SIZE = 500
 
+# the control characters are a space, but for the tab and the end of a line; in JSON most of them take six bytes
+LOG_TRACEBACK_CONTROLS = {code: " " for code in (*range (32), *range (127, 160)) if (chr (code) not in "\t\n")}
+
+def log_traceback_lines (error: BaseException | None) -> str:
+	"""Returns the traceback of an exception, what it has can also raise when it is read."""
+	if (error is None):
+		return "\n"
+
+	try:
+		return "".join (traceback.format_exception (type (error), error, error.__traceback__))
+
+	except Exception:
+		pass
+
+	try:
+		return f"{type (error).__name__}: its traceback could not be read\n"
+
+	except Exception:
+		return "An exception that could not be read\n"
+
+def log_traceback_bytes (text: str) -> bytes:
+	"""Returns a text as UTF-8 without control characters, a C string ends in its first zero."""
+	return text.translate (LOG_TRACEBACK_CONTROLS).encode (TEXT_ENCODING, "backslashreplace")
+
 def cerver_log_traceback (error: BaseException | None = None, message: str | bytes = b"An exception was raised:") -> None:
 	"""Writes an exception with its traceback to the log as one error message, instead of traceback.print_exc ().
 
@@ -436,14 +463,13 @@ def cerver_log_traceback (error: BaseException | None = None, message: str | byt
 		error: The exception, the one that is being handled by default.
 		message: What goes before the traceback.
 	"""
-	lines = traceback.format_exc () if (error is None) else "".join (
-		traceback.format_exception (type (error), error, error.__traceback__)
-	)
+	lines = log_traceback_lines (sys.exc_info ()[1] if (error is None) else error)
 
-	start = message if (isinstance (message, bytes)) else message.encode (TEXT_ENCODING, "backslashreplace")
-	start = start[:LOG_TRACEBACK_MESSAGE_SIZE]
+	if (isinstance (message, bytes)):
+		message = message.decode (TEXT_ENCODING, "backslashreplace")
 
-	# a text of C ends in its first zero
-	text = (start + b"\n" + lines.encode (TEXT_ENCODING, "backslashreplace")[-LOG_TRACEBACK_SIZE:]).replace (b"\0", b" ")
+	# a character that was cut is left out
+	start = log_traceback_bytes (message)[:LOG_TRACEBACK_MESSAGE_SIZE].decode (TEXT_ENCODING, "ignore")
+	end = log_traceback_bytes (lines)[-LOG_TRACEBACK_SIZE:].decode (TEXT_ENCODING, "ignore")
 
-	cerver_log_error (text)
+	cerver_log_error (f"{start}\n{end}".encode (TEXT_ENCODING))
