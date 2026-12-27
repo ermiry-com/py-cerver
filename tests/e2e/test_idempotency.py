@@ -192,6 +192,17 @@ def ran (name: str) -> int:
 		runs.append (name)
 		return len (runs)
 
+def post_ended (client, path: str, sent: dict):
+	"""Repeats a request whose handler sent its own response: its client has it before the handler ends, and until then it is a 409."""
+	deadline = time.monotonic () + REDIS_READY_SECONDS
+
+	response = client.post (path, json={}, headers=sent)
+	while ((response.status == HTTP_STATUS_CONFLICT) and (time.monotonic () < deadline)):
+		time.sleep (0.05)
+		response = client.post (path, json={}, headers=sent)
+
+	return response
+
 def create (http_cerver, prefix: str, store, **options) -> None:
 	"""Adds the routes of the tests with the protection of a store."""
 	once = HttpJson (once=HttpIdempotency (store, scope=scope, **options))
@@ -582,7 +593,7 @@ class TestOnce:
 		sent = headers ()
 
 		first = client.post (f"/{prefix}/stream", json={}, headers=sent)
-		second = client.post (f"/{prefix}/stream", json={}, headers=sent)
+		second = post_ended (client, f"/{prefix}/stream", sent)
 
 		assert (first.status, first.body) == (HTTP_STATUS_OK, b"onetwo")
 		assert (second.status, second.body) == (HTTP_STATUS_ALREADY_REPORTED, b"")
@@ -592,7 +603,7 @@ class TestOnce:
 		sent = headers ()
 
 		first = client.post (f"/{prefix}/stream-error", json={}, headers=sent)
-		second = client.post (f"/{prefix}/stream-error", json={}, headers=sent)
+		second = post_ended (client, f"/{prefix}/stream-error", sent)
 
 		assert (first.status, first.body) == (HTTP_STATUS_OK, b"onetwo")
 		assert (second.status, second.body) == (HTTP_STATUS_ALREADY_REPORTED, b"")
@@ -650,7 +661,7 @@ class TestOnce:
 
 		# of a response that was sent by itself only that it ended is kept
 		again = HTTP_STATUS_ALREADY_REPORTED if (route == "signed") else status
-		assert client.post (f"/{prefix}/batch/{route}", json={}, headers=sent).status == again
+		assert post_ended (client, f"/{prefix}/batch/{route}", sent).status == again
 		assert runs == ["batch"]
 
 	@pytest.mark.parametrize ("route", ["versions", "fallback"])
