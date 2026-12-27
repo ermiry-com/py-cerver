@@ -72,7 +72,7 @@ jobs:
       # the MongoDB of the run is started with the command that the guide gives
       - name: MongoDB
         shell: bash
-        run: python3 guide/blocks.py script mongo | bash -e
+        run: python3 guide/blocks.py script mongo > "${RUNNER_TEMP}/mongo.sh" && bash -e "${RUNNER_TEMP}/mongo.sh"
 
       - name: Every block of the guide and the tests of its service
         run: >
@@ -86,11 +86,11 @@ jobs:
 
       - name: The image of the guide
         shell: bash
-        run: python3 guide/blocks.py script image | bash -e
+        run: python3 guide/blocks.py script image > "${RUNNER_TEMP}/image.sh" && bash -e "${RUNNER_TEMP}/image.sh"
 
       - name: The deployment of the guide
         shell: bash
-        run: python3 guide/blocks.py script deploy | bash -e
+        run: python3 guide/blocks.py script deploy > "${RUNNER_TEMP}/deploy.sh" && bash -e "${RUNNER_TEMP}/deploy.sh"
 
       - name: The test of the deployment
         run: ./examples/service/deployment/test.sh

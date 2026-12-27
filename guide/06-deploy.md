@@ -109,7 +109,7 @@ already sent.
 <!-- guide: script deploy -->
 ```bash
 docker compose -f examples/service/deployment/docker-compose.yml up -d --no-deps --force-recreate --wait api-1
-docker compose -f examples/service/deployment/docker-compose.yml exec -T nginx nginx -s reload
+docker compose -f examples/service/deployment/docker-compose.yml exec -T nginx nginx -s reload < /dev/null
 python3 examples/service/deployment/check.py http://localhost:8080 /tmp/notes-check.json
 ```
 

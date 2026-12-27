@@ -12,7 +12,10 @@ A block without its comment is an error: the tests of the guide (tests/e2e/test_
 there is no block that nobody runs. The steps of a script run where the tests image can not, like
 a clean container or a host with Docker:
 
-	python3 guide/blocks.py script install | docker run --rm -i python:3.14-slim bash -e
+	python3 guide/blocks.py script install > install.sh
+	docker run --rm -v "$PWD/install.sh:/install.sh:ro" python:3.14-slim bash -e /install.sh
+
+A script runs from its file, not through a pipe: one of its commands could read the rest of it as its input.
 
 The scripts of the guide are install and sources (a clean container, when a release is published: the workflow of
 the guide), and mongo, image and deploy (a host with Docker, in the tests workflow).
