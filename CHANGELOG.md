@@ -1,16 +1,16 @@
 ## General
-- Released pycerver 1.1.24, for cerver 2.0.4 or newer: two corrections of the guide & a limit of time in the workflows
+- Released pycerver 1.1.25, for cerver 2.0.4 or newer: the requirements of the guide & of its service install with Python 3.10
 
 ## Docs
-- Fixed the metric of the guide that counts the requests that a limiter answered with 429
-- Added to the guide that a multipart body in a route that does not ask for it is answered with 415
+- Fixed the requirements of the guide with Python 3.10: it uses the last versions of FastAPI & Uvicorn that have it
 
 ## Examples
-- The test of the service of the guide looks for the metric of its limiter
+- Fixed the requirements of the service of the guide with Python 3.10: it uses the last version of PyMongo that has it
 
 ## Tests
-- Added the answers to a JSON body with another content type & to an upload in a route that does not ask for it
+- Added the responses that cerver 2.0.8 sends without a body & its stop with a client that does not read, skipped with an older one
+- Fixed the tests of a request that is repeated when its handler already sent the response, but did not end yet
 
 ## Workflows
-- Added a limit of time to the jobs of the tests, the guide, the packages & the release
-- Trying again the install of the headers of OpenSSL in the build of a package, when its mirror does not answer
+- Added a limit of time to the jobs of the images, the pre-releases, the documentation & the nightly tests
+- Trying again the downloads of the system packages & of cerver in the build & the check of a package, when a mirror hangs

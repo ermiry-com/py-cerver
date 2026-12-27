@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.1.25 | 2.0.4 or newer | 3.10 to 3.14 |
 | 1.1.24 | 2.0.4 or newer | 3.10 to 3.14 |
 | 1.1.23 | 2.0.4 or newer | 3.10 to 3.14 |
 | 1.1.22 | 2.0.4 or newer | 3.10 to 3.14 |
@@ -46,7 +47,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.24.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.25.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
