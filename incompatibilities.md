@@ -3,6 +3,14 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-34 (from 1.2b-33)
+
+1.2b-34 takes the same cervers as 1.2b-33, from 2.1b-41, and the library does not change. The files of the examples do:
+
+- `examples/deployment/` moved to `examples/service/deployment/`, with two copies of the service behind nginx.
+- `examples/service/` is another service, with accounts, organizations and their notes: it needs a MongoDB and the
+  packages of its `requirements.txt`.
+
 ## 1.2b-33 (from 1.2b-32)
 
 1.2b-33 takes the same cervers as 1.2b-32, from 2.1b-41. The library does not change: only the docstring of
