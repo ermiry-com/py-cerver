@@ -453,6 +453,18 @@ def http_openapi (
 	The document is made in the first request, with the routes that the groups have then: add them before the cerver
 	starts. It shows every route, so protect this one or add it only in the tests.
 
+	It is a route of the first API. When it is the first one, the admin routes are under it, like
+	"/api/openapi.json/cerver/metrics". To keep them in the first group of a service with only groups, like
+	"/api/cerver/metrics", and to give the document the authentication of a group, add it to the group (the document has
+	its own route then). The admin routes never have the authentication of the group, only their own:
+
+		document = HttpOpenApi (http_cerver, "Items", "1.0")
+
+		@api.get ("openapi.json")
+		@document.json
+		def openapi_handler (http_receive, request):
+			return None
+
 	Args:
 		http_cerver: The HttpCerver.
 		path: The path of the document, like "api/openapi.json".
