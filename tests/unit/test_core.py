@@ -12,8 +12,10 @@ import pytest
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 from cerver import callbacks
+from cerver import lib
 from cerver.callbacks import callback_keep, callback_wrap, callback_release
 from cerver.core import files_get_file_extension, files_sanitize, files_sanitize_complete
 from cerver.core import file_read, file_n_read, file_exists
@@ -23,11 +25,24 @@ from cerver.core import cerver_error_type_description, CERVER_ERROR_FILE_NOT_FOU
 from cerver.core import cerver_auth_error_to_string, CERVER_AUTH_ERROR_FAILED
 from cerver.core import timer_get_current_time
 from cerver.lib import lib_c_string, lib_text, lib_candidates, CERVER_LIBRARY_VARIABLE
+from cerver.lib import CERVER_LIBRARY_DEFAULT_PATH
+from cerver.lib import CERVER_LIBRARY_LINKER_NAME
+from cerver.lib import CERVER_LIBRARY_PACKAGED_PATH
+from cerver.lib import CERVER_MINIMUM_VERSION
+from cerver.lib import CerverLibraryError
+from cerver.lib import lib_blocks_packaged
+from cerver.lib import lib_load_hint
+from cerver.lib import lib_loaded_path
+from cerver.lib import lib_old_hint
+from cerver.lib import lib_version_key
 from cerver.types import str_new, string_take_text, string_bytes
 
 pytestmark = [pytest.mark.unit]
 
 LOG_TIMEOUT_SECONDS = 16
+
+REPOSITORY_PATH = Path (__file__).resolve ().parent.parent.parent
+PACKAGE_PATH = Path (callbacks.__file__).resolve ().parent
 
 CallbackType = ctypes.CFUNCTYPE (None, ctypes.c_void_p)
 
@@ -39,6 +54,92 @@ class TestLibrary:
 	def test_configured_path_goes_first (self, monkeypatch):
 		monkeypatch.setenv (CERVER_LIBRARY_VARIABLE, "/opt/custom/libcerver.so")
 		assert lib_candidates ()[0] == "/opt/custom/libcerver.so"
+
+	def test_packaged_path_is_inside_the_package (self):
+		assert CERVER_LIBRARY_PACKAGED_PATH == str (PACKAGE_PATH / "bundled" / "libcerver.so")
+
+	def test_packaged_library_goes_last (self, monkeypatch):
+		monkeypatch.setattr (os.path, "isfile", lambda path: path == CERVER_LIBRARY_PACKAGED_PATH)
+
+		candidates = lib_candidates ()
+
+		assert candidates[-1] == CERVER_LIBRARY_PACKAGED_PATH
+		assert candidates.index (CERVER_LIBRARY_DEFAULT_PATH) < candidates.index (CERVER_LIBRARY_PACKAGED_PATH)
+
+	def test_linker_name_goes_between_the_default_path_and_the_packaged_library (self, monkeypatch):
+		monkeypatch.setattr (os.path, "isfile", lambda path: path == CERVER_LIBRARY_PACKAGED_PATH)
+
+		candidates = lib_candidates ()
+		linker = candidates.index (CERVER_LIBRARY_LINKER_NAME)
+
+		assert candidates.index (CERVER_LIBRARY_DEFAULT_PATH) < linker < candidates.index (CERVER_LIBRARY_PACKAGED_PATH)
+
+	def test_loaded_path_of_a_name_is_the_file_of_the_process (self):
+		assert os.path.isabs (lib_loaded_path (os.path.basename (lib.lib._name)))
+		assert lib_loaded_path ("/opt/custom/libcerver.so") == "/opt/custom/libcerver.so"
+		assert lib_loaded_path ("libmissing.so") == "libmissing.so"
+
+	def test_configured_path_that_fails_blocks_the_packaged_library (self, monkeypatch):
+		monkeypatch.setenv (CERVER_LIBRARY_VARIABLE, "/opt/custom/libcerver.so")
+		monkeypatch.setattr (os.path, "isfile", lambda path: False)
+
+		assert lib_blocks_packaged ("/opt/custom/libcerver.so")
+		assert not lib_blocks_packaged (CERVER_LIBRARY_DEFAULT_PATH)
+		assert not lib_blocks_packaged (CERVER_LIBRARY_LINKER_NAME)
+
+	def test_file_that_fails_blocks_the_packaged_library (self, monkeypatch):
+		monkeypatch.delenv (CERVER_LIBRARY_VARIABLE, raising=False)
+		monkeypatch.setattr (os.path, "isfile", lambda path: path == CERVER_LIBRARY_DEFAULT_PATH)
+
+		assert lib_blocks_packaged (CERVER_LIBRARY_DEFAULT_PATH)
+		assert not lib_blocks_packaged (CERVER_LIBRARY_PACKAGED_PATH)
+
+	def test_file_with_the_linker_name_does_not_block_the_packaged_library (self, monkeypatch):
+		monkeypatch.delenv (CERVER_LIBRARY_VARIABLE, raising=False)
+		monkeypatch.setattr (os.path, "isfile", lambda path: True)
+
+		assert not lib_blocks_packaged (CERVER_LIBRARY_LINKER_NAME)
+
+	def test_packaged_library_does_not_take_the_place_of_a_path_that_failed (self, monkeypatch):
+		def fail (path):
+			raise OSError ("wrong ELF class")
+
+		monkeypatch.setenv (CERVER_LIBRARY_VARIABLE, "/opt/custom/libcerver.so")
+		monkeypatch.setattr (lib, "lib_candidates", lambda: ["/opt/custom/libcerver.so", CERVER_LIBRARY_PACKAGED_PATH])
+		monkeypatch.setattr (lib.ctypes, "CDLL", fail)
+
+		with pytest.raises (CerverLibraryError, match="is not used in its place"):
+			lib.lib_load ()
+
+	def test_no_packaged_library_is_not_a_candidate (self, monkeypatch):
+		monkeypatch.setattr (os.path, "isfile", lambda path: False)
+
+		assert CERVER_LIBRARY_PACKAGED_PATH not in lib_candidates ()
+
+	def test_packaged_library_without_openssl_says_what_to_install (self):
+		error = OSError ("libssl.so.3: cannot open shared object file: No such file or directory")
+
+		assert "OpenSSL 3" in lib_load_hint (CERVER_LIBRARY_PACKAGED_PATH, error)
+		assert lib_load_hint (CERVER_LIBRARY_DEFAULT_PATH, error) == ""
+		assert lib_load_hint (CERVER_LIBRARY_PACKAGED_PATH, OSError ("invalid ELF header")) == ""
+
+	def test_old_library_says_how_to_use_the_packaged_one (self, monkeypatch):
+		monkeypatch.setattr (os.path, "isfile", lambda path: path == CERVER_LIBRARY_PACKAGED_PATH)
+
+		hint = lib_old_hint (CERVER_LIBRARY_DEFAULT_PATH)
+
+		assert f"{CERVER_LIBRARY_VARIABLE}={CERVER_LIBRARY_PACKAGED_PATH}" in hint
+		assert lib_old_hint (CERVER_LIBRARY_PACKAGED_PATH) == ""
+
+	def test_old_library_without_a_packaged_one_has_no_hint (self, monkeypatch):
+		monkeypatch.setattr (os.path, "isfile", lambda path: False)
+
+		assert lib_old_hint (CERVER_LIBRARY_DEFAULT_PATH) == ""
+
+	def test_packaged_cerver_is_not_older_than_the_minimum (self):
+		packaged = (REPOSITORY_PATH / "wheels" / "cerver.txt").read_text (encoding="utf-8").strip ()
+
+		assert lib_version_key (packaged) >= lib_version_key (CERVER_MINIMUM_VERSION)
 
 	def test_c_string (self):
 		assert lib_c_string ("ñ") == "ñ".encode ("utf-8")
