@@ -147,7 +147,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 | Folder | What they show |
 |---|---|
-| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files and the version |
+| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files, the version, and the metrics, the trace & the log in JSON of a service |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
 | `requests` | Query, JSON body, headers, typed validators, schemas with their OpenAPI document, calls to other services, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, the bodies that are read by pieces, and the clients that leave with the timeouts in milliseconds |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
@@ -165,7 +165,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
-handler is created.
+handler is created; a decorator between them needs `functools.wraps`, that keeps the mark of the signature.
 
 **An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
 it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
