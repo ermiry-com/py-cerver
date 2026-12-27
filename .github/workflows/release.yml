@@ -26,3 +26,35 @@ jobs:
           else
             gh release create "$version" --target "$GITHUB_SHA" --title "Version $version" --notes-file CHANGELOG.md
           fi
+
+  wheels:
+    name: Wheels
+    uses: ./.github/workflows/wheels.yml
+
+  packages:
+    name: Attach the packages
+    needs: [build, wheels]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download the packages
+        uses: actions/download-artifact@v4
+        with:
+          path: packages
+          merge-multiple: true
+
+      - name: Attach the packages to the release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(cat version.txt)
+          # the packages are of the same commit as the tag, also when the version was already published
+          tagged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$version" --jq .sha)
+          if [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "The tag $version is of $tagged, not of $GITHUB_SHA: the packages are not attached" >&2; exit 1
+          fi
+          cd packages
+          sha256sum *.whl *.tar.gz > SHA256SUMS
+          gh release upload "$version" *.whl *.tar.gz SHA256SUMS --clobber
