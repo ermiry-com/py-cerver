@@ -12,7 +12,7 @@ from ..headers import HTTP_HEADER_CONTENT_TYPE
 
 from .body import http_request_get_body
 from .getters import http_request_get_url, http_request_get_header
-from .getters import http_request_get_custom_header, http_request_get_id
+from .getters import http_request_get_custom_header, http_request_get_id, http_request_get_trace_id
 from .getters import http_request_get_client_ip, http_request_get_decoded_data
 from .params import http_request_get_param_at_idx, http_request_get_param
 from .query import http_request_get_query, http_request_query_params_get_value
@@ -22,7 +22,7 @@ __all__ = [
 	"http_request_get_param_string", "http_request_get_named_param_string",
 	"http_request_get_header_string", "http_request_get_custom_header_string",
 	"http_request_get_query_value_string", "http_request_get_body_string",
-	"http_request_get_id_string", "http_request_get_client_ip_string",
+	"http_request_get_id_string", "http_request_get_trace_id_string", "http_request_get_client_ip_string",
 	"http_request_get_decoded_string", "http_request_get_decoded_json",
 	"http_request_content_type_is_multi_part"
 ]
@@ -148,6 +148,17 @@ def http_request_get_id_string (request: int) -> str | None:
 		The id, None when the requests are not identified.
 	"""
 	return lib_text (http_request_get_id (request)) or None
+
+def http_request_get_trace_id_string (request: int) -> str | None:
+	"""Returns the trace id of the request, when the cerver reads the trace context (since cerver 2.1b-41).
+
+	Args:
+		request: The request.
+
+	Returns:
+		Its 32 hexadecimal digits, None without a valid traceparent.
+	"""
+	return lib_text (http_request_get_trace_id (request)) or None
 
 def http_request_get_client_ip_string (request: int) -> str | None:
 	"""Returns the address of the client of the request.

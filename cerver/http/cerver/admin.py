@@ -29,7 +29,9 @@ HTTP_CERVER_DEFAULT_ENABLE_ADMIN_CORS = False
 
 http_cerver_enable_admin_routes = lib_function (
 	"http_cerver_enable_admin_routes", [c_void_p, c_bool], None,
-	"""Enables the admin routes (/cerver/info, /cerver/stats, /cerver/metrics...).
+	"""Enables the admin routes (cerver/info, cerver/stats, cerver/metrics...).
+
+	They are below the first route of the cerver, or below its first group: with the group "api", /api/cerver/metrics.
 
 	Args:
 		http_cerver: The HttpCerver.

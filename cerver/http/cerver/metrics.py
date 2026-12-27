@@ -12,7 +12,7 @@ __all__ = [
 
 http_cerver_metrics_generate = lib_function (
 	"http_cerver_metrics_generate", [c_void_p], StringPointer,
-	"""Generates the metrics of an HTTP cerver, the body of GET /cerver/metrics.
+	"""Generates the metrics of an HTTP cerver, the body of its cerver/metrics admin route.
 
 	Args:
 		http_cerver: The HttpCerver.
