@@ -190,7 +190,7 @@ Three numbers of cerver are worth an alert before any of your own:
 |---|---|
 | `cerver_http_responses_total{code="500"}` | The handlers that failed |
 | `cerver_thpool_threads_working` next to `cerver_thpool_threads` | Every thread busy: the next request waits |
-| `cerver_http_requests_limited_total` | The clients that a limiter answered with 429 |
+| `cerver_http_limiter_limited_total{limiter="accounts"}` | The requests that the limiter `accounts` of the complete service answered with 429 |
 
 ## Who can read them
 
