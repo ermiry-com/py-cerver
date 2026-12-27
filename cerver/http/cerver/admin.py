@@ -31,6 +31,9 @@ http_cerver_enable_admin_routes = lib_function (
 	"http_cerver_enable_admin_routes", [c_void_p, c_bool], None,
 	"""Enables the admin routes (/cerver/info, /cerver/stats, /cerver/metrics...).
 
+	They are under the main route, by default the one of the first routes that were added or, with only groups, under
+	the first top level one, like /api/cerver/metrics.
+
 	Args:
 		http_cerver: The HttpCerver.
 		enable: True to enable them.

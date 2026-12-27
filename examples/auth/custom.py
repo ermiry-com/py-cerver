@@ -4,7 +4,7 @@ like an API key, and the admin routes of the cerver behind the same key with the
 	python3 examples/auth/custom.py
 	curl http://localhost:8080/api/reports -H "X-Api-Key: example-key"
 	curl -i http://localhost:8080/api/reports                       # 401
-	curl http://localhost:8080/cerver/metrics -H "X-Api-Key: example-key"
+	curl http://localhost:8080/api/reports/cerver/metrics -H "X-Api-Key: example-key"
 """
 
 import hmac

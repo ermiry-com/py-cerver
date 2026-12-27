@@ -215,6 +215,65 @@ class TestLog:
 		assert first["message"].rstrip ("\n").endswith ("a b the end")
 		assert second["message"].startswith ("\\ud800 before\n")
 
+	def test_the_characters_of_control_do_not_take_the_end_of_a_traceback (self, client, log_json):
+		cerver_log_traceback (ValueError ("\x01" * LOG_TRACEBACK_SIZE + " the end"))
+
+		message, = log_json ()
+
+		assert message["message"].rstrip ("\n").endswith (" the end")
+		assert "truncated" not in message
+
+	def test_a_character_that_does_not_fit_is_left_out (self, client, log_json):
+		cerver_log_traceback (ValueError ("ñ" * LOG_TRACEBACK_SIZE + "xy"), "a" + "ñ" * LOG_MESSAGE_SIZE)
+
+		message, = log_json ()
+
+		assert "\ufffd" not in message["message"]
+		assert message["message"].rstrip ("\n").endswith ("ñxy")
+
+	def test_an_exception_that_can_not_be_read_is_still_logged (self, client, log_json):
+		class Unreadable (Exception):
+
+			@property
+			def __cause__ (self):
+				raise RuntimeError ("the cause")
+
+		cerver_log_traceback (Unreadable ("alone"))
+
+		message, = log_json ()
+
+		assert "Unreadable" in message["message"]
+
+	def test_an_exception_whose_type_can_not_be_read_is_still_logged (self, client, log_json):
+		class Unreadable (type):
+
+			def __getattribute__ (self, name):
+				raise RuntimeError (name)
+
+		class Hidden (Exception, metaclass=Unreadable):
+			pass
+
+		cerver_log_traceback (Hidden ("alone"), "The report failed:")
+
+		message, = log_json ()
+
+		assert message["message"].startswith ("The report failed:\n")
+
+	def test_the_bytes_that_are_not_utf_8_are_not_lost (self, client, log_json):
+		cerver_log_traceback (ValueError ("alone"), "año".encode ("latin-1"))
+
+		message, = log_json ()
+
+		assert message["message"].startswith ("a\\xf1o\n")
+
+	def test_no_character_of_control_is_written (self, client, log_json):
+		cerver_log_traceback (ValueError ("a\x1b[31m\x7f\x9b2Jb"), "one\r\x85two")
+
+		message, = log_json ()
+
+		assert message["message"].startswith ("one  two\n")
+		assert message["message"].rstrip ("\n").endswith ("ValueError: a [31m  2Jb")
+
 class TestStatics:
 	def test_the_cache_control_was_set_and_the_one_that_does_not_fit_was_not (self, client):
 		assert (created["cache"], created["long"]) == (0, 1)

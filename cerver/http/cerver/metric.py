@@ -1,7 +1,10 @@
 """The metrics of the application: counters, gauges and histograms that the cerver serves with its own ones (since
 cerver 2.0.4).
 
-A series is created before cerver_start (), and the cerver releases it. Its value changes from any thread.
+A series is created before cerver_start (), and its value changes from any thread. The cerver releases it: a thread of the
+application that changes one, or that reads them with http_cerver_metrics (), has to end before cerver_teardown ().
+cerver_run () calls it by itself: a function in cerver_releases gets the cerver before it is released, and can end the
+thread there.
 """
 
 from ctypes import POINTER, c_char_p, c_double, c_uint, c_void_p

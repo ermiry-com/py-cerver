@@ -3,6 +3,14 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.20 (from 1.1.19)
+
+- **`cerver_log_traceback ()` writes a control character as a space,** but for the tab and the end of a line, and the
+  bytes of a message that are not UTF-8 like `\xf1`. Without an exception it writes only the message, not
+  `NoneType: None`.
+- **The example `basics/observability.py` answers its metrics in `/api/cerver/metrics`,** with the header `X-Api-Key`
+  and in the format of Prometheus, not in `/api/metrics` inside a JSON.
+
 ## 1.1.19 (from 1.1.18)
 
 1.1.19 takes the same cervers as 1.1.18, from 2.0.4. Its compiled packages bring cerver 2.0.5 inside.
