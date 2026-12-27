@@ -45,6 +45,56 @@ jobs:
         if: ${{ matrix.sanitizer != '' }}
         run: ./tests/run.sh asan
 
+  guide:
+    name: PyCerver guide
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Checkout Cerver
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CERVER_REPOSITORY }}
+          ref: ${{ env.CERVER_REF }}
+          path: .cerver
+
+      - name: Move Cerver out of the workspace
+        run: mv .cerver "${RUNNER_TEMP}/cerver"
+
+      - name: Build
+        env:
+          CERVER_DIR: ${{ runner.temp }}/cerver
+        run: |
+          ./tests/build.sh
+          docker build -f guide/Dockerfile -t ermiry/pycerver:guide .
+
+      # the MongoDB of the run is started with the command that the guide gives
+      - name: MongoDB
+        shell: bash
+        run: python3 guide/blocks.py script mongo | bash -e
+
+      - name: Every block of the guide and the tests of its service
+        run: >
+          docker run --rm --network host
+          -e MONGO_URI=mongodb://localhost:27017 -e GUIDE_TESTS_REQUIRE_ALL=1
+          -v "${PWD}:/home/pycerver" ermiry/pycerver:guide
+          pytest -p no:cacheprovider e2e/test_guide.py
+
+      - name: Remove the MongoDB of the run
+        run: docker rm -f notes-mongo
+
+      - name: The image of the guide
+        shell: bash
+        run: python3 guide/blocks.py script image | bash -e
+
+      - name: The deployment of the guide
+        shell: bash
+        run: python3 guide/blocks.py script deploy | bash -e
+
+      - name: The test of the deployment
+        run: ./examples/service/deployment/test.sh
+
   test:
     name: PyCerver tests
     runs-on: ubuntu-latest
