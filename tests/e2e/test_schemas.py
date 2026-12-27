@@ -8,10 +8,14 @@ from openapi_spec_validator import validate
 
 from cerver import cerver_releases
 from cerver import cerver_teardown
+from cerver.callbacks import callback_wrap
+from cerver.http import HTTP_ROUTE_AUTH_TYPE_CUSTOM
 from cerver.http import HTTP_STATUS_BAD_REQUEST
 from cerver.http import HTTP_STATUS_CREATED
 from cerver.http import HTTP_STATUS_NOT_FOUND
 from cerver.http import HTTP_STATUS_OK
+from cerver.http import HTTP_STATUS_UNAUTHORIZED
+from cerver.http import HttpAuthenticationHandler
 from cerver.http import HttpOpenApi
 from cerver.http import HttpResult
 from cerver.http import HttpSchema
@@ -20,11 +24,14 @@ from cerver.http import http_body
 from cerver.http import http_cerver_configuration
 from cerver.http import http_cerver_get
 from cerver.http import http_group
+from cerver.http import http_group_set_auth
+from cerver.http import http_group_set_authentication_handler
 from cerver.http import http_groups
 from cerver.http import http_json
 from cerver.http import http_openapi
 from cerver.http import http_openapi_schema
 from cerver.http import http_query
+from cerver.http import http_request_get_custom_header_string
 from cerver.http import http_request_get_param_value
 from cerver.http import http_response
 from cerver.http import http_response_json_send
@@ -318,6 +325,38 @@ class TestDocument:
 
 	def test_the_document_is_made_once (self, client, document):
 		assert client.get ("/api/openapi.json").json () == document
+
+class TestGroup:
+	def test_the_document_has_the_authentication_of_its_group (self):
+		def authenticate (http_receive, request) -> int:
+			return int (http_request_get_custom_header_string (request, "X-Api-Key") != "key")
+
+		def create_group (port: int) -> int:
+			service = http_cerver_configuration ("group", port=port)
+			http_cerver = http_cerver_get (service)
+
+			api = http_group (http_cerver, "api")
+			http_group_set_auth (api.group, HTTP_ROUTE_AUTH_TYPE_CUSTOM)
+			http_group_set_authentication_handler (api.group, callback_wrap (authenticate, HttpAuthenticationHandler))
+
+			document = HttpOpenApi (http_cerver, "Items", "1.0")
+
+			@api.get ("openapi.json")
+			@document.json
+			def openapi_handler (http_receive, request):
+				return None
+
+			return service
+
+		with HttpTestClient (create_group) as test_client:
+			assert test_client.get ("/api/openapi.json").status == HTTP_STATUS_UNAUTHORIZED
+
+			response = test_client.get ("/api/openapi.json", headers={"X-Api-Key": "key"})
+
+			assert (response.status, response.headers["Content-Type"]) == (HTTP_STATUS_OK, "application/json")
+			assert response.json ()["info"] == {"title": "Items", "version": "1.0"}
+			assert list (response.json ()["paths"]) == ["/api/openapi.json"]
+			validate (response.json ())
 
 class TestRelease:
 	def test_the_groups_of_a_cerver_are_forgotten_when_it_is_released (self):
