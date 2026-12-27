@@ -249,8 +249,9 @@ What to expect when you move a service:
   you. The limit of a body is yours in the three: set it.
 - **A validation error is the status that you choose.** FastAPI answers 422 with its own body;
   here the handler raises what its clients expect.
-- **The body is parsed when you ask for it,** whatever its `Content-Type` says. Flask and FastAPI
-  want `application/json`.
+- **The body is parsed when you ask for it,** whatever its `Content-Type` says, but for
+  `multipart/form-data`: its route has to ask for it, or the answer is 415. Flask and FastAPI want
+  `application/json`.
 - **A handler blocks its thread, and that is fine.** Blocking calls like the ones of `pymongo` are
   the normal way; the size of the pool (`n_threads`) is how many requests are answered at once.
 - **The process is the server.** There is no `gunicorn` or `uvicorn` in front: the container runs
