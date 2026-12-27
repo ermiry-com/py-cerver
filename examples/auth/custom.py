@@ -33,9 +33,15 @@ REJECTED = 1
 def authenticate (http_receive, request) -> int:
 	"""Accepts a request with the key of the service, cerver answers 401 to the other ones."""
 	key = http_request_get_custom_header_string (request, API_KEY_HEADER) or ""
-	return AUTHENTICATED if (hmac.compare_digest (key, API_KEY)) else REJECTED
+	return AUTHENTICATED if (hmac.compare_digest (key.encode (), API_KEY.encode ())) else REJECTED
 
 def main () -> int:
+	# the service does not start without its key
+	if (not API_KEY):
+		print ("API_KEY is missing", file=sys.stderr)
+
+		return 1
+
 	cerver_init ()
 
 	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
