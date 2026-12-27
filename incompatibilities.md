@@ -3,6 +3,32 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.19 (from 1.1.18)
+
+1.1.19 takes the same cervers as 1.1.18, from 2.0.4. Its compiled packages bring cerver 2.0.5 inside.
+
+- **libcerver is looked for in a new order:** the path in `CERVER_LIBRARY`, `/usr/local/lib/libcerver.so`, the name
+  `libcerver.so` as the system linker finds it, and at last the library of a compiled package. Before, the third step
+  was tried only when `ctypes.util.find_library ()` found a libcerver, in the cache of `ldconfig` or with a compiler
+  installed; now the name is always given to the linker.
+- **With cerver already installed nothing changes:** a library in `CERVER_LIBRARY` or in `/usr/local/lib` is still the
+  one that is used, also with a compiled package, and one that is older than the package needs is still a
+  `CerverLibraryError`. The library of the package is used only when there is no other.
+- **A library in `LD_LIBRARY_PATH` is always found now,** also in a system where `find_library ()` found none. If it
+  is an old one, `import cerver` raises `CerverLibraryError` with the path of its file.
+- **With a compiled package, a library that can not be loaded is an error when no other is found before the one of
+  the package:** a `CERVER_LIBRARY` that does not exist, or a `/usr/local/lib/libcerver.so` of another architecture,
+  raises `CerverLibraryError` and the library of the package does not take its place. A library that is found after
+  the one that failed is used, as before. Without a compiled package this does not change.
+- **A library that only the system linker finds and that can not be loaded is not an error:** the linker does not say
+  if it did not find it or if it could not load it, so the next library is used, also the one of a compiled package.
+- **The cerver of the compiled packages is built without `ZLIB=1`:** the responses are not compressed with gzip,
+  `http_endpoint_set_compression ()` is accepted and it does nothing, and `http_compression_available ()` returns
+  `False`. A service that needs them needs its own cerver.
+- **The compiled packages need the OpenSSL 3 of the system** (`libssl.so.3`) and glibc 2.34 or newer. Fedora 45 has a
+  newer OpenSSL, and the 3 is in `openssl3-libs`. Alpine has no compiled package.
+- **New:** `CERVER_LIBRARY_LINKER_NAME` and `CERVER_LIBRARY_PACKAGED_PATH` in `cerver.lib`.
+
 ## 1.1.18 (from 1.1.17)
 
 - **The oldest cerver is now the 2.0.4:** with an older one `import cerver` raises `CerverLibraryError`. The 2.0.5 is
