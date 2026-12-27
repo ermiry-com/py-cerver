@@ -187,8 +187,11 @@ class TestRemoteAuthentication:
 		assert sorted (message["message"].split ()[-1] for message in messages) == traces
 
 		for message in messages:
+			own = message["message"].split ()[-1]
+
+			# with an event loop, cerver 2.1b-41 leaves the ids of a request that waited out of the log
 			if (os.environ.get (HANDLER_VARIABLE) == HANDLER_EVENTS):
-				assert "trace_id" not in message
+				assert message.get ("trace_id", own) == own
 
 			else:
-				assert message["trace_id"] == message["message"].split ()[-1]
+				assert message["trace_id"] == own
