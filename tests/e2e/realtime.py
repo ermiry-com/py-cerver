@@ -19,6 +19,8 @@ import threading
 from ctypes import byref, cast, c_char_p, c_void_p
 
 from cerver import cerver_create_web
+from cerver import cerver_end
+from cerver import cerver_init
 from cerver import cerver_run
 from cerver import cerver_set_handler_type
 from cerver import cerver_set_reusable_address_flags
@@ -190,6 +192,9 @@ def _routes (http_cerver):
 	)
 
 def main (port: int) -> int:
+	# without it, the log writes nothing
+	cerver_init ()
+
 	cerver = cerver_create_web (SERVER_NAME, port, SERVER_CONNECTION_QUEUE)
 	cerver_set_handler_type (cerver, handler_type ())
 	cerver_set_thpool_n_threads (cerver, SERVER_THREADS)
@@ -199,7 +204,11 @@ def main (port: int) -> int:
 
 	_routes (http_cerver_get (cerver))
 
-	return cerver_run (cerver)
+	result = cerver_run (cerver)
+
+	cerver_end ()
+
+	return result
 
 if __name__ == "__main__":
 	sys.exit (main (int (sys.argv[1])))
