@@ -906,6 +906,13 @@ class TestMcp:
 				])
 				responses.append (client.wait ()[stream])
 
+			# an Origin that is repeated is not one of the list, also when both are
+			stream = client.request ("POST", "/api/mcp", body, [
+				("content-type", "application/json"), ("origin", "https://app.example.com"), ("origin", "https://app.example.com"),
+				("mcp-protocol-version", MCP_VERSION), ("mcp-method", "tools/call"), ("mcp-name", "name")
+			])
+			repeated = client.wait ()[stream]
+
 			# a group that reads its bodies by pieces gives the whole one to the server
 			stream = client.request ("POST", "/pieces/mcp", body, [
 				("content-type", "application/json"),
@@ -919,7 +926,7 @@ class TestMcp:
 		assert (pieces.status, json.loads (pieces.body)["result"]["structuredContent"]) == (STATUS_OK, {"name": "ana"})
 		assert (called.status, json.loads (called.body)["result"]["structuredContent"]) == (STATUS_OK, {"name": "ana"})
 		assert (mismatch.status, json.loads (mismatch.body)["error"]["code"]) == (b"400", -32020)
-		assert foreign.status == b"403"
+		assert (foreign.status, repeated.status) == (b"403", b"403")
 
 	def test_a_body_that_never_fits_is_rejected_before_the_authentication (self):
 		asked = []
@@ -947,10 +954,15 @@ class TestMcp:
 				stream = client.request ("POST", "/api/few", b"x" * size, [("content-type", "application/json")])
 				statuses.append (client.wait ()[stream].status)
 
+			# without a content-length, the limit is the one of the bytes that arrive
+			for size in (33, 32):
+				stream = client.upload ("/api/few", b"x" * size, [("x-end", "1")])
+				statuses.append (client.wait ()[stream].status)
+
 			client.close ()
 
-		assert statuses == [b"413", b"401"]
-		assert len (asked) == 1
+		assert statuses == [b"413", b"401"] * 2
+		assert len (asked) == 2
 
 class TestStreamOutput:
 
