@@ -173,11 +173,13 @@ def test_every_script_of_the_guide_is_run_by_a_workflow ():
 
 	assert found == set (SCRIPTS)
 
+	# from a file: through a pipe, a command of a script that reads its input would take the rest of it
 	for name in ("mongo", "image", "deploy"):
-		assert f"shell: bash\n        run: python3 guide/blocks.py script {name} |" in workflows, name
+		assert f'python3 guide/blocks.py script {name} > "${{RUNNER_TEMP}}/{name}.sh" && bash -e "${{RUNNER_TEMP}}/{name}.sh"' in workflows, name
 
-	assert "shell: bash\n        run: python3 guide/blocks.py script ${{ matrix.script }} |" in workflows
+	assert 'python3 guide/blocks.py script ${{ matrix.script }} > "${RUNNER_TEMP}/guide.sh"' in workflows
 	assert "script: ['install', 'sources']" in workflows
+	assert not [line for line in workflows.split ("\n") if (("blocks.py script" in line) and (" | " in line))]
 
 def test_the_guide_installs_this_version ():
 	"""The package and the repository of the first chapter are the ones of the version that has this guide."""

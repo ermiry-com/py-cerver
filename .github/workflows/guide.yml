@@ -17,7 +17,7 @@ jobs:
       fail-fast: false
       matrix:
         script: ['install', 'sources']
-    # bash with pipefail: without the steps of the guide, the container would run nothing and end well
+    # the steps go in a file: through a pipe, a command that reads its input would take the rest of them
     steps:
       # the commit that the release was made of, not what the branch has now
       - name: Checkout
@@ -27,4 +27,6 @@ jobs:
 
       - name: The steps of the guide in a clean container
         shell: bash
-        run: python3 guide/blocks.py script ${{ matrix.script }} | docker run --rm -i python:3.14-slim bash -e
+        run: |
+          python3 guide/blocks.py script ${{ matrix.script }} > "${RUNNER_TEMP}/guide.sh"
+          docker run --rm -v "${RUNNER_TEMP}/guide.sh:/guide.sh:ro" -w /root python:3.14-slim bash -e /guide.sh
