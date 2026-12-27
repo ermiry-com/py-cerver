@@ -43,4 +43,4 @@ version = { attr = "cerver.version.PYCERVER_VERSION" }
 include = ["cerver", "cerver.*"]
 
 [tool.setuptools.package-data]
-cerver = ["py.typed"]
+cerver = ["py.typed", "bundled/*"]
