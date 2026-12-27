@@ -5,6 +5,7 @@ The body is strict: a text is not a number, a bool is not an integer, and null i
 values of a query are converted, because there everything is a text.
 """
 
+import copy
 import functools
 import inspect
 import json
@@ -159,6 +160,7 @@ class HttpSchemaField:
 		description: What the field is, for the documentation.
 		pattern: The regular expression that a whole text matches.
 		expression: The pattern, compiled.
+		items: The HttpSchemaField with the limits of each item of a list.
 	"""
 
 	def __init__ (
@@ -166,8 +168,15 @@ class HttpSchemaField:
 		min_len: int | None = None, max_len: int | None = None,
 		minimum: Any = None, maximum: Any = None,
 		min_items: int | None = None, max_items: int | None = None,
-		description: str | None = None, pattern: str | None = None
+		description: str | None = None, pattern: str | None = None,
+		items: "HttpSchemaField | None" = None
 	):
+		if ((items is not None) and (not isinstance (items, HttpSchemaField))):
+			raise TypeError ("The limits of the items are the ones of another field ()")
+
+		if ((items is not None) and (not items.is_required ())):
+			raise TypeError ("An item of a list does not have a default, it is always given")
+
 		self.name = None
 		self.type = None
 		self.default = default
@@ -180,6 +189,7 @@ class HttpSchemaField:
 		self.description = description
 		self.pattern = pattern
 		self.expression = re.compile (pattern, re.ASCII) if (pattern is not None) else None
+		self.items = items
 
 	def is_required (self) -> bool:
 		"""Returns if a request must have the field."""
@@ -194,14 +204,15 @@ def field (
 	min_len: int | None = None, max_len: int | None = None,
 	minimum: Any = None, maximum: Any = None,
 	min_items: int | None = None, max_items: int | None = None,
-	description: str | None = None, pattern: str | None = None
+	description: str | None = None, pattern: str | None = None,
+	items: HttpSchemaField | None = None
 ) -> Any:
 	"""Returns the limits of a field of a schema.
 
 	Example:
 		class ItemInput (HttpSchema):
 			name: str = field (min_len=1, max_len=120)
-			tags: list [str] = field (default=list, max_items=20)
+			tags: list [str] = field (default=list, max_items=20, items=field (min_len=1, max_len=40))
 
 	Args:
 		default: The value of a missing field, or a function that returns it like list; without it the field is required.
@@ -216,15 +227,19 @@ def field (
 			ASCII, like in the document of the service, and the length of the text is checked first. It goes to the
 			document as it is, between "^(?:" and ")$": write it with what Python and JavaScript share, without the
 			groups with a name of Python, "\\Z" nor flags inside it.
+		items: The limits of each item of a list, another field () without a default. The path of the error of an item has
+			its place, like "tags.3". The items of a list of lists have their own items. The ones of a query are not
+			trimmed: in "a, b" the second one starts with a space.
 
 	Returns:
 		The HttpSchemaField.
 
 	Raises:
 		re.error: If the pattern is not a regular expression.
+		TypeError: If the items are not a field () or have a default.
 		ValueError: If the pattern asks for the classes of Unicode, with "(?u)".
 	"""
-	return HttpSchemaField (default, min_len, max_len, minimum, maximum, min_items, max_items, description, pattern)
+	return HttpSchemaField (default, min_len, max_len, minimum, maximum, min_items, max_items, description, pattern, items)
 
 class HttpSchemaError (ValueError):
 	"""The data does not match its schema.
@@ -344,7 +359,7 @@ def http_schema_annotations (schema: type) -> dict:
 
 	return result
 
-def http_schema_limits_check (value: HttpSchemaField) -> None:
+def http_schema_limits_check (value: HttpSchemaField, name: str) -> None:
 	"""Checks that the limits of a field are of its type, so they fail when the schema is created."""
 	kind = value.type.kind
 
@@ -359,7 +374,32 @@ def http_schema_limits_check (value: HttpSchemaField) -> None:
 
 	for values, kinds in limits:
 		if ((kind not in kinds) and any (limit is not None for limit in values)):
-			raise TypeError (f"The field {value.name} has a limit that its type does not have")
+			raise TypeError (f"A limit is not of the type of {name}")
+
+def http_schema_field_create (value: HttpSchemaField, name: str, value_type: HttpSchemaType, label: str) -> HttpSchemaField:
+	"""Returns a field with its name and its type, and the one of its items, once their limits are checked.
+
+	It is a copy: the same field () can be the one of another schema, or of the items of another field.
+
+	Args:
+		value: The HttpSchemaField that the schema has.
+		name: The name of the field.
+		value_type: Its HttpSchemaType.
+		label: What the field is, for the errors.
+	"""
+	result = copy.copy (value)
+	result.name = name
+	result.type = value_type
+
+	http_schema_limits_check (result, label)
+
+	if (result.items is not None):
+		if (value_type.kind != HTTP_SCHEMA_ARRAY):
+			raise TypeError (f"The limits of the items of {label} are not of a list")
+
+		result.items = http_schema_field_create (result.items, name, value_type.item, f"the items of {label}")
+
+	return result
 
 class HttpSchema:
 	"""The data of a route: the fields are the annotations of the class.
@@ -398,10 +438,7 @@ class HttpSchema:
 			if (isinstance (value.default, MUTABLE_TYPES) or isinstance (value.default, HttpSchema)):
 				raise TypeError (f"Every request would share the default of the field {name}, give a function like list")
 
-			value.name = name
-			value.type = http_schema_type (annotation, name)
-
-			http_schema_limits_check (value)
+			value = http_schema_field_create (value, name, http_schema_type (annotation, name), f"the field {name}")
 
 			# the instances have their own values
 			if (name in cls.__dict__):
@@ -690,14 +727,17 @@ def http_schema_array (
 	):
 		before = errors.count
 
-		# the limits of the field are the ones of the list, not of its items
+		# the limits of the field are the ones of the list, its items have their own ones
+		limits = value.items if (limited) else None
+
 		items = []
 		for index, item in enumerate (data):
 			if (errors.is_full ()):
 				break
 
 			items.append (http_schema_value (
-				item, value, value_type.item, errors, http_schema_path (path, index), depth, strict, convert, False
+				item, limits or value, value_type.item, errors, http_schema_path (path, index), depth, strict, convert,
+				limits is not None
 			))
 
 		if (errors.count == before):

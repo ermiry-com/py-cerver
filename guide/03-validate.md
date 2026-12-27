@@ -19,7 +19,7 @@ Stop the service of the last chapter with Ctrl+C, and replace `app.py`:
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
-from cerver.http import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_CREATED, HTTP_STATUS_NOT_FOUND
+from cerver.http import HTTP_STATUS_CREATED, HTTP_STATUS_NOT_FOUND
 from cerver.http import HttpError, HttpResult, HttpSchema, field
 from cerver.http import http_body, http_json, http_openapi, http_query, http_response
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group, http_handler
@@ -36,7 +36,7 @@ BODY_MAXIMUM = 1 << 16
 class NoteInput (HttpSchema):
 	"""What a client sends to create a note."""
 	title: str = field (min_len=1, max_len=TITLE_MAXIMUM)
-	tags: list [str] = field (default=list, max_items=TAGS_MAXIMUM)
+	tags: list [str] = field (default=list, max_items=TAGS_MAXIMUM, items=field (min_len=1, max_len=TAG_MAXIMUM))
 
 class NotesQuery (HttpSchema):
 	limit: int = field (default=20, minimum=1, maximum=100)
@@ -51,16 +51,6 @@ class Notes (HttpSchema):
 	count: int
 
 notes = []
-
-def tags_check (tags: list) -> None:
-	# the limits of a list are the ones of the list: each item is checked here
-	errors = {
-		f"tags.{index}": f"Field tags.{index} must be between 1 and {TAG_MAXIMUM} characters long."
-		for index, tag in enumerate (tags) if (not (1 <= len (tag) <= TAG_MAXIMUM))
-	}
-
-	if (errors):
-		raise HttpError (HTTP_STATUS_BAD_REQUEST, {"errors": errors})
 
 @http_json
 def not_found (http_receive, request):
@@ -91,8 +81,6 @@ def register (http_cerver: int) -> None:
 	@http_response (Note, status=HTTP_STATUS_CREATED)
 	def note_create (http_receive, request, body: NoteInput):
 		"""Creates a note."""
-		tags_check (body.tags)
-
 		note = Note (id=len (notes) + 1, title=body.title, tags=body.tags)
 		notes.append (note)
 
@@ -161,9 +149,10 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/notes -d '{"t
   everything arrives as text, so `limit=5` becomes a number and `tags=a,b` a list.
 - **`strict=True` rejects the fields that the schema does not have.** Without it they are ignored,
   and a client that misspells `tilte` never learns it.
-- **The limits of a list are the ones of the list.** `max_items` says how many items it has, and
-  nothing limits the length of each one: a `list [str]` takes sixteen tags of a megabyte.
-  `tags_check ()` above is what limits a tag. Check the items of every list that a client sends.
+- **A list has its limits and the ones of its items.** `max_items` says how many items it has, and
+  `items`, another `field ()`, the limits of each one. Without it a `list [str]` takes sixteen tags
+  of a megabyte: give it to every list that a client sends. The error of an item has its place, like
+  `tags.3`.
 - **The decorators go below `@http_json`,** that answers their errors, and the handler gets `body`
   and `query` as arguments.
 - **A handler can return a schema,** a list of them, or an `HttpResult` with one. A dict with
@@ -207,7 +196,11 @@ curl -s http://localhost:8080/api/openapi.json | jq -c '.paths["/api/notes"].pos
 ["201","400"]
 ```
 
-It shows every route of the service: add it only where that is wanted, or protect it.
+It shows every route of the service: add it only where that is wanted, or protect it. To give it the
+authentication of a group, add it to that group with `HttpOpenApi`. The complete service adds it in
+the same way to its public group, without a token, and only when its settings ask for it. A service
+with the admin routes of [the chapter 7](07-measure.md) also needs it in a group: with
+`http_openapi ()` they would be under the route of the document.
 
 ## Without a schema
 

@@ -96,6 +96,12 @@ def service_create () -> int:
 	return service
 
 def main () -> int:
+	# the service does not start without its key
+	if (not API_KEY):
+		print ("API_KEY is missing", file=sys.stderr)
+
+		return 1
+
 	cerver_log_set_format (LOG_FORMAT_JSON)
 
 	cerver_init ()

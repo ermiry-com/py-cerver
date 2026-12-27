@@ -123,6 +123,15 @@ def test_the_metrics_of_an_example_with_its_key (example, path, series):
 	finally:
 		assert stop (process) == 0, output (process)
 
+@pytest.mark.parametrize ("example", ["auth/custom.py", "basics/observability.py"])
+def test_an_example_does_not_start_with_an_empty_key (example):
+	result = subprocess.run (
+		[sys.executable, str (EXAMPLES / example)], cwd=PACKAGE_ROOT,
+		env=dict (os.environ, PORT=str (EXAMPLE_PORT), API_KEY=""), capture_output=True, text=True, errors="replace", timeout=READY_SECONDS
+	)
+
+	assert (result.returncode, result.stderr) == (1, "API_KEY is missing\n")
+
 def test_tokens_login_and_profile ():
 	process = start ([sys.executable, "-u", str (EXAMPLES / "auth" / "tokens.py")], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
 

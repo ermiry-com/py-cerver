@@ -23,6 +23,8 @@ from cerver.http import http_cerver_metrics, http_cerver_routes_compile, http_ce
 from cerver.http import http_cerver_set_uploads_path, http_cerver_generate_uploads_path
 from cerver.http import http_create_route, http_create_child_route, REQUEST_METHOD_GET
 from cerver.http import http_handler, HttpGroup, http_group
+from cerver.http import HttpOpenApi
+from cerver.http import http_openapi
 
 pytestmark = [pytest.mark.integration]
 
@@ -140,6 +142,24 @@ class TestRoutes:
 		api.options ("probe") (_handler)
 
 		assert {("GET", "/api/items"), ("HEAD", "/api/items/probe"), ("OPTIONS", "/api/items/probe")} <= _endpoints (http_cerver)
+
+	def test_the_admin_routes_are_under_the_route_of_the_document (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+		http_cerver_enable_admin_routes (http_cerver, True)
+
+		http_group (http_cerver, "api").get ("items") (_handler)
+		http_openapi (http_cerver, "api/openapi.json", title="Items", version="1.0")
+
+		assert {("GET", "/api/openapi.json"), ("GET", "/api/openapi.json/cerver/metrics")} <= _endpoints (http_cerver)
+
+	def test_the_document_of_a_group_does_not_move_the_admin_routes (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+		http_cerver_enable_admin_routes (http_cerver, True)
+
+		document = HttpOpenApi (http_cerver, "Items", "1.0")
+		http_group (http_cerver, "api").get ("openapi.json") (document.json (document.handle))
+
+		assert {("GET", "/api/openapi.json"), ("GET", "/api/cerver/metrics")} <= _endpoints (http_cerver)
 
 	def test_group_class_root (self, cerver):
 		api = HttpGroup.create (http_cerver_get (cerver), "api/root")
