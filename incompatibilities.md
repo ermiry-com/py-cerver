@@ -3,6 +3,29 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-32 (from 1.2b-31)
+
+1.2b-32 needs cerver 2.1b-41 (its list is in the `incompatibilities.md` of cerver, «2.1b-41»): with an older one,
+`import cerver` raises `CerverLibraryError`. Its compiled packages bring cerver 2.1b-41 inside.
+
+- **A `Range` of a file is answered with a 206,** or with a 416 when the file does not have those bytes, in the static
+  paths and in `http_response_send_file ()` with a 200. It was a 200 with the whole file, that is still the answer to
+  several ranges or to an `If-Range` of another version.
+- **The entity tag of every file changes once, and it is a strong one,** or a weak one for a file that was modified in the
+  last two seconds. The same file has another one in each replica of a service, so a client that goes to another
+  replica gets the whole file again.
+- **A request of HTTP/2 is authenticated before its body is received,** like in HTTP/1.1. An authentication handler that
+  reads the body needs `authentication_with_body`. With `http_limiter_set_max_concurrent ()`, it takes its place then.
+- **`http_cerver_is_ready ()` returns `False` for a cerver that has not started.** It returned `True`.
+- **The exceptions of the methods of a WebSocket and of its `on_upgrade` go to the log of cerver;** they were printed. The
+  log writes nothing without `cerver_init ()`.
+- **The exceptions that `http_json` logs go through `cerver_log_traceback ()`,** with the same text as before.
+- **New:** the metrics of the application (`http_metric_counter ()`, `http_metric_gauge ()`, `http_metric_histogram ()`
+  and their `http_cerver_metric_*`, with `http_metric_add ()`, `http_metric_set ()` and `http_metric_observe ()`), the
+  trace of a request (`http_cerver_set_trace_context ()`, `http_request_get_trace_id ()`), the log in JSON
+  (`cerver_log_set_format ()`), `cerver_log_traceback ()`, and `http_static_path_set_cache_control ()` and
+  `http_static_path_set_precompressed ()`.
+
 ## 1.2b-31 (from 1.2b-30)
 
 1.2b-31 takes the same cervers as 1.2b-30, from 2.1b-40. Its compiled packages bring cerver 2.1b-40 inside.

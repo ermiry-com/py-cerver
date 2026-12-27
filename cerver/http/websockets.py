@@ -13,7 +13,6 @@ A connection is an int (its pointer) that is only valid inside its methods: to u
 (a send from another thread, a timer) keep it with web_socket_keep (), that takes a reference.
 """
 
-import traceback
 
 from contextlib import contextmanager
 from ctypes import CFUNCTYPE, POINTER, Structure
@@ -24,6 +23,7 @@ from typing import Any, Callable, Iterator, TypeAlias
 from ..callbacks import callback_failures, callback_release, callback_truth, callback_wrap
 from ..lib import lib_function, libc_free
 from ..types.string import StringPointer, string_text
+from ..utils.log import cerver_log_traceback
 
 __all__ = [
 	"HTTP_WEB_SOCKET_OPCODE_CONTINUATION", "HTTP_WEB_SOCKET_OPCODE_TEXT", "HTTP_WEB_SOCKET_OPCODE_BINARY",
@@ -893,7 +893,7 @@ def _payload (data: Any) -> bytes:
 def _guarded (method: Callable) -> Callable:
 	"""Returns a method of a connection whose exceptions never cross into cerver.
 
-	Its traceback is printed and the connection is closed with 1011: ctypes only prints an exception
+	Its traceback goes to the log and the connection is closed with 1011: ctypes only prints an exception
 	of a callback and goes on, so the connection stayed open after a method that failed.
 	"""
 	def guarded (web_socket: Any, *args: Any) -> None:
@@ -901,7 +901,7 @@ def _guarded (method: Callable) -> Callable:
 			method (web_socket, *args)
 
 		except Exception:
-			traceback.print_exc ()
+			cerver_log_traceback (message="A method of a WebSocket failed:")
 			http_web_socket_close (web_socket, HTTP_WEB_SOCKET_CLOSE_CODE_INTERNAL_ERROR, None)
 
 	return guarded
@@ -917,7 +917,7 @@ def _guarded_upgrade (on_upgrade: Callable) -> Callable:
 			accepted = callback_truth (on_upgrade (http_receive, request, upgrade))
 
 		except Exception:
-			traceback.print_exc ()
+			cerver_log_traceback (message="The on_upgrade of a WebSocket failed:")
 			upgrade.contents.status = _UPGRADE_FAILED_STATUS
 
 		return accepted
@@ -941,7 +941,7 @@ def web_socket_handlers (
 	called as they are.
 
 	An exception of a method closes its connection with 1011, one of on_upgrade () rejects the
-	upgrade with 500; its traceback is printed.
+	upgrade with 500; its traceback goes to the log.
 	"""
 	handlers = HttpWebSocketHandlers ()
 

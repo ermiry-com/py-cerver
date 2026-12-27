@@ -4,7 +4,7 @@ like an API key, and the admin routes of the cerver behind the same key with the
 	python3 examples/auth/custom.py
 	curl http://localhost:8080/api/reports -H "X-Api-Key: example-key"
 	curl -i http://localhost:8080/api/reports                       # 401
-	curl http://localhost:8080/cerver/metrics -H "X-Api-Key: example-key"
+	curl http://localhost:8080/api/reports/cerver/metrics -H "X-Api-Key: example-key"
 """
 
 import hmac
@@ -34,9 +34,15 @@ REJECTED = 1
 def authenticate (http_receive, request) -> int:
 	"""Accepts a request with the key of the service, cerver answers 401 to the other ones."""
 	key = http_request_get_custom_header_string (request, API_KEY_HEADER) or ""
-	return AUTHENTICATED if (hmac.compare_digest (key, API_KEY)) else REJECTED
+	return AUTHENTICATED if (hmac.compare_digest (key.encode (), API_KEY.encode ())) else REJECTED
 
 def main () -> int:
+	# an empty key would accept every request
+	if (not API_KEY):
+		print ("API_KEY is missing", file=sys.stderr)
+
+		return 1
+
 	cerver_init ()
 
 	service = http_cerver_configuration (

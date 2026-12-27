@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2b-32 | 2.1b-41 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-31 | 2.1b-40 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-30 | 2.1b-40 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-29 | 2.1b-40 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -53,7 +54,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-31.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-32.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -63,7 +64,7 @@ pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-31.ta
 The releases have compiled packages for Linux `x86_64` and `aarch64` (glibc 2.34 or newer) with their `libcerver.so` inside, so cerver does not need to be compiled. The name of the file has the version without its dash:
 
 ``` bash
-pip install pycerver-1.2b31-py3-none-manylinux_2_34_x86_64.whl
+pip install pycerver-1.2b32-py3-none-manylinux_2_34_x86_64.whl
 ```
 
 - The cerver inside is the one in `cerver/bundled/version.txt`, with its `NOTICE` and its licenses next to it
@@ -147,7 +148,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 | Folder | What they show |
 |---|---|
-| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files and the version |
+| `basics` | The smallest service, its configuration from the environment (address, threads, limits, timeouts and policies), settings that are checked when it starts, static files, the version, and the metrics, the trace & the log in JSON of a service |
 | `routing` | Groups, subgroups, typed and catch all params, the answers without a route and the routes tree |
 | `requests` | Query, JSON body, headers, typed validators, schemas with their OpenAPI document, calls to other services, the real IP behind proxies with request ids, the methods of the parser (QUERY, WebDAV) with its lenient flags, the bodies that are read by pieces, and the clients that leave with the timeouts in milliseconds |
 | `responses` | JSON and prebuilt error responses, custom headers, files, streams, redirects, entity tags and gzip, handlers that return their data, and downloads of CSVs and ZIPs |
@@ -165,7 +166,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
-handler is created.
+handler is created; a decorator between them needs `functools.wraps`, that keeps the mark of the signature.
 
 **An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
 it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects

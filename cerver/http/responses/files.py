@@ -26,6 +26,9 @@ http_response_send_file = lib_function (
 	"http_response_send_file", [c_void_p, HttpStatus, c_char_p], c_uint8,
 	"""Sends a file with its content type, with sendfile ().
 
+	With HTTP_STATUS_OK, a GET that asks for a Range gets a 206 with those bytes, or a 416 when the file does not have
+	them. Several ranges, or an If-Range of another version, get the whole file.
+
 	Args:
 		http_receive: The HttpReceive of the request.
 		status: An HTTP_STATUS_* value.

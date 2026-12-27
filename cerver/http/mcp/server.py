@@ -437,7 +437,8 @@ class HttpMcp:
 			origins: The hosts of the pages that can call, as a browser sends them: in lower case and without the port 443. A request without an Origin is not from a page and enters.
 			**settings: The settings of the three endpoints. They have a max_body_size of their own when it is not given,
 				the bytes that body_max characters can have: a bigger body is answered 413 before the authentication. It
-				replaces the one of the group and of the cerver, also a smaller one: with max_body_size=None they have theirs.
+				replaces the one of the group and of the cerver, also a smaller one: with max_body_size=None they have theirs,
+				and with 0 the one of the cerver, not the one of the group.
 				The body of a request is read whole, also in a group that reads its bodies by pieces.
 
 		Raises:
