@@ -3,6 +3,18 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.23 (from 1.1.22)
+
+- **A schema has its own copy of each `field ()`.** To change the object that `field ()` returned after the class was
+  created does not change the schema; the one of the schema is in its `http_fields`.
+- **The text of the `TypeError` of a limit that is not of the type of its field is another one,** and it says if the
+  limit is of the field or of its items.
+- **The examples `auth/custom.py` and `basics/observability.py` do not start with an empty `API_KEY`.** Without the
+  variable they still use `example-key`.
+
+- **New:** the `items` of `field ()`, the limits of each item of a list. The limits of a date are checked and are not
+  in the OpenAPI document, like the ones of a field that is a date.
+
 ## 1.1.20 (from 1.1.19)
 
 - **`cerver_log_traceback ()` writes a control character as a space,** but for the tab and the end of a line, and the
