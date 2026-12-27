@@ -1,19 +1,17 @@
 ## General
-- Released pycerver 1.1.20, for cerver 2.0.4 or newer: the log of an exception & the example of the metrics of a service
-
-## Library
-- Writing the control characters of cerver_log_traceback as spaces: in the log in JSON they took the end of the message
-- cerver_log_traceback never cuts a character in half, & it shows the bytes of a message that are not UTF-8
-- An exception whose traceback can not be read is still written by cerver_log_traceback, with the name of its type if it has one
+- Released pycerver 1.1.21, for cerver 2.0.4 or newer: a guide in the order that a service is built, & a complete service
 
 ## Docs
-- A thread that changes or reads the metrics of a cerver ends before cerver_teardown, & how to end it with cerver_run
-- Added where the admin routes are, that cerver_log_set_format goes before cerver_start & functools.wraps in a signature
+- Added a guide in guide/, from the install to the deployment & the metrics, with every block of its code run by the workflows
+- Added the chapter of what changes for who comes from FastAPI or Flask, with the same service in the three
+- Added the guide & the complete service to the README
 
 ## Examples
-- The metrics of the observability example need a key & have the format of Prometheus
-- Fixed the address of the metrics in the example of the custom authentication
+- The service of the examples has users, organizations with roles & their notes in MongoDB, with its tests & its image
+- It uses the checked settings, the schemas, a limiter, the health listener, requests that run once & the metrics with a key
+- Its deployment has two copies behind nginx, with the same secrets in both of them & a test that stops each one
+- Moved examples/deployment into examples/service/deployment
 
 ## Tests
-- Added the tests of the control characters, the bytes & the exceptions that can not be read in the log
-- Added the tests of the metrics of the examples, with their key & without it
+- Added the e2e tests that run every block of the guide, & the job of the guide in the tests workflow
+- Added a workflow that installs a release like the first chapter of the guide does, after it is published
