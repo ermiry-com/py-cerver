@@ -45,6 +45,7 @@ WEB_EXAMPLES = [
 	("basics/configuration.py", "GET", "/api/status", None, STATUS_OK),
 	("basics/observability.py", "POST", "/api/orders", None, STATUS_OK),
 	("basics/observability.py", "GET", "/api/broken", None, STATUS_OK),
+	("basics/observability.py", "GET", "/api/cerver/metrics", None, STATUS_UNAUTHORIZED),
 	("basics/settings.py", "GET", "/api/settings", None, STATUS_OK),
 	("basics/static.py", "GET", "/index.html", None, STATUS_OK),
 	("basics/version.py", "GET", "/version", None, STATUS_OK),
@@ -68,6 +69,7 @@ WEB_EXAMPLES = [
 	("protection/once.py", "POST", "/api/orders", {"product": "chair"}, STATUS_BAD_REQUEST),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
+	("auth/custom.py", "GET", "/api/reports/cerver/metrics", None, STATUS_UNAUTHORIZED),
 	("auth/signatures.py", "GET", "/api/reports/42/link", None, STATUS_OK),
 	("auth/signatures.py", "GET", "/api/reports/42/file", None, STATUS_FORBIDDEN),
 	("uploads/files.py", "POST", "/api/images", None, STATUS_BAD_REQUEST),
@@ -100,6 +102,27 @@ def test_web_example (example, method, path, body, status):
 		code = stop (process)
 
 	assert code == 0, f"{example} exited {code}:\n{output (process)}"
+
+@pytest.mark.parametrize ("example, path, series", [
+	("auth/custom.py", "/api/reports/cerver/metrics", b"cerver_info"),
+	("basics/observability.py", "/api/cerver/metrics", b"orders_total 0")
+])
+def test_the_metrics_of_an_example_with_its_key (example, path, series):
+	process = start ([sys.executable, "-u", str (EXAMPLES / example)], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
+
+	try:
+		assert wait_listening (process, EXAMPLE_PORT), output (process)
+
+		connection = http.client.HTTPConnection (SERVER_ADDRESS, EXAMPLE_PORT, timeout=REQUEST_SECONDS)
+		connection.request ("GET", path, headers={"X-Api-Key": "example-key"})
+		response = connection.getresponse ()
+		body = response.read ()
+		connection.close ()
+
+		assert (response.status, series in body) == (STATUS_OK, True), output (process)
+
+	finally:
+		assert stop (process) == 0, output (process)
 
 def test_tokens_login_and_profile ():
 	process = start ([sys.executable, "-u", str (EXAMPLES / "auth" / "tokens.py")], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
