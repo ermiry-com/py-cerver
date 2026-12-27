@@ -151,7 +151,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
-handler is created.
+handler is created; a decorator between them needs `functools.wraps`, that keeps the mark of the signature.
 
 **An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
 it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
