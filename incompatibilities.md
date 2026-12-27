@@ -3,6 +3,12 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-33 (from 1.2b-32)
+
+1.2b-33 takes the same cervers as 1.2b-32, from 2.1b-41. The library does not change: only the docstring of
+`http_openapi ()`, that says where the admin routes are, the limits of time of the workflows, and the installation of
+OpenSSL that builds the packages, that is tried again.
+
 ## 1.2b-32 (from 1.2b-31)
 
 1.2b-32 needs cerver 2.1b-41 (its list is in the `incompatibilities.md` of cerver, «2.1b-41»): with an older one,
