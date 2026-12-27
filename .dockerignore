@@ -1,0 +1,4 @@
+# the secrets of the deployment of the example are never part of an image
+examples/service/deployment/keys
+
+**/__pycache__

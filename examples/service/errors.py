@@ -1,29 +1,44 @@
-"""The errors of the service: the responses are created once and sent by every handler."""
+"""The errors of the service: each one has its code, its status and the message that a client gets.
 
-from cerver.http import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_INTERNAL_SERVER_ERROR
-from cerver.http import HttpPrebuiltResponses, http_response_json_send
+The data of a request that is not valid is not one of them: it is answered with 400 and {"errors": {field: message}},
+by the schemas of the routes and by errors_check ().
+"""
 
-SERVICE_ERROR_NONE = 0
+from cerver.http import HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_UNAUTHORIZED, HTTP_STATUS_FORBIDDEN
+from cerver.http import HTTP_STATUS_NOT_FOUND, HTTP_STATUS_CONFLICT, HTTP_STATUS_SERVICE_UNAVAILABLE
+from cerver.http import HttpError
+
 SERVICE_ERROR_BAD_REQUEST = 1
-SERVICE_ERROR_NOT_FOUND = 2
-SERVICE_ERROR_INTERNAL = 3
+SERVICE_ERROR_UNAUTHORIZED = 2
+SERVICE_ERROR_FORBIDDEN = 3
+SERVICE_ERROR_NOT_FOUND = 4
+SERVICE_ERROR_CONFLICT = 5
+SERVICE_ERROR_UNAVAILABLE = 6
 
-responses = HttpPrebuiltResponses ()
+SERVICE_ERRORS = {
+	SERVICE_ERROR_BAD_REQUEST: (HTTP_STATUS_BAD_REQUEST, "Bad request!"),
+	SERVICE_ERROR_UNAUTHORIZED: (HTTP_STATUS_UNAUTHORIZED, "Unauthorized!"),
+	SERVICE_ERROR_FORBIDDEN: (HTTP_STATUS_FORBIDDEN, "Forbidden!"),
+	SERVICE_ERROR_NOT_FOUND: (HTTP_STATUS_NOT_FOUND, "Not found!"),
+	SERVICE_ERROR_CONFLICT: (HTTP_STATUS_CONFLICT, "Conflict!"),
+	SERVICE_ERROR_UNAVAILABLE: (HTTP_STATUS_SERVICE_UNAVAILABLE, "Service unavailable!")
+}
 
-def errors_init () -> None:
-	"""Creates the responses of the errors, before the service starts."""
-	responses.add (SERVICE_ERROR_BAD_REQUEST, HTTP_STATUS_BAD_REQUEST, {"error": "Bad request!"})
-	responses.add (SERVICE_ERROR_NOT_FOUND, HTTP_STATUS_NOT_FOUND, {"error": "Not found!"})
-	responses.add (SERVICE_ERROR_INTERNAL, HTTP_STATUS_INTERNAL_SERVER_ERROR, {"error": "Internal error!"})
+class ServiceError (HttpError):
+	"""An error of the service, raised by a controller at any depth and answered by the handler of its route.
 
-def errors_end () -> None:
-	"""Releases the responses, after the service stopped."""
-	responses.delete ()
+	Attributes:
+		code: A SERVICE_ERROR_* value.
+	"""
 
-def error_send (http_receive, error: int, errors: dict | None = None) -> None:
-	"""Sends an error, with the errors of the fields when there are some."""
+	def __init__ (self, code: int):
+		status, message = SERVICE_ERRORS[code]
+
+		super ().__init__ (status, {"error": message, "code": code})
+
+		self.code = code
+
+def errors_check (errors: dict) -> None:
+	"""Raises the bad request of the fields that a controller rejected, like the schemas of the routes do."""
 	if (errors):
-		http_response_json_send (http_receive, HTTP_STATUS_BAD_REQUEST, {"errors": errors})
-
-	else:
-		responses.send (error, http_receive)
+		raise HttpError (HTTP_STATUS_BAD_REQUEST, {"errors": errors})
