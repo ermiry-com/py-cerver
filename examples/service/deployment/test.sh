@@ -33,12 +33,19 @@ if [ ${found} -ne 1 ]; then
 	exit 1
 fi
 
+# its own subnet: the one of the deployment can be in use, by a deployment that is up in this machine
+SUBNET="${NOTES_TEST_SUBNET:-172.29.0.0/24}"
+
 cat > docker-compose.test.yml << YAML
 services:
   api-1:
     image: ${IMAGE}
+    environment:
+      TRUSTED_PROXY: ${SUBNET}
   api-2:
     image: ${IMAGE}
+    environment:
+      TRUSTED_PROXY: ${SUBNET}
   nginx:
     ports: !reset []
   check:
@@ -49,6 +56,11 @@ services:
     volumes:
       - ./check.py:/check.py:ro
     stop_grace_period: 1s
+networks:
+  default:
+    ipam:
+      config: !override
+        - subnet: ${SUBNET}
 YAML
 
 compose () {
