@@ -143,6 +143,10 @@ curl http://localhost:8080/api/hello/world
 
 Every package has an explicit `__all__`, and the raw bindings keep the names of the C functions. A callback that is passed to a raw binding has to be a `CFUNCTYPE` object (like `HttpHandler (function)`); the helpers (`http_group`, `HttpGroup`, `http_handler`, `cerver_event_on`, `Worker`, ...) take plain Python functions and keep them alive.
 
+## Guide
+
+The [guide](guide/README.md) goes in the order that a service is built: install, the first route, validate, authenticate, test and deploy, and what changes from FastAPI and Flask. Every block of its code is run by the workflows of the repository: the ones that install a release, when a pre-release is published, and the rest in every pull request.
+
 ## Examples
 
 The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and read the port from `PORT`:
@@ -156,14 +160,13 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `auth` | JWTs, a custom authentication, signed links and requests, and the admin routes with their metrics |
 | `uploads` | Multipart uploads, a validated image and the files deleted when the request ends |
 | `middleware` | The middleware of the cerver, of a group and of an endpoint, and CORS |
-| `service` | The layout of a service: configuration from the environment, controllers, routes and an errors table |
+| `service` | A complete service: users, organizations with roles and their notes in MongoDB, with checked settings, schemas, a limiter, a health listener, requests that never run twice and metrics, its tests, its image, and two copies behind nginx |
 | `workers` | A job queue that handles requests in its own thread, the worker manager, and a worker without HTTP with its health check |
 | `protection` | Limits for each client and for the requests at once, a health listener in its own port, and requests that never run twice |
 | `testing` | The tests of the routes of a service |
 | `agents` | An MCP server with two tools and its authentication |
 | `websockets` | A WebSocket echo with permessage-deflate, a subprotocol and pings, a chat with rooms and broadcast, and the WebSocket client of cerver with reconnection |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
-| `deployment` | A compose with nginx in front of the service |
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
