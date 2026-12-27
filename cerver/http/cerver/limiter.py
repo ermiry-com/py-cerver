@@ -68,7 +68,8 @@ http_limiter_set_max_concurrent = lib_function (
 	"""Sets how many requests of all the clients can be handled at the same time.
 
 	The place of a request of HTTP/1.1 is taken before its body, so slow uploads keep their places. The one of a request
-	of HTTP/2 is taken when its body is complete, or with its headers when its handler reads the body by pieces.
+	of HTTP/2 is taken when its body is complete, or with its headers when they are authenticated or when its handler
+	reads the body by pieces.
 	It is free after its response was sent, so the next request of a client that just got its response can still find the
 	limiter full.
 

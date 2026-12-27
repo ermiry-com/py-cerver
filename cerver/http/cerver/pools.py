@@ -144,7 +144,7 @@ http_cerver_is_ready = lib_function (
 		http_cerver: The HttpCerver.
 
 	Returns:
-		False for a cerver that is stopping, or one with a pool that has no place for a request or that has
+		False for a cerver that has not started or that is stopping, or one with a pool that has no place for a request or that has
 		requests that wait for one.
 	"""
 )

@@ -32,7 +32,10 @@ http_etag_from_data = lib_function (
 
 http_etag_from_file = lib_function (
 	"http_etag_from_file", [c_void_p, c_void_p], c_size_t,
-	"""Writes the weak entity tag of a file, from its size and its modification time.
+	"""Writes the entity tag of a file, from its size, its two times in nanoseconds and its inode.
+
+	It is a strong one, or a weak one for a file that was modified in the last two seconds. The same file has another
+	one in each replica of a service: do not compare its text.
 
 	Args:
 		file_status: The struct stat of the file.

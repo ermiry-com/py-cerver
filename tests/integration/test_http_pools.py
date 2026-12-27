@@ -206,6 +206,6 @@ class TestHealth:
 		http_cerver_set_health_route (None, b"/health")
 		http_cerver_set_ready_route (None, b"/ready")
 
-	def test_a_cerver_that_has_not_started_is_ready (self, cerver):
-		assert http_cerver_is_ready (http_cerver_get (cerver))
+	def test_a_cerver_that_has_not_started_is_not_ready (self, cerver):
+		assert not http_cerver_is_ready (http_cerver_get (cerver))
 		assert not http_cerver_is_ready (None)
