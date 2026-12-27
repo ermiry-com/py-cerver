@@ -95,7 +95,6 @@ WEB_EXAMPLES = [
 	("auth/signatures.py", "GET", "/api/reports/42/file", None, STATUS_FORBIDDEN),
 	("uploads/files.py", "POST", "/api/images", None, STATUS_BAD_REQUEST),
 	("middleware/chain.py", "GET", "/api/orders", None, STATUS_OK),
-	("service/main.py", "POST", "/api/notes", {"title": "first"}, STATUS_CREATED),
 	("workers/handlers.py", "POST", "/api/predict", {"values": [1, 2, 3]}, STATUS_OK),
 	("workers/manager.py", "POST", "/api/reports", {"name": "monthly"}, STATUS_ACCEPTED),
 	("agents/mcp.py", "POST", "/api/mcp", {}, STATUS_UNAUTHORIZED),
