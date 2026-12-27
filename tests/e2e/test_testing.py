@@ -106,6 +106,19 @@ class TestRequests:
 			assert response.status == 201
 			assert response.json () == {"files": 2, "values": 1}
 
+	def test_a_json_body_with_another_content_type (self):
+		with HttpTestClient (create_service) as client:
+			response = client.post ("/api/echo", body='{"key": 1}', headers={"Content-Type": "text/plain"})
+
+			assert response.status == 200
+			assert response.json ()["body"] == {"key": 1}
+
+	def test_an_upload_to_a_route_that_does_not_ask_for_it (self):
+		with HttpTestClient (create_service) as client:
+			response = client.upload ("/api/echo", {"file": ("a.txt", b"content")})
+
+			assert response.status == 415
+
 	def test_the_content_type_goes_once (self, monkeypatch):
 		sent = []
 		send = http.client.HTTPConnection.request

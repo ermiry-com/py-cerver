@@ -16,6 +16,7 @@ jobs:
   wheel:
     name: Wheel ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -52,6 +53,7 @@ jobs:
   sdist:
     name: Source package
     runs-on: ubuntu-24.04
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v4
