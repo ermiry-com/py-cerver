@@ -7,11 +7,18 @@ WHEEL="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 PROBES="$(cd "$2" && pwd)"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
+. "$HERE/retry.sh"
+
 if ! command -v python3 > /dev/null 2>&1 || ! python3 -m venv --help > /dev/null 2>&1 || ! python3 -c 'import ensurepip' 2> /dev/null; then
 	if command -v apt-get > /dev/null 2>&1; then
-		apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq python3 python3-venv > /dev/null
+		export DEBIAN_FRONTEND=noninteractive
+		# without the option, an index that was not downloaded is only a warning
+		retry apt-get update -qq -o APT::Update::Error-Mode=any
+		# only the download has a limit: a dpkg that is cut can not go on
+		retry apt-get install -y -qq --download-only python3 python3-venv > /dev/null
+		apt-get install -y -qq python3 python3-venv > /dev/null
 	else
-		dnf install -y -q python3 python3-pip > /dev/null
+		retry dnf install -y -q python3 python3-pip > /dev/null
 	fi
 fi
 
@@ -34,7 +41,7 @@ if ! /tmp/venv/bin/python -c 'import ctypes; ctypes.CDLL ("libssl.so.3")' 2> /de
 	if ! command -v dnf > /dev/null 2>&1; then
 		echo "check: the system has no OpenSSL 3 and this check does not know its package" >&2; exit 1
 	fi
-	dnf install -y -q openssl3-libs > /dev/null
+	retry dnf install -y -q openssl3-libs > /dev/null
 fi
 
 /tmp/venv/bin/python "$HERE/check.py" "$PROBES"
