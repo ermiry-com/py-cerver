@@ -13,13 +13,17 @@ from ..utils.log import LOG_TRACEBACK_SIZE, cerver_log_traceback
 
 from .cerver.receive import HTTP_STAGE_RESPONSE, http_receive_get_stage
 from .content import HTTP_CONTENT_TYPE_JSON
+from .coroutines import HTTP_ASYNC_BUSY_ERROR, HTTP_ASYNC_HANDLED
+from .coroutines import HttpAsyncAbandoned, HttpAsyncPending, HttpAsyncStopped
+from .coroutines import http_async, http_async_discard, http_async_is_awaitable, http_async_is_declared
 from .requests.body import http_request_body_is_streaming
 from .responses.core import http_response_add_content_length_header, http_response_add_content_type_header
 from .responses.core import http_response_create, http_response_delete, http_response_send
 from .responses.core import http_response_fields, http_response_fields_add, http_response_fields_have
 from .routes import HttpHandler
 from .status import HTTP_STATUS_OK, HTTP_STATUS_NO_CONTENT, HTTP_STATUS_RESET_CONTENT
-from .status import HTTP_STATUS_NOT_MODIFIED, HTTP_STATUS_INTERNAL_SERVER_ERROR
+from .status import HTTP_STATUS_NOT_MODIFIED, HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_SERVICE_UNAVAILABLE
+from .cerver.deferred import HTTP_DEFERRED_ABANDON_CLIENT
 
 __all__ = [
 	"HTTP_JSON_RESPONDED", "HTTP_JSON_SERVER_ERROR",
@@ -195,6 +199,12 @@ class HttpJson:
 	A handler that reads its body by pieces leaves the OSError of http_request_body_stream () to cerver, that
 	answers it with a 413, a 408 or a 400, or with nothing when the client left or the cerver stops. Any other
 	OSError of such a handler gets the 500 of cerver, and not the fixed body.
+
+	An async handler works the same: its request waits without a thread of cerver while its coroutine runs in the loop
+	of the process (HttpAsync), and what it returned is encoded and sent in another thread. It is decided by what the
+	handler returns, so any decorator can be between them. When its client left, its time ended or the cerver stops, the
+	coroutine is cancelled and nothing is sent; after gets an HttpAsyncAbandoned as its exception, and on_error too
+	unless it was only the client that left.
 	"""
 
 	def __init__ (
@@ -234,6 +244,10 @@ class HttpJson:
 		if (isinstance (function, HttpHandler)):
 			raise TypeError ("The decorator of the JSON goes below the one of the route")
 
+		# the handler of a function that says that it is async gets pointers that stop working when its request ends
+		is_declared = http_async_is_declared (function)
+
+		# only the function itself: one that awaits another one by its own means, and keeps its name, is not async
 		if ((self.once is not None) and (inspect.iscoroutinefunction (function))):
 			raise TypeError ("A handler that runs once for each Idempotency-Key can not be async")
 
@@ -245,24 +259,79 @@ class HttpJson:
 		def handler (http_receive: int, request: int) -> None:
 			start = time.monotonic ()
 
-			if (self.once is None):
-				response, result, error = self.call (function, http_receive, request)
+			if (self.once is not None):
+				# its handlers are not async: the key is kept around the whole call, in this thread
+				response, result, error = self.once.run (self, function, http_receive, request)
+				self.reply (http_receive, request, response, result, error, start)
+				return
+
+			pending = None
+
+			if (is_declared):
+				pending = HttpAsyncPending (http_receive, request)
+				value, error = self.attempt (function, pending.receive_pointer, pending.request_pointer)
 
 			else:
-				response, result, error = self.once.run (self, function, http_receive, request)
+				value, error = self.attempt (function, http_receive, request)
 
-			if (response):
-				# cerver takes care of a client that is gone, or of a request that is left without a response
-				http_response_send (response, http_receive)
-				http_response_delete (response)
+			if ((error is None) and http_async_is_awaitable (value)):
+				http_async.defer (pending or HttpAsyncPending (http_receive, request), value, self.finish)
 
-			if (self.after is not None):
-				self.guard (self.after, request, result, error, time.monotonic () - start)
+			else:
+				if (pending is not None):
+					pending.end ()
+
+				self.answer (http_receive, request, value, error, start)
+
+		# the decorator of the route does not defer it again
+		setattr (handler, HTTP_ASYNC_HANDLED, True)
 
 		# who adds the route and the schemas of the function know that it has who answers
 		handler.http_json = self
 
 		return handler
+
+	def answer (self, http_receive: int, request: int, value: Any, error: BaseException | None, start: float) -> None:
+		"""Sends the response of what a handler returned or raised, and calls after."""
+		response, result, error = self.respond (http_receive, request, value, error)
+
+		self.reply (http_receive, request, response, result, error, start)
+
+	def reply (
+		self, http_receive: int, request: int, response: int | None, result: HttpResult | None,
+		error: BaseException | None, start: float
+	) -> None:
+		"""Sends a response that was already created, and calls after."""
+		if (response):
+			# cerver takes care of a client that is gone, or of a request that is left without a response
+			http_response_send (response, http_receive)
+			http_response_delete (response)
+
+		if (self.after is not None):
+			self.guard (self.after, request, result, error, time.monotonic () - start)
+
+	def finish (self, pending: HttpAsyncPending, value: Any, error: BaseException | None) -> None:
+		"""Answers the request of an async handler with what its coroutine returned or raised, in a thread of the pool
+		of the loop; the request is completed when it returns."""
+		http_receive, request = pending.http_receive, pending.request
+
+		if (isinstance (error, HttpAsyncAbandoned)):
+			# cerver already answered or cut its client: nothing is sent
+			if (error.reason != HTTP_DEFERRED_ABANDON_CLIENT):
+				self.guard (self.on_error, request, error)
+
+			if (self.after is not None):
+				self.guard (self.after, request, None, error, time.monotonic () - pending.start)
+
+		else:
+			if (isinstance (error, HttpAsyncStopped)):
+				# its client still waits
+				value, error = HttpResult (HTTP_ASYNC_BUSY_ERROR, HTTP_STATUS_SERVICE_UNAVAILABLE), None
+
+			elif (isinstance (error, HttpError) and (not http_json_is_responded (http_receive))):
+				value, error = error.result, None
+
+			self.answer (http_receive, request, value, error, pending.start)
 
 	def call (self, function: Callable, http_receive: int, request: int) -> tuple:
 		"""Calls a handler and creates its response.
@@ -270,7 +339,17 @@ class HttpJson:
 		Returns:
 			The HttpResponse and its HttpResult, both None when the handler already answered or cerver will, and the exception.
 		"""
-		response, result, error = None, None, None
+		value, error = self.attempt (function, http_receive, request)
+
+		return self.respond (http_receive, request, value, error)
+
+	def attempt (self, function: Callable, http_receive: Any, request: Any) -> tuple:
+		"""Calls a handler.
+
+		Returns:
+			What it returned and None, or None and its exception.
+		"""
+		value, error = None, None
 
 		# also a SystemExit: ctypes ignores it, and the request would not have its response
 		try:
@@ -279,14 +358,34 @@ class HttpJson:
 			# what would be kept is not what the handler returns
 			data = value.data if (isinstance (value, HttpResult)) else value
 			if ((self.once is not None) and (inspect.isawaitable (data))):
+				# it will never run
+				http_async_discard (data)
 				raise TypeError ("A handler that runs once for each Idempotency-Key returned what has to be awaited")
-
-			if ((value is not HTTP_JSON_RESPONDED) and (not http_json_is_responded (http_receive))):
-				result = value if (isinstance (value, HttpResult)) else HttpResult (value)
-				response = self.response (result)
 
 		except BaseException as exception:
 			error = exception
+
+		return value, error
+
+	def respond (self, http_receive: int, request: int, value: Any, error: BaseException | None) -> tuple:
+		"""Creates the response of what a handler returned or raised.
+
+		Returns:
+			The HttpResponse and its HttpResult, both None when the handler already answered or cerver will, and the exception.
+		"""
+		response, result = None, None
+
+		if (error is None):
+			try:
+				if ((value is not HTTP_JSON_RESPONDED) and (not http_json_is_responded (http_receive))):
+					result = value if (isinstance (value, HttpResult)) else HttpResult (value)
+					response = self.response (result)
+
+			except BaseException as exception:
+				error = exception
+
+		if (error is not None):
+			exception = error
 			result = None
 
 			self.guard (self.on_error, request, exception)
