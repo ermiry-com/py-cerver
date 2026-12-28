@@ -490,3 +490,114 @@ static PyObject *context_body_copy (Context *self, PyObject *unused) {
 	return PyBytes_FromStringAndSize (view.data ? view.data : "", view.data ? (Py_ssize_t) view.length : 0);
 
 }
+
+static PyObject *context_header (Context *self, PyObject *args) {
+
+	const char *name = NULL;
+	PyObject *missing = Py_None;
+	if (!PyArg_ParseTuple (args, "s|O:header", &name, &missing) || !context_check (self)) return NULL;
+
+	const CerverHttpView view = native.cerver_http_request_header_with_name (self->context, name);
+
+	return view.data ? view_text (view) : Py_NewRef (missing);
+
+}
+
+// the names that cerver keeps for itself: only it says where a response ends
+static const char *native_managed_headers[] = { "Connection", "Content-Length", "Transfer-Encoding" };
+
+#define NATIVE_MANAGED_HEADERS		(sizeof (native_managed_headers) / sizeof (native_managed_headers[0]))
+
+// the rules of cerver: it is told now, and not when the handler already ended
+static bool field_is_valid (const char *name, const char *value) {
+
+	const size_t length = strlen (name);
+
+	bool valid = length && (length <= HTTP_HEADER_NAME_MAX)
+		&& (strspn (
+			name, "!#$%&'*+-.^_`|~0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+		) == length)
+		&& !strpbrk (value, "\r\n");
+
+	for (size_t idx = 0; valid && (idx < NATIVE_MANAGED_HEADERS); idx++) {
+		valid = (strcasecmp (name, native_managed_headers[idx]) != 0);
+	}
+
+	return valid;
+
+}
+
+// returns 1 with an exception when it could not be added
+static int context_add_field (Context *self, const char *name, const char *value, const bool adds) {
+
+	if (!context_check (self)) return 1;
+
+	if (!field_is_valid (name, value)) {
+		(void) PyErr_Format (PyExc_ValueError, "the header %s can not be set with that value", name);
+		return 1;
+	}
+
+	if (!self->headers) member_fill (&self->headers, PyList_New (0));
+
+	PyObject *field = self->headers ? Py_BuildValue ("(yyO)", name, value, adds ? Py_True : Py_False) : NULL;
+	const int result = (field && context_check (self) && self->headers) ? PyList_Append (self->headers, field) : -1;
+	Py_XDECREF (field);
+
+	return result ? 1 : 0;
+
+}
+
+static PyObject *context_field (Context *self, PyObject *args, const bool adds) {
+
+	const char *name = NULL, *value = NULL;
+	if (!PyArg_ParseTuple (args, "ss", &name, &value) || context_add_field (self, name, value, adds)) return NULL;
+
+	Py_RETURN_NONE;
+
+}
+
+static PyObject *context_set_header (Context *self, PyObject *args) {
+
+	return context_field (self, args, false);
+
+}
+
+static PyObject *context_add_header (Context *self, PyObject *args) {
+
+	return context_field (self, args, true);
+
+}
+
+// whether the application chose the content type. It only reads, it is also called without the GIL
+static bool headers_have_type (PyObject *headers) {
+
+	const Py_ssize_t count = headers ? PyList_GET_SIZE (headers) : 0;
+
+	bool found = false;
+	for (Py_ssize_t idx = 0; !found && (idx < count); idx++) {
+		PyObject *field = PyList_GET_ITEM (headers, idx);
+
+		found = !strcasecmp (PyBytes_AS_STRING (PyTuple_GET_ITEM (field, 0)), "Content-Type");
+	}
+
+	return found;
+
+}
+
+static PyObject *context_json (Context *self, PyObject *unused) {
+
+	PyObject *body = context_body_copy (self, unused);
+	PyObject *text = body ? PyUnicode_FromEncodedObject (body, "utf-8", "strict") : NULL;
+	PyObject *value = text ? PyObject_CallOneArg (native_json_decode, text) : NULL;
+	Py_XDECREF (text);
+	Py_XDECREF (body);
+
+	// the client did it, like any other body that is not valid
+	if (!value && PyErr_ExceptionMatches (PyExc_RecursionError)) {
+		PyErr_Clear ();
+		PyErr_SetString (PyExc_ValueError, "the JSON of the body has too many levels");
+	}
+
+	return value;
+
+}
