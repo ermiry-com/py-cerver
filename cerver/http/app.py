@@ -186,6 +186,46 @@ class HttpApp (HttpGroup):
 		self.owner: Thread | None = None
 		self.left = False
 
+	def run (self) -> None:
+		"""Runs the application until a SIGINT, a SIGTERM or shutdown (), and then waits for its requests.
+
+		Out of the main thread of the process the signals are the business of who calls.
+
+		Raises:
+			HttpAppError: If it could not start, or a thread did not end.
+		"""
+		handlers = {}
+		try:
+			if (current_thread () is main_thread ()):
+				for number in (signal.SIGINT, signal.SIGTERM):
+					handlers[number] = signal.getsignal (number)
+					signal.signal (number, self.handle_signal)
+
+			self.start ()
+
+			while ((not self.stopping) and (self.starter.is_alive ())):
+				with suppress (Empty):
+					self.wakes.get (timeout=CHECK_SECONDS)
+
+			self.stop ()
+
+		finally:
+			for number, handler in handlers.items ():
+				# None is a handler that Python did not install, and that it can not put back
+				if (handler is not None):
+					signal.signal (number, handler)
+
+		self.check_started ()
+
+	def handle_signal (self, number: int, frame: Any) -> None:
+		"""Asks for the stop, the thread of run () does it."""
+		self.shutdown ()
+
+	def shutdown (self) -> None:
+		"""Asks run () to stop, from any thread and also from a handler. It does not wait."""
+		self.stopping = True
+		self.wakes.put (None)
+
 	def start (self) -> None:
 		"""Starts the application and returns when it takes connections; stop () ends it.
 
