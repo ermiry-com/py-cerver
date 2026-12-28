@@ -155,18 +155,66 @@ class TestStops:
 		assert (cerver.stops, cerver.events) == (2, ["returned", signal.SIGTERM])
 
 	def test_a_signal_before_the_thread_is_not_lost (self, cerver, monkeypatch):
-		pipe = os.pipe
+		start = threading.Thread.start
 
-		def pipe_late () -> tuple:
+		def start_late (thread: threading.Thread) -> None:
 			# its handler was taken, and nobody reads yet
 			signal.raise_signal (signal.SIGTERM)
-			return pipe ()
+			start (thread)
 
-		monkeypatch.setattr (signals.os, "pipe", pipe_late)
+		monkeypatch.setattr (threading.Thread, "start", start_late)
 
 		cerver.run ()
 
 		assert (cerver.stops, cerver.events) == (1, ["returned", signal.SIGTERM])
+
+	def test_a_signal_in_any_line_of_the_open_stops_it_once (self, cerver):
+		"""From the file descriptor on: one before it is one before cerver_start (). Each round is a line later."""
+		opened = signals.CerverSignals.open.__code__
+		target, lines = 0, 0
+
+		def trace (frame, event, argument):
+			return trace_line if (frame.f_code is opened) else None
+
+		def trace_line (frame, event, argument):
+			nonlocal lines
+
+			if (frame.f_locals["self"].watches):
+				lines += 1
+				if (lines == target):
+					os.kill (os.getpid (), signal.SIGTERM)
+
+					# its thread, when it started, reads it before the next line
+					time.sleep (SETTLE_SECONDS / 2)
+
+			return trace_line
+
+		def release () -> None:
+			if (lines < target):
+				os.write (cerver.writer, b"x")
+
+		cerver.before = release
+		previous = sys.gettrace ()
+		found = []
+
+		while (lines >= target):
+			target, lines = target + 1, 0
+			cerver.stops = 0
+			cerver.events.clear ()
+
+			sys.settrace (trace)
+			try:
+				cerver.run ()
+
+			finally:
+				sys.settrace (previous)
+
+			found.append ((cerver.stops, cerver.events.count (signal.SIGTERM)))
+
+		# the last round had no line for its signal
+		assert found.pop () == (0, 0)
+		assert len (found) > 5
+		assert found == [(1, 1)] * len (found)
 
 	def test_a_start_that_returns_by_itself_calls_no_handler (self, cerver):
 		before = state ()
@@ -179,8 +227,9 @@ class TestStops:
 	def test_it_can_start_again (self, cerver):
 		before = state ()
 		for _ in range (32):
-			later (send (signal.SIGTERM), 0.005)
+			sender = later (send (signal.SIGTERM), 0.005)
 			cerver.run ()
+			sender.join ()
 
 		assert cerver.stops == 32
 		assert state () == before

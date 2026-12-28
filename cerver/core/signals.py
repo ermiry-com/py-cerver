@@ -83,16 +83,18 @@ class CerverSignals:
 		# only the ones that python handles: it does not tell of the others, and they keep what they do. One that the
 		# application blocked is not for this thread
 		blocked = signal.pthread_sigmask (signal.SIG_BLOCK, ())
-		for number in CERVER_STOP_SIGNALS:
-			if (callable (signal.getsignal (number)) and (number not in blocked)):
-				self.take (number)
+		numbers = [number for number in CERVER_STOP_SIGNALS if (callable (signal.getsignal (number)) and (number not in blocked))]
 
-		if (self.handlers):
+		if (numbers):
 			self.reader, self.writer = os.pipe ()
 			os.set_blocking (self.writer, False)
 
 			self.previous = signal.set_wakeup_fd (self.writer, warn_on_full_buffer=False)
 			self.watches = True
+
+			# after the file descriptor: each signal that this takes is told once, also one that comes before the thread
+			for number in numbers:
+				self.take (number)
 
 			thread = threading.Thread (target=self.watch, name="cerver-signals", daemon=True)
 			thread.start ()
@@ -101,10 +103,6 @@ class CerverSignals:
 			# the threads of cerver block them too. Without it, a signal that interrupts accept () would ask for the stop
 			# twice, and the second time ends the wait of a cerver that is leaving
 			self.mask = signal.pthread_sigmask (signal.SIG_BLOCK, list (self.handlers))
-
-			# one that came before its thread
-			if (self.received):
-				self.shutdown (self.cerver)
 
 	def take (self, number: int) -> None:
 		"""Keeps the handler of a signal and handles it. Until the end nothing raises in the main thread: a handler that
