@@ -3,7 +3,7 @@ name: PyCerver Production
 on:
   push:
     branches:
-      - 'main'
+      - '1.1.x'
 
 jobs:
   build:
@@ -27,11 +27,26 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
+      # the tag of the version & the one of its line, like 1.1.29 & 1.1
+      # never latest: images that did not pick a version are built from it
+      - name: Tags of the image
+        id: image
+        run: |
+          version=$(cat version.txt)
+          if ! [[ "$version" =~ ^([0-9]+\.[0-9]+)(\.[0-9]+)?$ ]]; then
+            echo "The version $version is not a release" >&2; exit 1
+          fi
+          {
+            echo 'tags<<END'
+            printf 'ermiry/pycerver:%s\n' "$version" "${BASH_REMATCH[1]}" | sort -u
+            echo 'END'
+          } >> "$GITHUB_OUTPUT"
+
       # production
       - name: Build production image
         uses: docker/build-push-action@v6
         with:
           context: .
           file: ./Dockerfile
-          tags: ermiry/pycerver:latest
+          tags: ${{ steps.image.outputs.tags }}
           push: true
