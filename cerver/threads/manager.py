@@ -384,9 +384,10 @@ class WorkerManager:
 
 	def delete (self) -> None:
 		"""Ends the manager and releases it, it must not be used after this call."""
-		if (self.manager):
-			worker_manager_delete (self.manager)
-			self.manager = None
+		# it is forgotten first: a KeyboardInterrupt during the call does not let it be released again
+		manager, self.manager = self.manager, None
+		if (manager):
+			worker_manager_delete (manager)
 
 			with self.lock:
 				self.jobs.clear ()
