@@ -149,7 +149,7 @@ Every package has an explicit `__all__`, and the raw bindings keep the names of 
 
 ## Guide
 
-The [guide](guide/README.md) goes in the order that a service is built: install, the first route, validate, authenticate, test and deploy, and what changes from FastAPI and Flask. Every block of its code is run by the workflows of the repository: the ones that install a release, when a pre-release is published, and the rest in every pull request.
+The [guide](guide/README.md) goes in the order that a service is built: install, the first route, validate, authenticate, test and deploy, what changes from FastAPI and Flask, and [how to update a service of pycerver 1.1](guide/09-from-pycerver-1.1.md). Every block of its code is run by the workflows of the repository: the ones that install a release, when a pre-release is published, and the rest in every pull request.
 
 ## Examples
 
