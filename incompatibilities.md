@@ -17,8 +17,9 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
   `cerver_start_wait ()`, that does what `cerver_start ()` did.
 
 This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
-and a process that a handler of a request creates, with `subprocess` or `os.fork ()`, starts with both blocked. Its
-`terminate ()` does not stop it, unless it unblocks them; `kill ()` does.
+and a process that a handler of a request creates, with `subprocess`, `multiprocessing` or `os.fork ()`, starts with both
+blocked. `terminate ()` does not stop it, `kill ()` does. The chapter [Deploy](guide/06-deploy.md) of the guide has an
+executor whose processes stop.
 
 ## 1.2 (from 1.1.28)
 
