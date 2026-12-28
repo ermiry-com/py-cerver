@@ -18,6 +18,8 @@ from ..network.network import Protocol, PROTOCOL_TCP, MAX_UDP_PACKET_SIZE
 from ..utils.histograms import Histogram
 from ..utils.log import cerver_log_error
 
+from .signals import cerver_signals_start
+
 __all__ = [
 	"CERVER_DEFAULT_ALIAS", "CERVER_DEFAULT_PORT", "CERVER_DEFAULT_PROTOCOL",
 	"CERVER_DEFAULT_USE_IPV6", "CERVER_DEFAULT_IPV6_ONLY", "CERVER_DEFAULT_CONNECTION_QUEUE",
@@ -84,7 +86,7 @@ __all__ = [
 	"cerver_handlers_print_info", "cerver_handlers_add",
 	"cerver_get_n_handlers", "cerver_get_n_handlers_alive", "cerver_get_n_handlers_working",
 	"cerver_create", "cerver_create_web",
-	"cerver_start", "cerver_shutdown", "cerver_teardown", "cerver_releases"
+	"cerver_start", "cerver_start_wait", "cerver_shutdown", "cerver_teardown", "cerver_releases"
 ]
 
 CERVER_DEFAULT_ALIAS = "my-cerver"
@@ -1046,12 +1048,11 @@ cerver_create_web = lib_function (
 )
 
 # start
-cerver_start = lib_function (
+cerver_start_wait = lib_function (
 	"cerver_start", [c_void_p], c_uint8,
-	"""Starts the cerver and blocks while it accepts connections.
+	"""Starts the cerver and blocks while it accepts connections: the function of cerver, see cerver_start ().
 
-	A cerver started in the main thread of Python only stops when a signal interrupts it;
-	cerver_run () starts it in a thread and stops it with SIGINT or SIGTERM.
+	In the main thread, a signal only stops the cerver when it interrupts its accept ().
 
 	Args:
 		cerver: The cerver.
@@ -1060,6 +1061,21 @@ cerver_start = lib_function (
 		0 when it started and was stopped, 1 on error.
 	"""
 )
+
+def cerver_start (cerver: int) -> int:
+	"""Starts the cerver and blocks while it accepts connections.
+
+	In the main thread, a SIGINT or a SIGTERM with a handler of Python (signal.signal ()) stops the cerver with
+	cerver_shutdown (), and the handler is called once it returns. A signal without one keeps what it does.
+	cerver_run () also ends the async handlers, and it releases the cerver.
+
+	Args:
+		cerver: The cerver.
+
+	Returns:
+		0 when it started and was stopped, 1 on error.
+	"""
+	return cerver_signals_start (cerver, cerver_start_wait, cerver_shutdown)
 
 # end
 cerver_shutdown = lib_function (
