@@ -292,7 +292,7 @@ def test_the_metrics_of_the_service (client):
 	assert response.headers["Content-Type"].startswith ("text/plain")
 	assert 'cerver_http_responses_total{code="201"}' in response.text ()
 	assert "cerver_thpool_threads_working" in response.text ()
-	assert "cerver_http_requests_limited_total" in response.text ()
+	assert 'cerver_http_limiter_limited_total{limiter="accounts"}' in response.text ()
 
 @pytest.mark.parametrize ("route", ADMIN_ROUTES)
 def test_every_admin_route_needs_the_key_of_who_operates_the_service (client, account, route):
