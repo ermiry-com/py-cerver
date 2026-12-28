@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2 | 2.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-37 | 2.1b-41 or newer of the 2.1 line, also cerver 2.1, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-36 | 2.1b-41 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2b-35 | 2.1b-41 of the nightly line, built with `CURL=1` | 3.10 to 3.14 |
@@ -43,6 +44,35 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 | 1.2b-3 | 2.1b-16 of the nightly line | 3.10 to 3.14 |
 | 1.2b-2 | 2.1b-15 of the nightly line | 3.10 to 3.14 |
 | 1.2b-1 | 2.1b-13 of the nightly line | 3.10 to 3.14 |
+| 1.1.29 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.28 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.27 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.26 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.25 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.24 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.23 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.22 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.21 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.20 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.19 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.18 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.17 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.16 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.15 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.14 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.13 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.12 | 2.0b-89 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.11 | 2.0b-89 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.10 | 2.0b-84 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.9 | 2.0b-83 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.8 | 2.0b-82 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.7 | 2.0b-81 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.6 | 2.0b-80 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.5 | 2.0b-77 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.4 | 2.0b-76 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.3 | 2.0b-75 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.2 | 2.0b-74 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.1 | 2.0b-73 or newer, before 2.0b-74 | 3.10 to 3.14 |
 | 1.1 | 2.0b-72 or newer, before 2.0b-74 | 3.10 to 3.14 |
 | 1.0 | 2.0b-64 or newer, before 2.0b-74 | 3.10 to 3.14 |
 
@@ -59,7 +89,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-37.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -69,7 +99,7 @@ pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2b-37.ta
 The releases have compiled packages for Linux `x86_64` and `aarch64` (glibc 2.34 or newer) with their `libcerver.so` inside, so cerver does not need to be compiled. The name of the file has the version without its dash:
 
 ``` bash
-pip install pycerver-1.2b37-py3-none-manylinux_2_34_x86_64.whl
+pip install pycerver-1.2-py3-none-manylinux_2_34_x86_64.whl
 ```
 
 - The cerver inside is the one in `cerver/bundled/version.txt`, with its `NOTICE` and its licenses next to it
@@ -149,7 +179,7 @@ Every package has an explicit `__all__`, and the raw bindings keep the names of 
 
 ## Guide
 
-The [guide](guide/README.md) goes in the order that a service is built: install, the first route, validate, authenticate, test and deploy, what changes from FastAPI and Flask, and [how to update a service of pycerver 1.1](guide/09-from-pycerver-1.1.md). Every block of its code is run by the workflows of the repository: the ones that install a release, when a pre-release is published, and the rest in every pull request.
+The [guide](guide/README.md) goes in the order that a service is built: install, the first route, validate, authenticate, test and deploy, what changes from FastAPI and Flask, and [how to update a service of pycerver 1.1](guide/09-from-pycerver-1.1.md). Every block of its code is run by the workflows of the repository: the ones that install a release, when a release or a pre-release is published, and the rest in every pull request.
 
 ## Examples
 
