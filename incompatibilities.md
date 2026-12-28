@@ -3,6 +3,43 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2 (from 1.1.28)
+
+1.2 needs cerver 2.1, and a pycerver 1.1 needs a cerver 2.0: update both together. This is everything that changes for a
+service of the 1.1.28; the entries of the betas, below, have the history of each change, and much of it was already in
+the 1.1. The chapter [From pycerver 1.1](guide/09-from-pycerver-1.1.md) of the guide does the update of a service.
+
+- **A web cerver keeps its connections after their responses:** `http_cerver_configuration ()` creates it with
+  `CERVER_HANDLER_TYPE_EVENTS`, and the 1.1 closed each connection. A client that reads until the cerver closes waits 128
+  seconds: it uses the `Content-Length`, or it sends `Connection: close`. `http_cerver_set_keep_alive (http_cerver, False)`
+  closes them like before, and `handler_type=CERVER_HANDLER_TYPE_THREADS` keeps the whole model of the 1.1, that is
+  deprecated and logs a warning each time that it starts.
+- **Eleven names are not in the package anymore:**
+  - `RequestMethod` is `HttpRequestMethod`;
+  - `http_abort_reason_string`, `http_client_state_string`, `http_header_string`, `http_range_type_string`,
+    `http_stage_string`, `http_status_string` and `http_trusted_proxies_string` end in `_to_string`, and so do
+    `http_request_method_str` (`http_request_method_to_string`) and `http_receive_status_str`
+    (`http_receive_status_to_string`);
+  - `http_method_str` was removed: `http_request_method_to_string` names every method;
+  - all of them return `Undefined` for a value that does not exist, some returned the first name of their list.
+- **With the event loops:**
+  - `n_threads` are the handlers that run at once, not the connections, and with 0 the cerver does not start;
+  - a request that waits `CERVER_DEFAULT_OVERLOAD_WAIT_TIMEOUT` seconds for a place in a full thpool is a 503
+    (`cerver_set_overload_wait_timeout ()`);
+  - the methods that decode the data of a JWT, and the ones that generate the names and the directories of the uploads,
+    can run in the thread that reads the other connections: they must not wait;
+  - the requests that a client sends together in a connection are all answered, in their order. Only the first one was.
+- **`http_cerver_set_max_url_size ()` and `http_cerver_set_max_header_size ()` with 0 set the default,** 2^13 and 2^16
+  bytes. In the 1.1 they removed the limit.
+- **A request with another version of HTTP than the 1.x is an error,** it was answered like one of HTTP/1.1.
+- **`http_endpoint_configure ()` has `pool`, `body_streaming`, `urgency` and `incremental` before `before`, `after` and
+  `limiter`:** a call that gives those three by their position gives them by their name.
+- **`REQUEST_METHOD_UNDEFINED` is 255,** it was 34, and `REQUEST_METHOD_SIZE` is 47, it was 29: there are more methods.
+  `HTTP_ROUTE_METHODS_STRING_SIZE` is 512, it was 128.
+- **New:** the event loops, HTTP/2, TLS, the WebSockets, the client of HTTP requests, the remote authentication
+  (`http_auth_request ()`), the named pools, the health and the ready routes, the bodies that are read by pieces and the
+  priorities of the responses.
+
 ## 1.2b-37 (from 1.2b-36)
 
 1.2b-37 takes the same cervers as 1.2b-36, from 2.1b-41, and it is also for cerver 2.1. Nothing changes for a service: a
