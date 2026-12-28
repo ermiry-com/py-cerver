@@ -111,7 +111,7 @@ def check_old_library (probes: str) -> None:
 def check_old_library_of_the_linker (probes: str) -> None:
 	"""An old library that only the system linker finds is an error with its path, it is not skipped."""
 	with tempfile.TemporaryDirectory () as directory:
-		old = os.path.join (directory, os.path.basename (CERVER_LIBRARY_DEFAULT_PATH))
+		old = os.path.join (os.path.realpath (directory), os.path.basename (CERVER_LIBRARY_DEFAULT_PATH))
 		shutil.copy (os.path.join (probes, PROBE_OLD), old)
 
 		result = subprocess.run (
