@@ -17,7 +17,7 @@ from pathlib import Path
 from e2e.conftest import POLL_SECONDS
 from e2e.conftest import READY_SECONDS
 from e2e.conftest import STOP_SECONDS
-from e2e.conftest import e2e_request
+from e2e.conftest import e2e_raw
 from e2e.conftest import output
 from e2e.conftest import port_is_open
 from e2e.conftest import start
@@ -39,6 +39,8 @@ RACE_SECONDS = 64
 
 TERMINAL_PORT = 8261
 CHILDREN_PORT = 8262
+CHILDREN_REQUEST = b"GET /api/children HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+HEAD_END = b"\r\n\r\n"
 
 CTRL_C = b"\x03"
 TERMINAL_SIZE = 1 << 16
@@ -137,7 +139,7 @@ class TestSignals:
 
 		assert wait_listening (process, CHILDREN_PORT), output (process)
 
-		answer = json.loads (e2e_request ("GET", "/api/children", port=CHILDREN_PORT).body)
+		answer = json.loads (e2e_raw (CHILDREN_REQUEST, CHILDREN_PORT).split (HEAD_END)[1])
 		code = stop (process, number=signal.SIGTERM)
 
 		assert answer == {"handler": False, "executor": True}, output (process)
