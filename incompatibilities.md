@@ -15,6 +15,10 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
   A process that is forked from another thread in the meantime has the handlers of the application.
 - **`cerver_start ()` is a function of Python.** It does not have `argtypes` nor `restype`; the function of ctypes is
   `cerver_start_wait ()`, that does what `cerver_start ()` did.
+- **The compiled packages and the image bring cerver 2.0.11,** before it was the 2.0.5. A service that uses them gets its
+  changes: when it stops, the clients that do not read their response or that send their request slowly are cut in the end
+  of the drain; a response with a status 1xx, 204 or 304 is sent without its body; and a strong `ETag` is sent as a weak one
+  when cerver compresses the body. The rest is in the `incompatibilities.md` of cerver, from its 2.0.6.
 
 This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
 and a process that a handler of a request creates, with `subprocess`, `multiprocessing` or `os.fork ()`, starts with both
