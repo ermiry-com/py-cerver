@@ -3,6 +3,7 @@
 from ctypes import c_void_p, c_char_p, c_size_t, c_uint8
 
 from ...lib import lib_function, lib_c_string
+from ...lib import lib_pointer
 
 from ..status import HttpStatus
 
@@ -68,7 +69,7 @@ def http_response_send_file_generate (http_receive: int, status: int, filename: 
 		0 on success, 1 on error.
 	"""
 	return http_response_send_file_generate_variadic (
-		c_void_p (http_receive), HttpStatus (status),
+		lib_pointer (http_receive), HttpStatus (status),
 		c_char_p (FILENAME_FORMAT), c_char_p (lib_c_string (filename))
 	)
 
@@ -142,5 +143,5 @@ def http_response_handle_video_generate (http_receive: int, filename: str | byte
 		0 on success, 1 on error.
 	"""
 	return http_response_handle_video_generate_variadic (
-		c_void_p (http_receive), c_char_p (FILENAME_FORMAT), c_char_p (lib_c_string (filename))
+		lib_pointer (http_receive), c_char_p (FILENAME_FORMAT), c_char_p (lib_c_string (filename))
 	)

@@ -3,6 +3,7 @@
 from ctypes import c_void_p, c_char_p, c_int, c_uint, c_bool
 
 from ...lib import lib_function, lib_c_string
+from ...lib import lib_pointer
 
 from ..multipart import http_multi_part_get_file
 
@@ -103,7 +104,7 @@ def http_request_set_dirname (request: int, dirname: str | bytes) -> None:
 		dirname: The directory, relative to the uploads path.
 	"""
 	http_request_set_dirname_variadic (
-		c_void_p (request), c_char_p (DIRNAME_FORMAT), c_char_p (lib_c_string (dirname))
+		lib_pointer (request), c_char_p (DIRNAME_FORMAT), c_char_p (lib_c_string (dirname))
 	)
 
 http_request_multi_parts_get = lib_function (

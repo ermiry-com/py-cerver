@@ -19,7 +19,7 @@ __all__ = [
 	"CerverLibraryError",
 	"lib_version_key", "lib_check_version",
 	"lib", "libc", "libc_free",
-	"lib_functions", "lib_function",
+	"lib_functions", "lib_function", "lib_pointer",
 	"LibOwnedPointer",
 	"lib_take_c_string", "lib_c_string", "lib_text"
 ]
@@ -308,6 +308,17 @@ class LibOwnedPointer (ctypes.c_void_p):
 			raise TypeError (f"cerver frees this argument, it takes an address and not {type (value).__name__}")
 
 		return ctypes.c_void_p.from_param (value)
+
+def lib_pointer (value: Any) -> ctypes.c_void_p:
+	"""Converts an address, or what works like one (_as_parameter_), into the argument of a variadic function.
+
+	Args:
+		value: An int, None, or an object with _as_parameter_ like the receive of an async handler.
+
+	Returns:
+		The c_void_p.
+	"""
+	return ctypes.c_void_p (getattr (value, "_as_parameter_", value))
 
 def lib_take_c_string (pointer: int | None) -> bytes | None:
 	"""Copies a C string that cerver allocated for the caller and frees it.
