@@ -30,7 +30,7 @@ class ItemInput (HttpSchema):
 	name: str = field (min_len=1, max_len=120, description="How the item is called.")
 	price: float = field (minimum=0)
 	kind: Literal ["furniture", "tool"] = "furniture"
-	tags: list [str] = field (default=list, max_items=20)
+	tags: list [str] = field (default=list, max_items=20, items=field (min_len=1, max_len=40))
 	notes: str | None = None
 
 class ItemChanges (HttpSchema):
@@ -45,7 +45,10 @@ class Item (ItemInput):
 
 class ItemsQuery (HttpSchema):
 	limit: int = field (default=20, minimum=1, maximum=100)
-	tags: list [str] = field (default=list, description="Only the items with one of these tags.")
+	tags: list [str] = field (
+		default=list, max_items=20, items=field (min_len=1, max_len=40),
+		description="Only the items with one of these tags."
+	)
 
 items = {}
 
