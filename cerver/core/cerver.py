@@ -10,7 +10,7 @@ from ctypes import c_void_p, c_char_p, c_bool, c_int, c_long
 from ctypes import c_uint, c_uint8, c_uint16, c_uint32, c_uint64, c_size_t
 from typing import TypeAlias
 
-from ..callbacks import callback_failures, callback_own_type, callback_pointer, callback_status
+from ..callbacks import callback_authentication, callback_failures, callback_own_type, callback_pointer
 from ..lib import lib_function
 
 from ..network.network import Protocol, PROTOCOL_TCP, MAX_UDP_PACKET_SIZE
@@ -248,10 +248,11 @@ CerverPointer: TypeAlias = int | None
 # void (*) (void *), the action of cerver that takes its arguments
 Action: TypeAlias = CFUNCTYPE (None, c_void_p) # type: ignore
 
-# u8 (*) (void *), returns 0 on success; callback_wrap () creates one that returns 1 when its function fails
+# u8 (*) (void *), the method that authenticates a connection, returns 0 on success; callback_wrap () creates one that
+# returns 1 when its function fails or returns False
 Delegate: TypeAlias = CFUNCTYPE (c_uint8, c_void_p) # type: ignore
 
-callback_failures[Delegate] = (1, callback_status)
+callback_failures[Delegate] = (1, callback_authentication)
 
 # void *(*) (const void *), returns a session id allocated with malloc (); None is an error
 SessionIdGenerator: TypeAlias = callback_own_type ("SessionIdGenerator", CFUNCTYPE (c_void_p, c_void_p)) # type: ignore

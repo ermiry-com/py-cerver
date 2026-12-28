@@ -4,7 +4,7 @@ from ctypes import CFUNCTYPE, POINTER
 from ctypes import c_void_p, c_int, c_uint, c_char_p, c_bool, c_double, c_size_t
 from typing import TypeAlias
 
-from ..callbacks import callback_failures, callback_own_type, callback_pointer, callback_status
+from ..callbacks import callback_authentication, callback_failures, callback_own_type, callback_pointer
 from ..lib import lib_function
 
 from .requests.methods import RequestMethod
@@ -51,11 +51,10 @@ HTTP_ROUTE_AUTH_TYPE_CUSTOM = 2
 HttpHandler: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore
 
 # unsigned int (*) (const HttpReceive *, const HttpRequest *), returns 0 when the request is authenticated
-# callback_wrap () creates one that rejects the request when its function fails. False is 0, so a function that returns
-# False to reject accepts the request: it returns 1
+# callback_wrap () creates one that rejects the request when its function fails or returns False
 HttpAuthenticationHandler: TypeAlias = CFUNCTYPE (c_uint, c_void_p, c_void_p) # type: ignore
 
-callback_failures[HttpAuthenticationHandler] = (1, callback_status)
+callback_failures[HttpAuthenticationHandler] = (1, callback_authentication)
 
 # void *(*) (void *), creates the decoded data of a JWT from its values. With callback_wrap (), a function that fails gives
 # None: the token is good and its request goes on without data, so its handler checks it
