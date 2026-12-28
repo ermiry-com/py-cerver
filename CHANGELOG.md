@@ -1,19 +1,17 @@
 ## General
-- Released pycerver 1.2b-34, for cerver 2.1b-41 or newer: a guide in the order that a service is built, & a complete service
+- Released pycerver 1.2b-35, for cerver 2.1b-41 or newer: an authentication that returns False rejects
+- To check before the update: the functions that authenticate in a service return the number 0 to accept, not False
+
+## HTTP
+- An authentication that returns False rejects, with an HttpAuthenticationHandler, an HttpAuthResponseHandler or a Delegate created by callback_wrap ()
+- Rejecting the generators, the iterators & the futures that a param validator or an on_upgrade of a WebSocket returns, like what is async
+
+## Threads
+- A Worker, a WorkerManager, a WebSocketReference & an HttpTestClient are released only one time when a signal interrupts their release
 
 ## Docs
-- Added a guide in guide/, from the install to the deployment & the metrics, with every block of its code run by the workflows
-- Added the chapter of what changes for who comes from FastAPI or Flask, with the same service in the three
-- Added the guide & the complete service to the README
-
-## Examples
-- The service of the examples has users, organizations with roles & their notes in MongoDB, with its tests & its image
-- It uses the event loops, the checked settings, the schemas, a limiter, the health listener, requests that run once & the metrics with a key
-- Its deployment has two copies behind nginx, with the same secrets in both of them & a test that stops each one
-- Moved examples/deployment into examples/service/deployment
-- The requirements of the service & of the guide have their versions for Python 3.10
+- Fixed the result of an HttpAuthenticationHandler in the README
+- Added the changes of the authentications, the validators & the workers to the incompatibilities
 
 ## Tests
-- Added the e2e tests that run every block of the guide, & the job of the guide in the tests workflow
-- Added a workflow that installs a pre-release like the first chapter of the guide does, after its packages are attached
-- The test of the ids of the log of the remote authentication takes the cervers that keep them with event loops
+- Added the tests of an authentication that returns False or True, of the results that did not run yet & of the interrupted releases
