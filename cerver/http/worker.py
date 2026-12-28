@@ -101,3 +101,82 @@ def route_run (route: HttpRoute, context: HttpContext) -> None:
 	except BaseException:
 		logger.exception ("%s %s failed", route.method, route.path)
 		context_fail (context, STATUS_SERVER_ERROR, MESSAGE_SERVER_ERROR)
+
+def retained_check (retained: list) -> None:
+	"""Forgets the requests that already ended, and logs once the ones that can not: a view of their body is in use.
+
+	Args:
+		retained: The requests whose handler left a view, with the time and their routes. Any thread can check it.
+	"""
+	pending = []
+	while (retained):
+		try:
+			context, since, route = retained.pop ()
+
+		# another thread took the last one
+		except IndexError:
+			break
+
+		if ((context.views) and (monotonic () - since >= RETAINED_SECONDS)):
+			logger.warning (
+				"%s %s left a view of its body in use after it ended: its request waits for it, use body_copy ()",
+				route.method, route.path
+			)
+
+		elif (context.views):
+			pending.append ((context, since, route))
+
+	retained.extend (pending)
+
+def worker_take (queue: Queue, previous: HttpContext | None) -> Any:
+	"""Sends the response of a request and takes the next one, an error of it does not end the thread.
+
+	Args:
+		queue: Where the requests wait.
+		previous: The context that was handled, None without one.
+
+	Returns:
+		The next context, None when there is none yet, or False when the queue is closed.
+	"""
+	context = None
+	try:
+		context = queue.exchange (previous, TAKE_MILLISECONDS)
+
+	except Exception:
+		with suppress (Exception):
+			logger.exception ("a request could not be taken")
+
+	return context
+
+def worker_run (queue: Queue, routes: list, retained: list) -> None:
+	"""Takes requests until the queue is closed.
+
+	Args:
+		queue: Where they wait.
+		routes: The routes, by the index that their contexts have.
+		retained: Where the requests that ended with a view of their body alive are left, with the time.
+	"""
+	previous = None
+	checked = monotonic ()
+
+	while ((context := worker_take (queue, previous)) is not False):
+		ended, previous = previous, context
+
+		try:
+			if ((ended is not None) and (ended.views)):
+				retained.append ((ended, monotonic (), routes[ended.route]))
+
+			# the request is not kept by this thread while it handles another one
+			ended = None
+
+			if ((retained) and (monotonic () - checked >= CHECK_SECONDS)):
+				checked = monotonic ()
+				retained_check (retained)
+
+			if (context is not None):
+				route_run (routes[context.route], context)
+
+		# what is left are the failures of the log, and of the answer of an error: cerver answers the request
+		except BaseException:
+			with suppress (BaseException):
+				traceback.print_exc ()
