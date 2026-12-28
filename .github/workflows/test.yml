@@ -1,0 +1,61 @@
+name: PyCerver Tests
+
+on:
+  workflow_call:
+  push:
+    branches:
+      - 'labs'
+  pull_request:
+    branches:
+      - 'labs'
+      - 'labs-beta'
+
+permissions:
+  contents: read
+
+env:
+  CERVER_REPOSITORY: ermiry/cerver
+  # the commit of 3.0b-34
+  CERVER_REF: d8c598690353a0a3bc2e54fe3dbf48ea60fd20f4
+
+jobs:
+  suite:
+    name: Python ${{ matrix.python }} ${{ matrix.sanitizer }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.10', '3.11', '3.12', '3.13', '3.14']
+        sanitizer: ['', 'address,undefined']
+    env:
+      PYTHON: ${{ matrix.python }}
+      SANITIZER: ${{ matrix.sanitizer }}
+      CERVER_DIR: ${{ github.workspace }}/../cerver
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Checkout Cerver
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.CERVER_REPOSITORY }}
+          ref: ${{ env.CERVER_REF }}
+          path: .cerver
+
+      - name: Move Cerver out of the workspace
+        run: mv .cerver "${CERVER_DIR}"
+
+      - name: Build
+        run: ./tests/build.sh
+
+      - name: Tests
+        if: ${{ matrix.sanitizer == '' }}
+        run: ./tests/run.sh
+
+      - name: Tests of the wheel
+        if: ${{ matrix.sanitizer == '' }}
+        run: WHEEL=1 ./tests/build.sh && ./tests/run.sh wheel
+
+      - name: Tests with sanitizers
+        if: ${{ matrix.sanitizer != '' }}
+        run: ./tests/run.sh asan
