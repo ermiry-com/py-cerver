@@ -9,6 +9,9 @@ the caller already keeps.
 
 import inspect
 import operator
+from collections.abc import AsyncIterator
+from collections.abc import Iterator
+from concurrent.futures import Future
 from typing import Any, Callable
 
 from .utils.log import cerver_log_error
@@ -16,6 +19,9 @@ from .utils.log import cerver_log_error
 __all__ = [
 	"callbacks", "callback_keep", "callback_wrap", "callback_release"
 ]
+
+# the names of the types of True and False, in Python and in NumPy 1 and 2
+BOOLEAN_TYPES = ("bool", "bool_")
 
 # the kept callbacks by their id, so a callback registered twice is kept once
 callbacks: dict = {}
@@ -38,14 +44,18 @@ def callback_status (result: Any) -> int:
 	"""Returns a result where only 0 accepts: C keeps the last bits of a number, and 256 in one byte is a 0."""
 	return 0 if (callback_number (result) == 0) else 1
 
+def callback_authentication (result: Any) -> int:
+	"""Returns the result of an authentication for C: only a 0 accepts, and False is a no although it is equal to 0."""
+	return 1 if (type (result).__name__ in BOOLEAN_TYPES) else callback_status (result)
+
 def callback_pointer (result: Any) -> int | None:
 	"""Returns a result that is an address, or None."""
 	return None if (result is None) else callback_number (result)
 
 def callback_truth (result: Any) -> bool:
-	"""Returns if a result is true, what an async function returns was not run."""
-	if (inspect.isawaitable (result)):
-		raise TypeError ("It is async")
+	"""Returns if a result is true, one that did not run yet is always true and decides nothing."""
+	if ((inspect.isawaitable (result)) or (isinstance (result, (AsyncIterator, Future, Iterator)))):
+		raise TypeError ("It is async, an iterator or a future")
 
 	return bool (result)
 

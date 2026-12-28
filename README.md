@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.1.26 | 2.0.4 or newer | 3.10 to 3.14 |
 | 1.1.25 | 2.0.4 or newer | 3.10 to 3.14 |
 | 1.1.24 | 2.0.4 or newer | 3.10 to 3.14 |
 | 1.1.23 | 2.0.4 or newer | 3.10 to 3.14 |
@@ -47,7 +48,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.25.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.26.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -162,9 +163,9 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
 handler is created; a decorator between them needs `functools.wraps`, that keeps the mark of the signature.
 
-**An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
-it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
-with `HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
+**An `HttpAuthenticationHandler` returns 0 to accept a request.** Created with `callback_wrap ()`, any other result
+rejects it, also `True` and `False`, and so does a function that fails. A `before` middleware rejects with
+`HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
 
 **An `HttpDecodeData` that fails gives no data to a request whose token is good:** its handler takes a request without
 its data as one that is rejected, never as one without limits.

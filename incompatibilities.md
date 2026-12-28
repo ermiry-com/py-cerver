@@ -3,6 +3,18 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.26 (from 1.1.25)
+
+1.1.26 takes the same cervers as 1.1.25, from 2.0.4. Check the first change before the update.
+
+- **An authentication that returns `False` rejects.** With `callback_wrap ()`, an `HttpAuthenticationHandler` or a
+  `Delegate` accepts only with the number 0. Check the functions that authenticate in your service: they return 0 to
+  accept, and one that returns `False` to accept has to return 0. `True` rejects, as before.
+- **While `Worker.delete ()` or `WorkerManager.delete ()` waits for a job, its object does not have its worker or its
+  manager anymore.** A job that uses it then gets an error: `push ()` returns 1 and `state ()` returns
+  `WORKER_STATE_NONE`. Before, the job that it pushed was accepted, and it could run or be lost.
+- **A validator of a param says no when it returns a generator, an iterator or a `Future`,** like when it is async.
+
 ## 1.1.23 (from 1.1.22)
 
 - **A schema has its own copy of each `field ()`.** To change the object that `field ()` returned after the class was
