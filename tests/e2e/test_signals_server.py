@@ -5,6 +5,7 @@ made it return. With clients that connect all the time a connection took its pla
 process went on until it was killed.
 """
 
+import json
 import os
 import pty
 import pytest
@@ -16,6 +17,7 @@ from pathlib import Path
 from e2e.conftest import POLL_SECONDS
 from e2e.conftest import READY_SECONDS
 from e2e.conftest import STOP_SECONDS
+from e2e.conftest import e2e_request
 from e2e.conftest import output
 from e2e.conftest import port_is_open
 from e2e.conftest import start
@@ -36,6 +38,8 @@ CLIENTS = 4
 RACE_SECONDS = 64
 
 TERMINAL_PORT = 8261
+CHILDREN_PORT = 8262
+
 CTRL_C = b"\x03"
 
 def _start (mode: str, port: int):
@@ -102,3 +106,15 @@ class TestSignals:
 			code = None
 
 		assert code == 0, f"the race exited {code}:\n{output (process)}"
+
+	def test_the_executor_of_the_guide_creates_processes_that_stop (self):
+		"""Its threads do not block the signals: one of them can get the one of the cerver, that stops too."""
+		process = _start ("children", CHILDREN_PORT)
+
+		assert wait_listening (process, CHILDREN_PORT), output (process)
+
+		answer = json.loads (e2e_request ("GET", "/api/children", port=CHILDREN_PORT).body)
+		code = stop (process, number=signal.SIGTERM)
+
+		assert answer == {"handler": False, "executor": True}, output (process)
+		assert code == 0, output (process)
