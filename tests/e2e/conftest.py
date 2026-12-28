@@ -40,12 +40,12 @@ def wait_listening (process, port: int) -> bool:
 
 	return port_is_open (port)
 
-def stop (process) -> int | None:
+def stop (process, number: int = signal.SIGINT) -> int | None:
 	"""Stops the server like the orchestrator does, returns its exit code, None if it hung."""
 	code = None
 
 	if (process.poll () is None):
-		process.send_signal (signal.SIGINT)
+		process.send_signal (number)
 
 	try:
 		code = process.wait (timeout=STOP_SECONDS)
