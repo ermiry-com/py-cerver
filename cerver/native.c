@@ -287,3 +287,170 @@ static Context *context_create (Queue *queue, CerverHttpContext *pointer) {
 }
 
 // what a client sends is not always utf-8: its bytes are kept, like the paths of the os module
+static PyObject *view_text (const CerverHttpView view) {
+
+	if (!view.data) Py_RETURN_NONE;
+
+	return PyUnicode_DecodeUTF8 (view.data, (Py_ssize_t) view.length, "surrogateescape");
+
+}
+
+#define CONTEXT_VIEW_GETTER(name, method)								\
+	static PyObject *context_get_##name (Context *self, void *closure) {	\
+		(void) closure;													\
+		return context_check (self) ? view_text (native.method (self->context)) : NULL;	\
+	}
+
+CONTEXT_VIEW_GETTER (path, cerver_http_request_path)
+CONTEXT_VIEW_GETTER (query_string, cerver_http_request_query)
+CONTEXT_VIEW_GETTER (id, cerver_http_request_id)
+CONTEXT_VIEW_GETTER (client_ip, cerver_http_request_client_ip)
+CONTEXT_VIEW_GETTER (peer_ip, cerver_http_request_peer_ip)
+
+static PyObject *context_get_method (Context *self, void *closure) {
+
+	(void) closure;
+
+	return context_check (self) ? PyUnicode_InternFromString (
+		native.cerver_http_method_to_string (native.cerver_http_request_method (self->context))
+	) : NULL;
+
+}
+
+static PyObject *context_get_client_is_gone (Context *self, void *closure) {
+
+	(void) closure;
+
+	return context_check (self) ? PyBool_FromLong (native.cerver_http_context_client_is_gone (self->context)) : NULL;
+
+}
+
+static PyObject *context_get_is_secure (Context *self, void *closure) {
+
+	(void) closure;
+
+	return context_check (self) ? PyBool_FromLong (native.cerver_http_context_is_secure (self->context)) : NULL;
+
+}
+
+static PyObject *context_get_is_answered (Context *self, void *closure) {
+
+	(void) closure;
+
+	return context_check (self) ? PyBool_FromLong (self->response != NATIVE_RESPONSE_NONE) : NULL;
+
+}
+
+static PyObject *context_get_route (Context *self, void *closure) {
+
+	(void) closure;
+
+	return PyLong_FromSsize_t (self->route);
+
+}
+
+// takes the references of the key and of the value, also when it fails
+static int pairs_set (PyObject *pairs, PyObject *key, PyObject *value) {
+
+	const int result = (key && value) ? PyDict_SetItem (pairs, key, value) : -1;
+
+	Py_XDECREF (key);
+	Py_XDECREF (value);
+
+	return result;
+
+}
+
+// the collector could have run code that already filled it, that one stays
+static void member_fill (PyObject **member, PyObject *value) {
+
+	if (*member) Py_XDECREF (value);
+	else *member = value;
+
+}
+
+static PyObject *context_get_params (Context *self, void *closure) {
+
+	(void) closure;
+
+	if (!context_check (self)) return NULL;
+
+	if (!self->params) {
+		self->views += 1;
+
+		PyObject *params = PyDict_New ();
+
+		const unsigned int count = native.cerver_http_request_params_count (self->context);
+		for (unsigned int idx = 0; params && (idx < count); idx++) {
+			if (pairs_set (
+				params,
+				PyUnicode_FromString (native.cerver_http_request_param_name_at (self->context, idx)),
+				view_text (native.cerver_http_request_param_at (self->context, idx))
+			)) Py_CLEAR (params);
+		}
+
+		member_fill (&self->params, params);
+
+		context_release (self);
+	}
+
+	return Py_XNewRef (self->params);
+
+}
+
+typedef CerverHttpView (*NativePairAt) (const CerverHttpContext *, const size_t, CerverHttpView *);
+
+// of a key that is repeated the first value stays, the one that cerver returns for it
+static PyObject *context_pairs (Context *self, const size_t count, const NativePairAt pair_at) {
+
+	// the collector can run code of Python here, and that code another thread
+	self->views += 1;
+
+	PyObject *pairs = PyDict_New ();
+
+	for (size_t idx = 0; pairs && (idx < count); idx++) {
+		CerverHttpView key = { 0 };
+		const CerverHttpView value = pair_at (self->context, idx, &key);
+
+		PyObject *name = view_text (key);
+		const int found = name ? PyDict_Contains (pairs, name) : -1;
+		if (found) Py_XDECREF (name);
+
+		if ((found < 0) || (!found && pairs_set (pairs, name, view_text (value)))) Py_CLEAR (pairs);
+	}
+
+	context_release (self);
+
+	return pairs;
+
+}
+
+static PyObject *context_get_query (Context *self, void *closure) {
+
+	(void) closure;
+
+	if (!context_check (self)) return NULL;
+
+	if (!self->query) {
+		member_fill (&self->query, context_pairs (
+			self,
+			native.cerver_http_request_query_values_count (self->context),
+			native.cerver_http_request_query_value_at
+		));
+	}
+
+	return Py_XNewRef (self->query);
+
+}
+
+static PyObject *context_get_form (Context *self, void *closure) {
+
+	(void) closure;
+
+	return context_check (self) ? context_pairs (
+		self,
+		native.cerver_http_request_form_values_count (self->context),
+		native.cerver_http_request_form_value_at
+	) : NULL;
+
+}
