@@ -18,5 +18,5 @@ organizations, their permissions and MongoDB.
 
 Every block of code of this guide is run by the workflows of pycerver: the comment above each one says
 how (see [`blocks.py`](blocks.py)). The ones of the first chapter install a release, so they run when
-a pre-release is published; the rest, in every pull request. A block that stops working fails its build, and it
+a release or a pre-release is published; the rest, in every pull request. A block that stops working fails its build, and it
 is fixed or removed.
