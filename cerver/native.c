@@ -155,3 +155,135 @@ typedef struct Queue {
 } Queue;
 
 #pragma endregion
+
+#pragma region context
+
+typedef struct Context {
+
+	PyObject_HEAD
+
+	// NULL when the request was completed: it is of another request then
+	CerverHttpContext *context;
+
+	Queue *queue;
+	Py_ssize_t route;
+
+	// the views of the body that are alive: the request is not completed under them
+	Py_ssize_t views;
+
+	// the handler ended, nothing of the request can be used anymore
+	bool closed;
+
+	int status;
+
+	NativeResponse response;
+	PyObject *data;
+
+	// the headers of the response, that are given to cerver when the handler ends: an error does not have them
+	PyObject *headers;
+
+	// made the first time that they are asked for
+	PyObject *params;
+	PyObject *query;
+
+	// what the middlewares leave for the handler
+	PyObject *user;
+	PyObject *state;
+
+} Context;
+
+typedef struct Body {
+
+	PyObject_HEAD
+
+	Context *owner;
+
+	const char *data;
+	Py_ssize_t length;
+
+} Body;
+
+static PyTypeObject ContextType;
+static PyTypeObject BodyType;
+
+static bool context_check (const Context *self) {
+
+	if (self->closed) {
+		PyErr_SetString (native_context_error, "the request of this context already ended");
+	}
+
+	return !self->closed;
+
+}
+
+static bool native_status_check (const long status) {
+
+	const bool valid = (status >= NATIVE_STATUS_OK) && (status <= NATIVE_STATUS_LAST);
+	if (!valid) PyErr_SetString (PyExc_ValueError, "the status of a response goes from 200 to 599");
+
+	return valid;
+
+}
+
+static void context_complete (Context *self) {
+
+	CerverHttpContext *context = self->context;
+	self->context = NULL;
+
+	if (context) {
+		self->queue->active -= 1;
+		(void) native.cerver_http_context_complete (context);
+	}
+
+}
+
+// ends a use of the memory of the request, the last one after its handler completes it
+static void context_release (Context *self) {
+
+	self->views -= 1;
+	if (self->closed && !self->views) context_complete (self);
+
+}
+
+static void context_clear (Context *self) {
+
+	Py_CLEAR (self->data);
+	Py_CLEAR (self->headers);
+	Py_CLEAR (self->params);
+	Py_CLEAR (self->query);
+	Py_CLEAR (self->user);
+	Py_CLEAR (self->state);
+
+}
+
+// a context that no exchange got back, like the one of a thread that ended: cerver answers it with 500
+static void context_dealloc (Context *self) {
+
+	self->closed = true;
+	context_complete (self);
+	context_clear (self);
+	Py_DECREF ((PyObject *) self->queue);
+
+	Py_TYPE (self)->tp_free ((PyObject *) self);
+
+}
+
+static Context *context_create (Queue *queue, CerverHttpContext *pointer) {
+
+	Context *self = PyObject_New (Context, &ContextType);
+	if (self) {
+		(void) memset ((char *) self + sizeof (PyObject), 0, sizeof (Context) - sizeof (PyObject));
+
+		self->context = pointer;
+		self->queue = (Queue *) Py_NewRef ((PyObject *) queue);
+		queue->active += 1;
+
+		self->status = NATIVE_STATUS_OK;
+		self->route = ((const NativeRoute *) native.cerver_http_context_endpoint_custom_data (pointer))->index;
+	}
+
+	return self;
+
+}
+
+// what a client sends is not always utf-8: its bytes are kept, like the paths of the os module
