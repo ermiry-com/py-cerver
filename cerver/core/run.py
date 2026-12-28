@@ -2,6 +2,8 @@
 
 import signal
 import threading
+from queue import Empty
+from queue import SimpleQueue
 
 from .cerver import cerver_start, cerver_shutdown, cerver_teardown
 
@@ -19,10 +21,15 @@ def cerver_run_start (cerver: int, result: list) -> None:
 	"""Runs cerver_start () and keeps its result."""
 	result.append (cerver_start (cerver))
 
-def cerver_run_wait (stopped: threading.Event, thread: threading.Thread) -> None:
+def cerver_run_wait (stops: SimpleQueue, thread: threading.Thread) -> None:
 	"""Waits for a stop signal, or for cerver_start () to return by itself (it failed to start)."""
-	while ((not stopped.wait (CERVER_RUN_POLL_SECONDS)) and thread.is_alive ()):
-		pass
+	while (thread.is_alive ()):
+		try:
+			stops.get (timeout=CERVER_RUN_POLL_SECONDS)
+			break
+
+		except Empty:
+			pass
 
 def cerver_run (cerver: int) -> int:
 	"""Starts the cerver in a thread and waits in the calling thread for SIGINT or SIGTERM.
@@ -42,9 +49,10 @@ def cerver_run (cerver: int) -> int:
 	Returns:
 		0 when the cerver started, stopped and was released without errors.
 	"""
-	stopped = threading.Event ()
+	# its put () can interrupt its get (): the lock of an Event that is waited hangs the handler of a signal
+	stops = SimpleQueue ()
 	previous = {
-		number: signal.signal (number, lambda signum, frame: stopped.set ())
+		number: signal.signal (number, lambda signum, frame: stops.put (signum))
 		for number in CERVER_RUN_STOP_SIGNALS
 	}
 
@@ -52,7 +60,7 @@ def cerver_run (cerver: int) -> int:
 	thread = threading.Thread (target=cerver_run_start, args=(cerver, result), daemon=True)
 	thread.start ()
 
-	cerver_run_wait (stopped, thread)
+	cerver_run_wait (stops, thread)
 
 	shutdown = cerver_shutdown (cerver)
 	thread.join ()
