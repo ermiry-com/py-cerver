@@ -1,6 +1,7 @@
 """What decides if a request is let in says no when it fails: middlewares, authentications and validators."""
 
 import re
+from concurrent.futures import Future
 from ctypes import c_char_p, c_size_t, c_void_p
 
 import pytest
@@ -74,7 +75,15 @@ REPETITIONS = 20
 # what a function that decides does wrong
 FAILURES = ("raises", "exits", "text")
 
+REJECTIONS = (*FAILURES, "false")
+
+# like the False of NumPy 1, that is not a bool of Python and is read as a 0
+NUMPY_FALSE = type ("bool_", (), {"__index__": lambda self: 0}) ()
+
 PLACES = ("cerver", "group", "endpoint")
+
+# the callbacks that take any true value as a yes
+TRUTH_CALLBACKS = (HttpParamValidate, HttpWebSocketOnUpgrade)
 
 ran = []
 
@@ -90,6 +99,9 @@ def fails (kind: str | None, right):
 
 	if (kind == "text"):
 		result = "yes"
+
+	if (kind == "false"):
+		result = False
 
 	return result
 
@@ -214,7 +226,7 @@ def test_a_middleware_that_answered_and_did_not_say_it_stops_the_request (client
 def test_a_middleware_that_returns_nothing_continues (client):
 	assert client.get ("/api/nothing").status == HTTP_STATUS_OK
 
-@pytest.mark.parametrize ("kind", FAILURES)
+@pytest.mark.parametrize ("kind", REJECTIONS)
 def test_an_authentication_that_fails_rejects_the_request (client, kind):
 	assert client.get ("/private/data", headers={FAIL_HEADER: kind}).status == HTTP_STATUS_UNAUTHORIZED
 	assert ran == []
@@ -275,13 +287,14 @@ def test_a_callback_that_fails_says_no (monkeypatch, callback_type, arguments, n
 	for _ in range (200):
 		assert callback (*arguments) == no
 
-@pytest.mark.parametrize ("result, status", [(0, 0), (1, 1), (256, 1), (2 ** 32, 1), (2 ** 64, 1), (-1, 1), (None, 1)])
-@pytest.mark.parametrize ("callback_type, arguments", [(Delegate, 1), (HttpAuthenticationHandler, 2)])
-def test_only_a_zero_accepts (callback_type, arguments, result, status):
+@pytest.mark.parametrize ("result, status", [(0, 0), (1, 1), (256, 1), (2 ** 32, 1), (2 ** 64, 1), (-1, 1), (None, 1), (False, 1), (True, 1), (NUMPY_FALSE, 1)])
+@pytest.mark.parametrize ("callback_type", [Delegate, HttpAuthenticationHandler, HttpAuthResponseHandler])
+def test_only_a_zero_accepts (callback_type, result, status):
 	callback = callback_wrap (lambda *values: result, callback_type)
+	arguments = [0 if (type_ is c_void_p) else None for type_ in callback_type._argtypes_]
 
 	for _ in range (50):
-		assert callback (*[0] * arguments) == status
+		assert callback (*arguments) == status
 
 def test_an_authentication_that_waits_for_another_service_is_not_decided ():
 	callback = callback_wrap (lambda *values: HTTP_AUTHENTICATION_PENDING, HttpAuthenticationHandler)
@@ -312,6 +325,20 @@ def test_the_key_of_a_limiter_that_fails_does_not_limit ():
 @pytest.mark.parametrize ("result, valid", [(True, True), (re.match ("a", "a"), True), (None, False), (0, False)])
 def test_a_validator_takes_any_true_value (result, valid):
 	assert callback_wrap (lambda value, length: result, HttpParamValidate) (0, 0) is valid
+
+def generator_result ():
+	yield False
+
+async def async_generator_result ():
+	yield False
+
+@pytest.mark.parametrize ("function", [generator_result, async_generator_result, Future, lambda: map (bool, [False])])
+@pytest.mark.parametrize ("callback_type", TRUTH_CALLBACKS)
+def test_a_function_that_did_not_run_yet_is_a_no (callback_type, function):
+	callback = callback_wrap (lambda *values: function (), callback_type)
+	arguments = [0 if (type_ in (c_void_p, c_size_t)) else None for type_ in callback_type._argtypes_]
+
+	assert callback (*arguments) is False
 
 def test_a_middleware_without_a_result_continues_and_its_type_is_its_own ():
 	assert callback_wrap (lambda *values: None, HttpBeforeMiddleware) (0, 0) == HTTP_MIDDLEWARE_RESULT_CONTINUE

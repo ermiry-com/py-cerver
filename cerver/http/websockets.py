@@ -907,7 +907,7 @@ def _guarded (method: Callable) -> Callable:
 	return guarded
 
 def _guarded_upgrade (on_upgrade: Callable) -> Callable:
-	"""Returns an on_upgrade () that rejects the upgrade with 500 when it raises, or when it is async.
+	"""Returns an on_upgrade () that rejects the upgrade with 500 when it raises, or when it is async or yields.
 
 	The value that ctypes returned after an exception decided if the connection was accepted.
 	"""
@@ -1097,9 +1097,10 @@ class WebSocketReference:
 
 	def release (self) -> None:
 		"""Gives the reference back, the connection is not used through this object anymore."""
-		if (self.web_socket):
-			http_web_socket_release (self.web_socket)
-			self.web_socket = None
+		# it is forgotten first: a KeyboardInterrupt during the call does not let it be released again
+		web_socket, self.web_socket = self.web_socket, None
+		if (web_socket):
+			http_web_socket_release (web_socket)
 
 	def __enter__ (self) -> "WebSocketReference":
 		return self

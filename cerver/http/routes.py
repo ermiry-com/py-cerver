@@ -4,7 +4,7 @@ from ctypes import CFUNCTYPE, POINTER
 from ctypes import c_void_p, c_int, c_uint, c_char_p, c_bool, c_double, c_size_t
 from typing import Any, TypeAlias
 
-from ..callbacks import callback_failures, callback_own_type, callback_pointer, callback_status
+from ..callbacks import callback_authentication, callback_failures, callback_own_type, callback_pointer
 from ..lib import lib_function
 
 from .remote import HTTP_AUTHENTICATION_PENDING
@@ -57,13 +57,12 @@ HTTP_ROUTE_AUTH_TYPE_CERTIFICATE = 3
 HttpHandler: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore
 
 # unsigned int (*) (const HttpReceive *, const HttpRequest *), returns 0 when the request is authenticated
-# callback_wrap () creates one that rejects the request when its function fails. False is 0, so a function that returns
-# False to reject accepts the request: it returns 1
+# callback_wrap () creates one that rejects the request when its function fails or returns False
 HttpAuthenticationHandler: TypeAlias = CFUNCTYPE (c_uint, c_void_p, c_void_p) # type: ignore
 
 def http_authentication_status (result: Any) -> int:
 	"""Returns the result of an authentication for C, one that waits for another service is not decided yet."""
-	return HTTP_AUTHENTICATION_PENDING if (result == HTTP_AUTHENTICATION_PENDING) else callback_status (result)
+	return HTTP_AUTHENTICATION_PENDING if (result == HTTP_AUTHENTICATION_PENDING) else callback_authentication (result)
 
 callback_failures[HttpAuthenticationHandler] = (1, http_authentication_status)
 

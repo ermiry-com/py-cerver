@@ -9,7 +9,7 @@ from ctypes import CFUNCTYPE, POINTER, Structure
 from ctypes import c_char_p, c_int, c_size_t, c_uint, c_void_p
 from typing import TypeAlias
 
-from ..callbacks import callback_failures, callback_status
+from ..callbacks import callback_authentication, callback_failures
 from ..lib import lib_function
 
 __all__ = [
@@ -77,8 +77,8 @@ HttpAuthResponsePointer: TypeAlias = POINTER (HttpAuthResponse) # type: ignore
 # what decides with the answer: (http_receive, request, response, data) returns 0 when the request is authenticated
 HttpAuthResponseHandler: TypeAlias = CFUNCTYPE (c_uint, c_void_p, c_void_p, HttpAuthResponsePointer, c_void_p) # type: ignore
 
-# with callback_wrap (), a function that fails rejects the request
-callback_failures[HttpAuthResponseHandler] = (1, callback_status)
+# with callback_wrap (), a function that fails or returns False rejects the request
+callback_failures[HttpAuthResponseHandler] = (1, callback_authentication)
 
 http_auth_request = lib_function (
 	"http_auth_request", [c_void_p, HttpAuthRequestPointer, c_void_p, c_void_p], c_uint,

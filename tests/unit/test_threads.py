@@ -7,6 +7,8 @@ Bugs these tests fixed:
 """
 
 import ctypes
+import subprocess
+import sys
 import threading
 import time
 import pytest
@@ -34,6 +36,51 @@ QUEUE_SIZE = 16
 
 WAIT_SECONDS = 8
 SHORT_TIMEOUT_MILLISECONDS = 16
+SCRIPT_TIMEOUT_SECONDS = 32
+
+# a SIGINT that arrives while delete () waits for a job, and then a second delete ()
+INTERRUPTED_SCRIPT = """
+import os
+import signal
+import sys
+import threading
+import time
+from cerver.threads import Worker
+from cerver.threads import WorkerManager
+
+started = threading.Event ()
+finished = threading.Event ()
+
+def main_function ():
+	return sys._current_frames ()[threading.main_thread ().ident].f_code.co_name
+
+def work (data):
+	started.set ()
+	while (main_function () != "delete"):
+		time.sleep (0.01)
+
+	# the call of delete () waits for this job
+	time.sleep (0.5)
+	os.kill (os.getpid (), signal.SIGINT)
+	time.sleep (0.5)
+	finished.set ()
+
+owner = Worker ("interrupted", work) if (sys.argv[1] == "worker") else WorkerManager ("interrupted", work)
+assert owner.start () == 0
+assert owner.push ({"value": 1}) == 0
+assert started.wait (8)
+
+interrupted = False
+try:
+	owner.delete ()
+
+except KeyboardInterrupt:
+	interrupted = True
+
+assert finished.is_set ()
+owner.delete ()
+print ("interrupted" if (interrupted) else "not interrupted", flush=True)
+"""
 
 class TestThpool:
 
@@ -211,3 +258,12 @@ class TestWorkerManager:
 	def test_invalid_limits (self):
 		with pytest.raises (ValueError):
 			WorkerManager ("unit-invalid", lambda data: None, min_workers=4, max_workers=1)
+
+@pytest.mark.parametrize ("kind", ["worker", "manager"])
+def test_a_delete_that_was_interrupted_does_not_release_again (kind):
+	result = subprocess.run (
+		[sys.executable, "-c", INTERRUPTED_SCRIPT, kind], capture_output=True, text=True, timeout=SCRIPT_TIMEOUT_SECONDS
+	)
+
+	assert result.returncode == 0, result.stderr
+	assert result.stdout.splitlines ()[-1] == "interrupted"

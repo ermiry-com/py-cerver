@@ -140,7 +140,7 @@ class HttpTestClient:
 
 		# with a fixed one, the requests could be answered by another process that already has it
 		if (cerver_listener_get_port (self.cerver, CERVER_LISTENER_MAIN)):
-			cerver_teardown (self.cerver)
+			self.release ()
 			raise RuntimeError ("The cerver of the test does not use the port that its function gets")
 
 		cerver_set_drain_timeout (self.cerver, HTTP_TEST_DRAIN_SECONDS)
@@ -223,20 +223,26 @@ class HttpTestClient:
 
 		return ended
 
+	def release (self) -> None:
+		"""Releases the cerver, that must not be running."""
+		# it is forgotten first: a KeyboardInterrupt during the call does not let it be released again
+		cerver, self.cerver = self.cerver, None
+		cerver_teardown (cerver)
+
 	def stop (self) -> None:
 		"""Stops the cerver, waits for its thread and releases it.
 
 		Raises:
 			RuntimeError: If cerver_start () did not return, the cerver can not be released while it runs.
 		"""
-		cerver_shutdown (self.cerver)
+		if (self.cerver):
+			cerver_shutdown (self.cerver)
 
-		self.thread.join (self.timeout)
-		if (self.thread.is_alive ()):
-			raise RuntimeError ("The cerver of the test did not stop, it is not released")
+			self.thread.join (self.timeout)
+			if (self.thread.is_alive ()):
+				raise RuntimeError ("The cerver of the test did not stop, it is not released")
 
-		cerver_teardown (self.cerver)
-		self.cerver = None
+			self.release ()
 
 	def request (
 		self, method: str, path: str,
