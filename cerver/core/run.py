@@ -5,17 +5,26 @@ import threading
 from queue import Empty
 from queue import SimpleQueue
 
+from ..utils.log import cerver_log_error
+
 from .cerver import cerver_start, cerver_shutdown, cerver_teardown
 
 __all__ = [
 	"CERVER_RUN_STOP_SIGNALS", "CERVER_RUN_POLL_SECONDS",
-	"cerver_run"
+	"cerver_run_starts", "cerver_run_stops", "cerver_run"
 ]
 
 CERVER_RUN_STOP_SIGNALS = (signal.SIGINT, signal.SIGTERM)
 
 # how often the waiting thread checks that cerver_start () is still running
 CERVER_RUN_POLL_SECONDS = 1
+
+# what cerver_run () calls after the cerver stopped to accept and before its teardown, like the stop of the loop of
+# the async handlers
+cerver_run_stops: list = []
+
+# what cerver_run () calls before it starts its cerver, like what opens again the loop of the async handlers
+cerver_run_starts: list = []
 
 def cerver_run_start (cerver: int, result: list) -> None:
 	"""Runs cerver_start () and keeps its result."""
@@ -56,6 +65,9 @@ def cerver_run (cerver: int) -> int:
 		for number in CERVER_RUN_STOP_SIGNALS
 	}
 
+	for start in list (cerver_run_starts):
+		start ()
+
 	result = []
 	thread = threading.Thread (target=cerver_run_start, args=(cerver, result), daemon=True)
 	thread.start ()
@@ -64,6 +76,15 @@ def cerver_run (cerver: int) -> int:
 
 	shutdown = cerver_shutdown (cerver)
 	thread.join ()
+
+	# the exception of one does not skip the teardown
+	for stop in list (cerver_run_stops):
+		try:
+			stop ()
+
+		except BaseException as error:
+			cerver_log_error (f"A stop of cerver_run () failed: {error!r}".encode ("utf-8", "backslashreplace"))
+
 	teardown = cerver_teardown (cerver)
 
 	# None is a handler that was not installed from python, it can not be restored
