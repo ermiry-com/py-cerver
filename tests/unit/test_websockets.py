@@ -123,6 +123,19 @@ class TestHandlers:
 		for name, _ in ws.HttpWebSocketHandlers._fields_:
 			assert getattr (handlers, name), name
 
+	def test_an_upgrade_that_yields_is_rejected (self):
+		def on_upgrade (http_receive, request, upgrade):
+			yield False
+
+		upgrade = ws.HttpWebSocketUpgrade ()
+		handlers = ws.web_socket_handlers (on_upgrade=on_upgrade)
+		try:
+			assert handlers.on_upgrade (None, None, ctypes.pointer (upgrade)) is False
+			assert upgrade.status == 500
+
+		finally:
+			ws.web_socket_handlers_release (handlers)
+
 	def test_protocols (self):
 		array, count = ws.web_socket_protocols (["chat", b"superchat"])
 		assert count == 2
@@ -215,6 +228,25 @@ class TestReference:
 		assert reference.close () == 1
 		reference.release ()
 		reference.release ()
+
+	def test_a_release_that_was_interrupted_is_not_repeated (self, monkeypatch):
+		released = []
+
+		# a SIGINT during the call raises when it returns
+		def release (web_socket):
+			released.append (web_socket)
+			if (len (released) == 1):
+				raise KeyboardInterrupt
+
+		monkeypatch.setattr (ws, "http_web_socket_retain", lambda web_socket: web_socket)
+		monkeypatch.setattr (ws, "http_web_socket_release", release)
+
+		reference = ws.web_socket_keep (1)
+		with pytest.raises (KeyboardInterrupt):
+			reference.release ()
+
+		reference.release ()
+		assert released == [1]
 
 class TestTarget:
 
