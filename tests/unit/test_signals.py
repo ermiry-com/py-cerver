@@ -23,6 +23,9 @@ STOPS = signals.CERVER_STOP_SIGNALS
 
 CERVER = 42
 
+# a signal that is not of the cerver, as python writes it
+OTHER = bytes ((signal.SIGUSR1, ))
+
 # a function of C that takes an int, like a handler, and does nothing with it
 C_HANDLER = ctypes.cast (libc.abs, ctypes.c_void_p).value
 
@@ -275,6 +278,53 @@ class TestLeavesEverythingAsItWas:
 
 		finally:
 			signal.signal (signal.SIGUSR1, user)
+
+	def test_when_the_pipe_is_full_at_the_end (self, cerver, monkeypatch):
+		"""The thread does not read until the end waits for it, so no part of it depends on the time."""
+		reader, writer = os.pipe ()
+		os.set_blocking (writer, False)
+		previous = signal.set_wakeup_fd (writer)
+		stalled = threading.Event ()
+		released = threading.Event ()
+		set_blocking = os.set_blocking
+
+		def forward (self, data: bytes) -> None:
+			stalled.set ()
+			released.wait (WAIT_SECONDS)
+
+		def set_blocking_released (descriptor: int, blocking: bool) -> None:
+			set_blocking (descriptor, blocking)
+			if (blocking):
+				released.set ()
+
+		def fill () -> None:
+			watched = signals.signals_active[0].writer
+			os.write (watched, OTHER)
+			assert stalled.wait (WAIT_SECONDS)
+
+			with pytest.raises (BlockingIOError):
+				while (True):
+					os.write (watched, OTHER)
+
+		cerver.before = fill
+		cerver.needs = 0
+
+		try:
+			before = state ()
+
+			with monkeypatch.context () as patch:
+				patch.setattr (signals.CerverSignals, "forward", forward)
+				patch.setattr (signals.os, "set_blocking", set_blocking_released)
+
+				assert cerver.run () == 7
+
+			assert released.is_set ()
+			assert state () == before
+
+		finally:
+			signal.set_wakeup_fd (previous)
+			os.close (reader)
+			os.close (writer)
 
 	def test_when_the_owner_of_the_descriptor_closed_it (self, cerver):
 		reader, writer = os.pipe ()
