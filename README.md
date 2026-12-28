@@ -173,9 +173,9 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
 handler is created; a decorator between them needs `functools.wraps`, that keeps the mark of the signature.
 
-**An `HttpAuthenticationHandler` returns 0 to accept a request and 1 to reject it,** so one that returns `False` accepts
-it. It is created with `callback_wrap ()`, that rejects the request when the function fails. A `before` middleware rejects
-with `HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
+**An `HttpAuthenticationHandler` returns 0 to accept a request, or what `http_auth_request ()` returned.** Created with
+`callback_wrap ()`, any other result rejects it, also `True` and `False`, and so does a function that fails. A `before`
+middleware rejects with `HTTP_MIDDLEWARE_RESULT_STOP`: one that returns `False` lets the request continue.
 
 **An `HttpDecodeData` that fails gives no data to a request whose token is good:** its handler takes a request without
 its data as one that is rejected, never as one without limits.
