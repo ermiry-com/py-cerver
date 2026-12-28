@@ -1,17 +1,12 @@
 ## General
-- Released pycerver 1.1.26, for cerver 2.0.4 or newer: an authentication that returns False rejects
-- To check before the update: the functions that authenticate in a service return the number 0 to accept, not False
+- Released pycerver 1.1.27, for cerver 2.0.4 or newer: a service always stops when it gets a SIGINT or a SIGTERM
 
-## HTTP
-- An authentication that returns False rejects, with an HttpAuthenticationHandler or a Delegate created by callback_wrap ()
-- Rejecting the generators, the iterators & the futures that a param validator returns, like what is async
-
-## Threads
-- A Worker, a WorkerManager & an HttpTestClient are released only one time when a signal interrupts their release
+## Core
+- Fixed a signal that could hang cerver_run () for ever, when it arrived in the moment of its wait that has a lock, or right after another signal
 
 ## Docs
-- Fixed the result of an HttpAuthenticationHandler in the README
-- Added the changes of the authentications, the validators & the workers to the incompatibilities
+- Added the change of cerver_run () to the incompatibilities
 
 ## Tests
-- Added the tests of an authentication that returns False or True, of the results that did not run yet & of the interrupted releases
+- Added the test of a signal in every line of the wait of cerver_run ()
+- The test of the stop with SIGTERM does not send a SIGINT too
