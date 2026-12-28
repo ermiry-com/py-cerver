@@ -3,6 +3,25 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2.1 (from 1.2)
+
+1.2.1 takes the same cervers as 1.2, from 2.1. Nothing has to change in a service.
+
+- **A signal always stops a `cerver_start ()` of the main thread.** A SIGINT or a SIGTERM with a handler of
+  `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before.
+  Some signals were lost before, and the process went on until it was killed: one that arrived while the cerver
+  started, and, with `CERVER_HANDLER_TYPE_THREADS`, one that arrived while clients connected all the time.
+- **While `cerver_start ()` runs in the main thread, `signal.getsignal ()` returns another handler** for those two
+  signals, the main thread blocks them, and `signal.set_wakeup_fd ()` is taken. All of it is as it was when it returns.
+  A process that is forked from another thread in the meantime has the handlers of the application.
+- **`cerver_start ()` is a function of Python.** It does not have `argtypes` nor `restype`; the function of ctypes is
+  `cerver_start_wait ()`, that does what `cerver_start ()` did.
+
+This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
+and a process that a handler of a request creates, with `subprocess`, `multiprocessing` or `os.fork ()`, starts with both
+blocked. `terminate ()` does not stop it, `kill ()` does. The chapter [Deploy](guide/06-deploy.md) of the guide has an
+executor whose processes stop.
+
 ## 1.2 (from 1.1.28)
 
 1.2 needs cerver 2.1, and a pycerver 1.1 needs a cerver 2.0: update both together. This is everything that changes for a
