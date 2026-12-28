@@ -51,9 +51,9 @@ Check that the package loads its library:
 python3 -c "from cerver import version; print (version)"
 ```
 
-It prints the version of pycerver, like `{'id': '1.2b-37', ..., 'cerver': '2.1b-41'}`. Its `cerver` is
-the oldest cerver that this pycerver works with, that is also for cerver 2.1; the one inside the
-package is in the file `cerver/bundled/version.txt` of where it was installed.
+It prints the version of pycerver, like `{'id': '1.2b-37', ..., 'cerver': '2.1.1'}`. Its `cerver` is
+the oldest cerver that this pycerver works with; the one inside the package is in the file
+`cerver/bundled/version.txt` of where it was installed.
 
 What to know about the compiled package:
 
@@ -94,7 +94,7 @@ the headers of OpenSSL:
 apt-get update
 apt-get install -y build-essential wget libssl-dev python3-venv
 
-CERVER=2.1b-41
+CERVER=2.1.1
 wget -q -O cerver.tar.gz https://github.com/ermiry/cerver/archive/$CERVER.tar.gz
 tar xzf cerver.tar.gz
 make -C cerver-$CERVER -j4
