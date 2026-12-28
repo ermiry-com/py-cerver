@@ -3,6 +3,17 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-36 (from 1.2b-35)
+
+1.2b-36 takes the same cervers as 1.2b-35, from 2.1b-41.
+
+- **A schema has its own copy of each `field ()`.** To change the object that `field ()` returned after the class was
+  created does not change the schema; the one of the schema is in its `http_fields`.
+- **The text of the `TypeError` of a limit that is not of the type of its field is another one,** and it says if the
+  limit is of the field or of its items.
+- **New:** the `items` of `field ()`, the limits of each item of a list. The limits of a date are checked and are not
+  in the OpenAPI document, like the ones of a field that is a date.
+
 ## 1.2b-35 (from 1.2b-34)
 
 1.2b-35 takes the same cervers as 1.2b-34, from 2.1b-41. Check the first change before the update.

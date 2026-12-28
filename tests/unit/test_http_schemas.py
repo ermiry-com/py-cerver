@@ -19,6 +19,7 @@ from cerver.http import HttpResult
 from cerver.http import REQUEST_METHOD_GET
 from cerver.http.decorators import HttpGroup
 from cerver.http.decorators import http_group_function_check
+from cerver.http.openapi import http_openapi_schema
 from cerver.http.schemas import HTTP_SCHEMA_MAX_DEPTH
 from cerver.http.schemas import HTTP_SCHEMA_MAX_ERRORS
 from cerver.http.schemas import HTTP_SCHEMA_NAME_SIZE
@@ -256,6 +257,113 @@ class TestSizes:
 
 	def test_a_text_that_can_not_be_sent_is_not_one (self):
 		assert errors_of (Item, {"name": "\ud800", "price": 1}) == {"name": INVALID.format ("name")}
+
+TAG = field (min_len=1, max_len=5, pattern="[a-z]+", description="A word.")
+
+class Limited (HttpSchema):
+	tags: list [str] = field (default=list, max_items=3, items=TAG)
+	names: list [str | None] = field (default=list, items=TAG)
+	scores: list [int] = field (default=list, items=field (minimum=0, maximum=10))
+	ratios: list [float] | None = field (default=None, items=field (maximum=1))
+	days: list [date] = field (default=list, items=field (minimum=date (2026, 1, 1)))
+	groups: list [list [str]] = field (default=list, items=field (min_items=1, max_items=2, items=TAG))
+	sizes: list [Size] = field (default=list, items=field (description="A size."))
+
+class TestItems:
+	def test_the_items_that_are_between_their_limits (self):
+		data = {
+			"tags": ["a", "abcde"], "names": [None, "a"], "scores": [0, 10], "ratios": [1.0], "days": ["2026-01-01"],
+			"groups": [["a"], ["a", "b"]], "sizes": [{"width": 1, "height": 1}]
+		}
+
+		assert Limited.parse (data).dump () == data
+
+	@pytest.mark.parametrize ("name, value, path", [
+		("tags", ["a", ""], "tags.1"), ("tags", ["abcdef"], "tags.0"), ("tags", ["a", "b", "C"], "tags.2"), ("tags", ["a", 5], "tags.1"),
+		("names", [None, ""], "names.1"), ("scores", [0, 11], "scores.1"), ("scores", [-1], "scores.0"), ("ratios", [1.5], "ratios.0"),
+		("days", ["2025-12-31"], "days.0"), ("groups", [["a"], []], "groups.1"), ("groups", [["a"], ["a", "b", "c"]], "groups.1"),
+		("groups", [["a"], ["a", "B"]], "groups.1.1")
+	])
+	def test_an_item_out_of_its_limits_has_its_place (self, name, value, path):
+		assert list (errors_of (Limited, {name: value})) == [path]
+
+	def test_the_error_of_an_item_says_its_limits (self):
+		errors = errors_of (Limited, {"tags": ["abcdef"], "scores": [11]})
+
+		assert ("1" in errors["tags.0"]) and ("5" in errors["tags.0"])
+		assert ("0" in errors["scores.0"]) and ("10" in errors["scores.0"])
+
+	def test_the_size_of_the_list_goes_before_its_items (self):
+		assert list (errors_of (Limited, {"tags": ["", "", "", ""]})) == ["tags"]
+
+	def test_the_errors_of_the_items_stop_at_the_most_of_a_request (self):
+		assert len (errors_of (Limited, {"scores": [11] * 1000})) == HTTP_SCHEMA_MAX_ERRORS
+
+	def test_the_items_of_a_query (self):
+		class Tags (HttpSchema):
+			tags: list [str] = field (default=list, items=TAG)
+
+		assert Tags.parse ({"tags": "a,b"}, convert=True).tags == ["a", "b"]
+		assert list (errors_of (Tags, {"tags": "a,,B"}, convert=True)) == ["tags.1", "tags.2"]
+		assert Tags.parse ({"tags": ""}, convert=True).tags == []
+
+	def test_the_limits_of_the_items_can_be_of_two_fields (self):
+		assert Limited.http_fields["tags"].items.name == "tags"
+		assert Limited.http_fields["names"].items.name == "names"
+		assert (TAG.name, TAG.type) == (None, None)
+
+	def test_a_field_of_two_schemas_has_the_type_of_each_one (self):
+		shared = field (default=list, items=field (max_len=2))
+
+		class First (HttpSchema):
+			tags: list [str] = shared
+
+		class Second (HttpSchema):
+			names: list [str | None] = shared
+
+		with pytest.raises (TypeError):
+			type ("Bad", (HttpSchema, ), {"__annotations__": {"value": list [int]}, "value": shared})
+
+		assert (First.http_fields["tags"].name, Second.http_fields["names"].name) == ("tags", "names")
+		assert First.parse ({"tags": ["ab"]}).tags == ["ab"]
+		assert list (errors_of (First, {"tags": [None]})) == ["tags.0"]
+		assert Second.parse ({"names": [None]}).names == [None]
+
+	def test_a_schema_inherits_the_limits_of_the_items (self):
+		class More (Limited):
+			other: int = 0
+
+		assert list (errors_of (More, {"tags": ["abcdef"]})) == ["tags.0"]
+
+	def test_the_error_of_the_class_says_that_the_limit_is_of_the_items (self):
+		with pytest.raises (TypeError, match="items of the field tags"):
+			type ("Bad", (HttpSchema, ), {"__annotations__": {"tags": list [str]}, "tags": field (max_items=1, items=field (minimum=1))})
+
+	def test_the_document_has_the_limits_of_the_items (self):
+		properties = http_openapi_schema (Limited)["properties"]
+		tag = {"type": "string", "minLength": 1, "maxLength": 5, "pattern": "^(?:[a-z]+)$"}
+
+		assert properties["tags"] == {"type": "array", "items": {**tag, "description": "A word."}, "maxItems": 3, "default": []}
+		assert properties["names"]["items"] == {"anyOf": [tag, {"type": "null"}], "description": "A word."}
+		assert properties["scores"]["items"] == {"type": "integer", "minimum": 0, "maximum": 10}
+		assert properties["ratios"]["anyOf"][0]["items"] == {"type": "number", "maximum": 1}
+		assert properties["groups"]["items"] == {
+			"type": "array", "items": {**tag, "description": "A word."}, "minItems": 1, "maxItems": 2
+		}
+		assert properties["sizes"]["items"] == {"$ref": "#/$defs/Size", "description": "A size."}
+
+	def test_the_items_that_can_not_have_limits_fail_with_the_class (self):
+		for annotation, limits in (
+			(str, field (max_len=1)), (list [int], field (max_len=1)), (list [str], field (minimum=1)), (list [str], field (max_items=1)),
+			(list [Size], field (max_len=1)), (list [str], field (items=field ())), (list [list [str]], field (max_len=1))
+		):
+			with pytest.raises (TypeError):
+				type ("Bad", (HttpSchema, ), {"__annotations__": {"value": annotation}, "value": field (items=limits)})
+
+	def test_the_items_are_a_field_without_a_default (self):
+		for items in ({"max_len": 1}, str, 5, field (default="a"), field (default=None)):
+			with pytest.raises (TypeError):
+				field (items=items)
 
 class TestStrict:
 	def test_a_field_that_is_not_of_the_schema_is_ignored (self):

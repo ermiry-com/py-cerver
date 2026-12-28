@@ -13,18 +13,10 @@ PYTHON="${PYTHON:-/opt/python/cp312-cp312/bin/python}"
 # the library never stays in the tree, a later build would take it
 trap 'rm -rf cerver/bundled build pycerver.egg-info "$WORK"' EXIT
 
-# the mirrors of the system can stop answering, and dnf waits without a limit
+. wheels/retry.sh
+
 if [ ! -f /usr/include/openssl/ssl.h ]; then
-	for attempt in 1 2 3; do
-		timeout -k 10 120 dnf install -y -q openssl-devel && break
-
-		if [ "$attempt" = 3 ]; then
-			echo "build: openssl-devel could not be installed" >&2; exit 1
-		fi
-
-		echo "build: attempt $attempt to install openssl-devel failed, trying again" >&2
-		sleep 5
-	done
+	retry dnf install -y -q openssl-devel
 fi
 
 SOURCES="$WORK/cerver-${CERVER_VERSION}"
@@ -32,7 +24,7 @@ if [ -n "${CERVER_DIR:-}" ]; then
 	# a copy, the tree of the caller is not touched
 	cp -r "$CERVER_DIR" "$SOURCES"
 else
-	curl -fsSL -o "$WORK/cerver.tar.gz" "https://github.com/ermiry/cerver/archive/${CERVER_VERSION}.tar.gz"
+	retry curl -fsSL -o "$WORK/cerver.tar.gz" "https://github.com/ermiry/cerver/archive/${CERVER_VERSION}.tar.gz"
 	echo "$(cat wheels/cerver.sha256)  $WORK/cerver.tar.gz" | sha256sum -c - > /dev/null
 	tar xzf "$WORK/cerver.tar.gz" -C "$WORK"
 fi
@@ -85,7 +77,7 @@ install -m 644 "$SOURCES/NOTICE" "$SOURCES/LICENSE.md" "$SOURCES/thirdparty.md" 
 install -m 644 wheels/licenses/thirdparty.txt wheels/licenses/modp_b64.txt wheels/licenses/MPL-2.0.txt cerver/bundled/
 printf '%s\n' "$BUILT_VERSION" > cerver/bundled/version.txt
 
-"$PYTHON" -m pip install -q --root-user-action ignore build==1.6.1 wheel==0.48.0 auditwheel==6.8.2
+retry "$PYTHON" -m pip install -q --root-user-action ignore build==1.6.1 wheel==0.48.0 auditwheel==6.8.2
 "$PYTHON" -m build --wheel --outdir "$WORK/dist" > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
 
 # the compiled package has the licenses of cerver and of the code that it includes, the source one only its own

@@ -81,7 +81,7 @@ class NoteInput (HttpSchema):
 	"""What a member sends to create a note."""
 	title: str = field (min_len=1, max_len=TITLE_MAXIMUM)
 	text: str = field (default="", max_len=TEXT_MAXIMUM)
-	tags: list [str] = field (default=list, max_items=TAGS_MAXIMUM, description="Each one up to 32 characters.")
+	tags: list [str] = field (default=list, max_items=TAGS_MAXIMUM, items=field (min_len=1, max_len=TAG_MAXIMUM))
 	ttl: int = field (default=TTL_DEFAULT, minimum=1, maximum=TTL_MAXIMUM, description="The seconds that it lives.")
 
 class Note (HttpSchema):

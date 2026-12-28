@@ -8,9 +8,8 @@ from bson import ObjectId
 
 from auth import ROLE_MEMBER, ROLE_OWNER, ROLE_READER, member_require, role_allows
 from db import NOTES, db_collection
-from errors import SERVICE_ERROR_FORBIDDEN, SERVICE_ERROR_NOT_FOUND, ServiceError, errors_check
+from errors import SERVICE_ERROR_FORBIDDEN, SERVICE_ERROR_NOT_FOUND, ServiceError
 from handler import job_reference
-from schemas import TAG_MAXIMUM
 
 def note_values (note: dict) -> dict:
 	"""The values of a note that a client gets."""
@@ -23,15 +22,6 @@ def note_values (note: dict) -> dict:
 		"tags": note["tags"],
 		"date": note["date"]
 	}
-
-def tags_check (tags: list) -> None:
-	"""Checks each tag of a note: the schema limits how many they are, and each one is a text of any length."""
-	errors = {
-		f"tags.{index}": f"Field tags.{index} must be between 1 and {TAG_MAXIMUM} characters long."
-		for index, tag in enumerate (tags) if (not (1 <= len (tag) <= TAG_MAXIMUM))
-	}
-
-	errors_check (errors)
 
 def note_fetch (organization: ObjectId, note: ObjectId) -> dict:
 	"""Returns a note of an organization.
@@ -70,7 +60,6 @@ def note_create (job: dict) -> dict:
 	member_require (job["caller"], organization, ROLE_MEMBER)
 
 	body = job["body"]
-	tags_check (body.tags)
 
 	now = int (time.time ())
 	note = {
