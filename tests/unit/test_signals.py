@@ -234,6 +234,84 @@ class TestLeavesEverythingAsItWas:
 		assert len (warnings) == 1
 		assert state () == before
 
+	@pytest.mark.parametrize ("name", ("mask", "wakeup", "join", "handlers"))
+	def test_when_the_handler_of_another_signal_raises_at_the_end (self, cerver, monkeypatch, name):
+		"""It runs in the main thread, between two lines of the end."""
+		class Raised (Exception):
+			pass
+
+		def fails (number, frame):
+			raise Raised ()
+
+		owner, function = {
+			"mask": (signal, "pthread_sigmask"), "wakeup": (signal, "set_wakeup_fd"),
+			"join": (threading.Thread, "join"), "handlers": (signal, "signal")
+		}[name]
+
+		original = getattr (owner, function)
+		raised = []
+
+		def interrupted (*args, **values):
+			if (("returned" in cerver.events) and (not raised)):
+				raised.append (True)
+				signal.raise_signal (signal.SIGUSR1)
+
+			return original (*args, **values)
+
+		user = signal.signal (signal.SIGUSR1, fails)
+		before = state ()
+		later (send (signal.SIGTERM))
+
+		try:
+			with monkeypatch.context () as patch:
+				patch.setattr (owner, function, interrupted)
+
+				with pytest.raises (Raised):
+					cerver.run ()
+
+			assert state () == before
+			assert cerver.events == ["returned", signal.SIGTERM]
+			assert signals.signals_active == []
+
+		finally:
+			signal.signal (signal.SIGUSR1, user)
+
+	def test_when_the_owner_of_the_descriptor_closed_it (self, cerver):
+		reader, writer = os.pipe ()
+		os.set_blocking (writer, False)
+		previous = signal.set_wakeup_fd (writer)
+		cerver.before = lambda: os.close (writer)
+		later (send (signal.SIGTERM))
+
+		try:
+			assert cerver.run () == 7
+			assert signal.set_wakeup_fd (-1) == -1
+			assert cerver.events == ["returned", signal.SIGTERM]
+
+		finally:
+			signal.set_wakeup_fd (previous)
+			os.close (reader)
+
+	def test_when_a_handler_can_not_be_read_again (self, cerver, monkeypatch):
+		monkeypatch.setattr (signals, "cerver_log_warning", lambda message: None)
+		before = state ()
+		original = signals.signals_action
+		reads = []
+
+		def fails (number: int) -> ctypes.Array:
+			reads.append (number)
+			if (len (reads) == 2):
+				raise OSError ("no more")
+
+			return original (number)
+
+		cerver.needs = 0
+		with monkeypatch.context () as patch:
+			patch.setattr (signals, "signals_action", fails)
+			assert cerver.run () == 7
+
+		assert state () == before
+
 	def test_the_flags_of_a_handler (self, cerver):
 		signal.siginterrupt (signal.SIGTERM, False)
 		before = state ()
