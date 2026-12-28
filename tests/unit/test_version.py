@@ -33,6 +33,11 @@ pytestmark = [pytest.mark.unit]
 PACKAGE_ROOT = Path (__file__).resolve ().parent.parent.parent
 README_VERSION_PATTERN = re.compile (r"(?:pycerver==|/tags/)([0-9.]+(?:b-?[0-9]+)?)")
 
+README_ROW_PATTERN = re.compile (r"^\| ([0-9.]+) \| ([^|]+) \|", re.MULTILINE)
+
+# the ones before cerver changed the names of its functions with _by_
+OLD_UNSUPPORTED_VERSIONS = {"1.1.1": "2.0b-74", "1.1": "2.0b-74", "1.0": "2.0b-74"}
+
 LIBRARY_PATH = "/opt/libcerver.so"
 CONFIGURED_PATH = "/srv/libcerver.so"
 
@@ -71,6 +76,14 @@ class TestReadme:
 
 		assert [found.rstrip (".") for found in README_VERSION_PATTERN.findall (text)] == [PYCERVER_VERSION]
 		assert f"| {PYCERVER_VERSION} | {CERVER_MINIMUM_VERSION} or newer, before {CERVER_UNSUPPORTED_VERSION} |" in text
+
+	def test_every_version_of_the_table_says_the_cerver_that_it_does_not_take (self):
+		text = (PACKAGE_ROOT / "README.md").read_text (encoding="utf-8")
+		rows = README_ROW_PATTERN.findall (text)
+
+		assert rows[0][0] == PYCERVER_VERSION
+		for name, needed in rows:
+			assert needed.endswith (f" or newer, before {OLD_UNSUPPORTED_VERSIONS.get (name, CERVER_UNSUPPORTED_VERSION)}"), name
 
 	def test_the_file_of_the_version (self):
 		assert (PACKAGE_ROOT / "version.txt").read_text ().strip () == PYCERVER_VERSION
