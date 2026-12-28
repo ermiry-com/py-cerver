@@ -1,7 +1,7 @@
 """The HTTP cerver: its configuration, routes, requests, responses, validators and HTTP/2, and the HTTP client."""
 
 from . import after, algorithms, calls, clients, compression, conditional, content, coroutines, date, decorators
-from . import headers, idempotency
+from . import events, headers, idempotency
 from . import middleware, multipart, openapi, origin, proxy, remote, results, routes, schemas, signatures
 from . import status, tree, url, utils, validator
 from . import cerver, http2, requests, responses, validation, websockets
@@ -17,6 +17,7 @@ from .content import *
 from .coroutines import *
 from .date import *
 from .decorators import *
+from .events import *
 from .headers import *
 from .http2 import *
 from .idempotency import *
@@ -42,7 +43,7 @@ from .websockets import *
 
 __all__ = (
 	after.__all__ + algorithms.__all__ + calls.__all__ + cerver.__all__ + clients.__all__ + compression.__all__ +
-	conditional.__all__ + content.__all__ + coroutines.__all__ + date.__all__ + decorators.__all__ + 
+	conditional.__all__ + content.__all__ + coroutines.__all__ + date.__all__ + decorators.__all__ + events.__all__ +
 	headers.__all__ + http2.__all__ + idempotency.__all__ +
 	middleware.__all__ + multipart.__all__ + openapi.__all__ + origin.__all__ + proxy.__all__ + remote.__all__ +
 	requests.__all__ + responses.__all__ + results.__all__ + routes.__all__ +
