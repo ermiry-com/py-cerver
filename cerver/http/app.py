@@ -185,3 +185,92 @@ class HttpApp (HttpGroup):
 		self.lifecycle = RLock ()
 		self.owner: Thread | None = None
 		self.left = False
+
+	def create (self) -> None:
+		"""Creates the cerver with its settings, its queue and its routes."""
+		self.cerver = bindings.cerver_create_web (lib_c_string (self.name), self.port, CONNECTION_QUEUE)
+		if (not self.cerver):
+			raise HttpAppError ("the cerver could not be created")
+
+		bindings.cerver_set_reusable_address_flags (self.cerver, True)
+		bindings.cerver_set_drain_timeout (self.cerver, self.drain_timeout)
+
+		if (self.loops):
+			bindings.cerver_set_io_threads (self.cerver, self.loops)
+
+		if ((self.host is not None) and (bindings.cerver_set_bind_address (self.cerver, lib_c_string (self.host)))):
+			raise HttpAppError (f"the address is not valid: {self.host}")
+
+		if (bindings.cerver_event_register (
+			self.cerver, bindings.EVENT_STARTED, self.started_method, None, None, False, True
+		)):
+			raise HttpAppError ("the start of the cerver could not be followed")
+
+		http = bindings.cerver_http_get (self.cerver)
+
+		if (self.max_body_size is not None):
+			bindings.cerver_http_set_max_body_size (http, self.max_body_size)
+
+		if (self.send_timeout is not None):
+			bindings.cerver_set_send_timeout (self.cerver, self.send_timeout)
+
+		if (self.request_timeout is not None):
+			bindings.cerver_http_set_request_timeout (http, self.request_timeout)
+
+		# without them cerver answers with 200 what does not have a route
+		bindings.cerver_http_set_not_found_handler (http)
+		bindings.cerver_http_set_method_not_allowed (http, True)
+
+		bindings.cerver_http_set_request_id (http, self.request_id)
+
+		if (self.trusted_proxies):
+			bindings.cerver_http_set_trusted_proxies (http, bindings.TRUSTED_PROXIES_LIST)
+
+		for network in self.trusted_proxies:
+			if (bindings.cerver_http_add_trusted_proxy (http, lib_c_string (network))):
+				raise HttpAppError (f"the trusted proxy is not valid, or there are more than 32: {network}")
+
+		if ((self.http2) and (bindings.cerver_http_set_http2 (http, True))):
+			raise HttpAppError ("HTTP/2 could not be enabled")
+
+		if (self.health is not None):
+			bindings.cerver_http_set_health_route (http, lib_c_string (self.health))
+
+		if (self.ready is not None):
+			bindings.cerver_http_set_ready_route (http, lib_c_string (self.ready))
+
+		self.create_queue (http)
+		self.create_routes (http)
+
+	def create_queue (self, http: int) -> None:
+		"""Creates the pool where the requests wait for the threads of the application."""
+		self.pool = bindings.cerver_http_pool_create_external (http, POOL_NAME)
+		if (not self.pool):
+			raise HttpAppError ("the pool of the application could not be created")
+
+		bindings.cerver_http_pool_set_queue_size (self.pool, self.queue_size)
+		bindings.cerver_http_pool_set_queue_timeout (self.pool, self.queue_timeout)
+
+		self.queue = Queue (self.pool)
+
+	def create_routes (self, http: int) -> None:
+		"""Adds the routes to the cerver, each one with its index."""
+		handler = lib.cerver_http_pool_take_handler
+		root = bindings.cerver_http_group_create (http, b"/")
+
+		for index, route in enumerate (self.routes):
+			route.compile ()
+
+			method = METHODS[route.method]
+			path = route.path.strip ("/")
+			if (path):
+				endpoint = bindings.cerver_http_group_route_add (root, method, lib_c_string (path), handler)
+
+			else:
+				endpoint = bindings.cerver_http_group_root_add (root, method, handler)
+
+			if (not endpoint):
+				raise HttpAppError (f"cerver did not accept the route {route.method} {route.path}")
+
+			bindings.cerver_http_endpoint_set_custom_data (endpoint, self.queue.route (index), None)
+			bindings.cerver_http_endpoint_set_pool (endpoint, POOL_NAME)
