@@ -48,9 +48,6 @@ HEAD_END = b"\r\n\r\n"
 CTRL_C = b"\x03"
 TERMINAL_SIZE = 1 << 16
 
-# the exit code of a shell for a program that does not exist
-NOT_FOUND = 127
-
 def _start (mode: str, port: int, *model):
 	return start (["python3", "-u", str (SIGNALS_SCRIPT), mode, str (port), *model])
 
@@ -91,14 +88,10 @@ class TestSignals:
 
 	@pytest.mark.parametrize ("model", MODELS)
 	def test_a_ctrl_c_in_a_terminal (self, model):
-		child, terminal = pty.fork ()
-		if (child == 0):
-			# without the program this copy of pytest would go on with the tests
-			try:
-				os.execvp ("python3", ["python3", "-u", str (SIGNALS_SCRIPT), "serve", str (TERMINAL_PORT), model])
-
-			finally:
-				os._exit (NOT_FOUND)
+		terminal, server = pty.openpty ()
+		arguments = ["python3", "-u", str (SIGNALS_SCRIPT), "terminal", str (TERMINAL_PORT), model]
+		process = subprocess.Popen (arguments, stdin=server)
+		os.close (server)
 
 		os.set_blocking (terminal, False)
 		written = b""
@@ -109,18 +102,17 @@ class TestSignals:
 
 		os.write (terminal, CTRL_C)
 
-		code = None
 		end = time.monotonic () + STOP_SECONDS
-		while ((code is None) and (time.monotonic () < end)):
+		while ((process.poll () is None) and (time.monotonic () < end)):
 			time.sleep (POLL_SECONDS)
 			written += terminal_read (terminal)
-			finished, status = os.waitpid (child, os.WNOHANG)
-			code = os.waitstatus_to_exitcode (status) if (finished) else None
 
+		code = process.poll ()
 		if (code is None):
-			os.kill (child, signal.SIGKILL)
-			os.waitpid (child, 0)
+			process.kill ()
+			process.wait ()
 
+		written += terminal_read (terminal)
 		os.close (terminal)
 
 		assert code == 0, written.decode ("utf-8", "replace")

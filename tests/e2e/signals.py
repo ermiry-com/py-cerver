@@ -9,6 +9,8 @@ started to when it accepts connections. A lost signal hangs it.
 children <port>: the cerver of serve. GET /api/children says if terminate () stops a process that is created in the
 handler, and one of an executor that unblocks the signals, like the ones of the guide.
 
+terminal <port>: the cerver of serve in a session of its own, whose terminal is its standard input.
+
 clients <port>: connects and sends a request without a pause until it is killed.
 
 With events at the end the cerver has event loops, instead of a thread for each connection.
@@ -108,6 +110,11 @@ def _serve (port: int, model: str = "threads") -> int:
 
 	return result if (called) else NOT_CALLED
 
+def _terminal (port: int, model: str = "threads") -> int:
+	os.login_tty (sys.stdin.fileno ())
+
+	return _serve (port, model)
+
 def _race (port: int, model: str = "threads") -> int:
 	result = 0
 
@@ -143,7 +150,7 @@ def _clients (port: int) -> int:
 		except OSError:
 			pass
 
-MODES = {"serve": _serve, "children": _serve, "race": _race, "clients": _clients}
+MODES = {"serve": _serve, "children": _serve, "terminal": _terminal, "race": _race, "clients": _clients}
 
 if __name__ == "__main__":
 	sys.exit (MODES[sys.argv[1]] (int (sys.argv[2]), *sys.argv[3:]))
