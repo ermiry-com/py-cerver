@@ -1,6 +1,6 @@
 """The web servers that a signal stops while their cerver_start () runs in the main thread, started by test_signals_server.py.
 
-serve <port>: a cerver with a thread for each connection, until SIGINT or SIGTERM. It exits 0 only if the handler of
+serve <port>: a cerver until SIGINT or SIGTERM. It exits 0 only if the handler of
 the signal was called.
 
 race <port>: RACE_ROUNDS cervers in a row, each one gets its signal a bit later than the one before, from before it
@@ -10,6 +10,8 @@ children <port>: the cerver of serve. GET /api/children says if terminate () sto
 handler, and one of an executor that unblocks the signals, like the ones of the guide.
 
 clients <port>: connects and sends a request without a pause until it is killed.
+
+With events at the end the cerver has event loops, instead of a thread for each connection.
 """
 
 import os
@@ -21,6 +23,7 @@ import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver import cerver_create_web
 from cerver import cerver_set_handler_type
@@ -49,6 +52,8 @@ RESPONSE_SIZE = 4096
 
 NOT_CALLED = 9
 
+MODELS = {"threads": CERVER_HANDLER_TYPE_THREADS, "events": CERVER_HANDLER_TYPE_EVENTS}
+
 CHILD = ("sleep", "32")
 CHILD_SECONDS = 2
 
@@ -74,9 +79,9 @@ def _child_stops () -> bool:
 
 	return stops
 
-def _serve (port: int) -> int:
+def _serve (port: int, model: str = "threads") -> int:
 	cerver = cerver_create_web (SERVER_NAME, port, SERVER_CONNECTION_QUEUE)
-	cerver_set_handler_type (cerver, CERVER_HANDLER_TYPE_THREADS)
+	cerver_set_handler_type (cerver, MODELS[model])
 	cerver_set_thpool_n_threads (cerver, SERVER_THREADS)
 	cerver_set_reusable_address_flags (cerver, True)
 
@@ -103,7 +108,7 @@ def _serve (port: int) -> int:
 
 	return result if (called) else NOT_CALLED
 
-def _race (port: int) -> int:
+def _race (port: int, model: str = "threads") -> int:
 	result = 0
 
 	for index in range (RACE_ROUNDS):
@@ -121,7 +126,7 @@ def _race (port: int) -> int:
 
 		sender = threading.Thread (target=send, daemon=True)
 		sender.start ()
-		result |= _serve (port + index)
+		result |= _serve (port + index, model)
 		sender.join ()
 
 	return result
@@ -141,4 +146,4 @@ def _clients (port: int) -> int:
 MODES = {"serve": _serve, "children": _serve, "race": _race, "clients": _clients}
 
 if __name__ == "__main__":
-	sys.exit (MODES[sys.argv[1]] (int (sys.argv[2])))
+	sys.exit (MODES[sys.argv[1]] (int (sys.argv[2]), *sys.argv[3:]))
