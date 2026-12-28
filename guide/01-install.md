@@ -51,8 +51,9 @@ python3 -c "from cerver import version; print (version)"
 ```
 
 It prints the version of pycerver, like `{'id': '1.1.27', ..., 'cerver': '2.0.4'}`. Its `cerver` is
-the oldest cerver that this pycerver works with; the one inside the package is in the file
-`cerver/bundled/version.txt` of where it was installed.
+the oldest cerver that this pycerver works with; the newest ones are the 2.0, and cerver 2.1 needs a
+pycerver of the 1.2 line. The one inside the package is in the file `cerver/bundled/version.txt` of
+where it was installed.
 
 What to know about the compiled package:
 

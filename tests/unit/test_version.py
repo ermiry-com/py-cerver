@@ -13,6 +13,7 @@ from unittest.mock import Mock, patch
 
 from cerver import lib
 from cerver.lib import CERVER_MINIMUM_VERSION
+from cerver.lib import CERVER_UNSUPPORTED_VERSION
 from cerver.lib import CerverLibraryError
 from cerver.lib import lib_check_version
 from cerver.lib import lib_version_key
@@ -38,8 +39,10 @@ CONFIGURED_PATH = "/srv/libcerver.so"
 # in the order of the versions, that is not the one of their texts
 ORDERED_VERSIONS = [
 	"1.9.9", "1.9.10", "2.0b-9", "2.0b-88", "2.0b-89", "2.0b-100", "2.0", "2.0.1", "2.0.2", "2.0.4", "2.0.10",
-	"2.1b-1", "2.1b-37", "2.1", "3.0b-1", "10.0"
+	"2.1b-1", "2.1b-37", "2.1", "2.1.1", "2.2", "3.0b-1", "3.0", "10.0"
 ]
+
+FIRST_UNSUPPORTED_BETA = "2.1b-1"
 
 def library_with_version (version: str) -> SimpleNamespace:
 	return SimpleNamespace (cerver_version_get=Mock (return_value=version.encode ("utf-8")))
@@ -67,7 +70,7 @@ class TestReadme:
 		text = (PACKAGE_ROOT / "README.md").read_text (encoding="utf-8")
 
 		assert [found.rstrip (".") for found in README_VERSION_PATTERN.findall (text)] == [PYCERVER_VERSION]
-		assert f"| {PYCERVER_VERSION} | {CERVER_MINIMUM_VERSION} or newer |" in text
+		assert f"| {PYCERVER_VERSION} | {CERVER_MINIMUM_VERSION} or newer, before {CERVER_UNSUPPORTED_VERSION} |" in text
 
 	def test_the_file_of_the_version (self):
 		assert (PACKAGE_ROOT / "version.txt").read_text ().strip () == PYCERVER_VERSION
@@ -90,11 +93,15 @@ class TestLibraryVersion:
 			lib_version_key (value)
 
 	@pytest.mark.parametrize ("value", ORDERED_VERSIONS)
-	def test_oldest_library (self, value):
+	def test_the_versions_that_the_package_takes (self, value):
 		library = library_with_version (value)
 
 		if (ORDERED_VERSIONS.index (value) < ORDERED_VERSIONS.index (CERVER_MINIMUM_VERSION)):
 			with pytest.raises (CerverLibraryError, match=f"needs cerver {CERVER_MINIMUM_VERSION} or newer.*is {value}$"):
+				lib_check_version (library, LIBRARY_PATH)
+
+		elif (ORDERED_VERSIONS.index (value) >= ORDERED_VERSIONS.index (FIRST_UNSUPPORTED_BETA)):
+			with pytest.raises (CerverLibraryError, match=f"before 2.1, .*{LIBRARY_PATH} is {value}: install a cerver 2.0"):
 				lib_check_version (library, LIBRARY_PATH)
 
 		else:
@@ -128,13 +135,17 @@ class TestLibraryLoad:
 				return lib.lib_load ()
 
 	def test_first_path (self):
-		library = self._load ({CONFIGURED_PATH: CERVER_MINIMUM_VERSION, LIBRARY_PATH: "3.0"})
+		library = self._load ({CONFIGURED_PATH: CERVER_MINIMUM_VERSION, LIBRARY_PATH: "2.0.10"})
 
 		assert library.cerver_version_get () == CERVER_MINIMUM_VERSION.encode ("utf-8")
 
 	def test_old_library_does_not_try_the_next_path (self):
 		with pytest.raises (CerverLibraryError, match=f"the one in {CONFIGURED_PATH} is 2.0b-88$"):
 			self._load ({CONFIGURED_PATH: "2.0b-88", LIBRARY_PATH: CERVER_MINIMUM_VERSION})
+
+	def test_unsupported_library_does_not_try_the_next_path (self):
+		with pytest.raises (CerverLibraryError, match=f"the one in {CONFIGURED_PATH} is 2.1: .*1.2 line"):
+			self._load ({CONFIGURED_PATH: "2.1", LIBRARY_PATH: CERVER_MINIMUM_VERSION})
 
 	def test_old_library_after_a_path_that_failed (self):
 		message = f"the one in {LIBRARY_PATH} is 2.0b-88; {CONFIGURED_PATH}: cannot open"
