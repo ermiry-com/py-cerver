@@ -1170,3 +1170,61 @@ static PyTypeObject QueueType = {
 };
 
 #pragma endregion
+
+#pragma region module
+
+// configure (decode, encode): the methods of the JSON of the bodies and of the responses
+static PyObject *native_configure (PyObject *self, PyObject *args) {
+
+	(void) self;
+
+	PyObject *decode = NULL, *encode = NULL;
+	if (!PyArg_ParseTuple (args, "OO:configure", &decode, &encode)) return NULL;
+
+	Py_XSETREF (native_json_decode, Py_NewRef (decode));
+	Py_XSETREF (native_json_encode, Py_NewRef (encode));
+
+	Py_RETURN_NONE;
+
+}
+
+static PyMethodDef native_methods[] = {
+	{ "configure", (PyCFunction) native_configure, METH_VARARGS, "Sets how JSON is decoded and encoded." },
+	{ "load", (PyCFunction) native_load, METH_O, "Takes the functions of an open libcerver." },
+	{ NULL, NULL, 0, NULL }
+};
+
+static struct PyModuleDef native_module = {
+	PyModuleDef_HEAD_INIT,
+	.m_name = "cerver.native",
+	.m_doc = "The path of a request between cerver and Python.",
+	.m_size = -1,
+	.m_methods = native_methods
+};
+
+PyMODINIT_FUNC PyInit_native (void) {
+
+	if (PyType_Ready (&ContextType) || PyType_Ready (&BodyType) || PyType_Ready (&QueueType)) return NULL;
+
+	PyObject *module = PyModule_Create (&native_module);
+	if (!module) return NULL;
+
+	native_context_error = PyErr_NewExceptionWithDoc (
+		"cerver.native.HttpContextError", "A context was used after its request ended, or answered twice.",
+		PyExc_RuntimeError, NULL
+	);
+
+	if (
+		!native_context_error
+		|| PyModule_AddObjectRef (module, "HttpContextError", native_context_error)
+		|| PyModule_AddObjectRef (module, "Context", (PyObject *) &ContextType)
+		|| PyModule_AddObjectRef (module, "Queue", (PyObject *) &QueueType)
+	) {
+		Py_CLEAR (module);
+	}
+
+	return module;
+
+}
+
+#pragma endregion
