@@ -376,9 +376,10 @@ class Worker:
 
 	def delete (self) -> None:
 		"""Ends the worker and releases it, it must not be used after this call."""
-		if (self.worker):
-			worker_delete (self.worker)
-			self.worker = None
+		# it is forgotten first: a KeyboardInterrupt during the call does not let it be released again
+		worker, self.worker = self.worker, None
+		if (worker):
+			worker_delete (worker)
 
 			with self.lock:
 				self.queue.clear ()
