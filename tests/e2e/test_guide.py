@@ -199,13 +199,17 @@ def test_the_guide_renames_every_name_that_went_away ():
 	exec (script, names)
 
 	assert len (names["NAMES"]) == 11
+
+	entries = (PACKAGE_ROOT / "incompatibilities.md").read_text ().split ("\n## ")
+	entry = next (text for text in entries if (text.startswith ("1.2 (")))
+
 	for old, new in names["NAMES"].items ():
 		assert not hasattr (cerver.http, old), f"{old} is still in the package"
 		assert hasattr (cerver.http, new), f"{new} is not in the package"
 
 		# the table of the chapter and the incompatibilities have it too
 		assert re.search (rf"^\| `{old}(?: \(\))?` \| `{new}(?: \(\))?` \|$", chapter.read_text (), re.MULTILINE), old
-		assert f"`{old}`" in (PACKAGE_ROOT / "incompatibilities.md").read_text ().split ("\n## ")[1], old
+		assert f"`{old}`" in entry, old
 
 @pytest.mark.parametrize ("chapter", CHAPTERS, ids=lambda chapter: chapter.name)
 def test_every_block_has_how_it_runs (chapter):
