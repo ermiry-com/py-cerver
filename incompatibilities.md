@@ -3,6 +3,11 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.27 (from 1.1.26)
+
+1.1.27 takes the same cervers as 1.1.26, from 2.0.4. Nothing changes for a service: a `cerver_run ()` that gets a
+SIGINT or a SIGTERM always stops.
+
 ## 1.1.26 (from 1.1.25)
 
 1.1.26 takes the same cervers as 1.1.25, from 2.0.4. Check the first change before the update.
