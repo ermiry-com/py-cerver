@@ -5,6 +5,12 @@ on:
     branches:
       - 'main'
 
+# the wiki is a repository next to this one, that the token of the workflow can write
+permissions:
+  contents: write
+
+concurrency: wiki
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,9 +21,20 @@ jobs:
         with:
           submodules: true
 
+      # the wiki gets the same pages as docs: the ones that docs removed are removed too
       - name: Upload Documentation to Wiki
-        uses: SwiftDocOrg/github-wiki-publish-action@v1
-        with:
-          path: "docs"
         env:
-          GH_PERSONAL_ACCESS_TOKEN: ${{ secrets.GH_PERSONAL_ACCESS_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          WIKI: https://github.com/${{ github.repository }}.wiki.git
+        run: |
+          ls docs/Home.md > /dev/null
+          git config --global credential.helper '!f() { echo username=x-access-token; echo "password=${GH_TOKEN}"; }; f'
+          git clone -q "$WIKI" wiki
+          rsync -a --delete --exclude .git docs/ wiki/
+          cd wiki
+          git add -A
+          if git diff --cached --quiet; then
+            echo "The wiki already has these pages"; exit 0
+          fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m "Updated to the documentation of $(cat ../version.txt)"
+          git push -q origin HEAD
