@@ -8,8 +8,9 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 1.3b-2 takes the same cervers as 1.3b-1, from 2.1b-41. Nothing has to change in a service.
 
 - **A signal always stops a `cerver_start ()` of the main thread.** A SIGINT or a SIGTERM with a handler of
-  `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before. With
-  clients that connected all the time some signals were lost, and the process went on until it was killed.
+  `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before.
+  Some signals were lost before, and the process went on until it was killed: one that arrived while the cerver
+  started, and, with `CERVER_HANDLER_TYPE_THREADS`, one that arrived while clients connected all the time.
 - **While `cerver_start ()` runs in the main thread, `signal.getsignal ()` returns another handler** for those two
   signals, the main thread blocks them, and `signal.set_wakeup_fd ()` is taken. All of it is as it was when it returns.
   A process that is forked from another thread in the meantime has the handlers of the application.
