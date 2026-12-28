@@ -1,39 +1,23 @@
 #!/bin/bash
-# Builds the test image of pycerver with cerver from its local sources.
+# Builds the test image of pycerver, with cerver from its local sources.
 #
-# SANITIZER=address,undefined builds the variant that run.sh asan uses.
-# TESTS_IMAGE builds another tag, eg. over the sources before a fix to see its tests fail.
+# CERVER_DIR is the tree of cerver, PYTHON the version of Python, SANITIZER=address,undefined the variant of run.sh asan,
+# and WHEEL=1 the one of run.sh wheel, with the package installed.
 
-GREEN='\033[0;32m'
-YELLOW='\033[1;33m'
-RED='\033[0;31m'
-NC='\033[0m'
-
+CERVER_DIR="${CERVER_DIR:?the tree of cerver}"
+PYTHON="${PYTHON:-3.14}"
 SANITIZER="${SANITIZER:-}"
 
-CERVER_DIR="${CERVER_DIR:-/Users/ermiry/Documents/cerver-nightly}"
-
-IMAGE_NAME="ermiry/pycerver:tests"
-if [ -n "${SANITIZER}" ]; then
-	IMAGE_NAME="ermiry/pycerver:tests-$(echo "${SANITIZER}" | tr ',' '-')"
-fi
-
-IMAGE_NAME="${TESTS_IMAGE:-${IMAGE_NAME}}"
-
-# Build from the package root, the parent of tests/
 cd "$(dirname "$0")/.." || exit 1
 
-echo -e "${YELLOW}Building ${IMAGE_NAME}...${NC}"
-
-# native platform: the sanitizers are not reliable under emulation, like in the gate of cerver
-docker build \
-	--build-context cerver="${CERVER_DIR}" \
-	--build-arg SANITIZER="${SANITIZER}" \
-	-f tests/Dockerfile -t "${IMAGE_NAME}" .
-
-if [ $? -eq 0 ]; then
-	echo -e "${GREEN}✓ ${IMAGE_NAME} built${NC}"
-else
-	echo -e "${RED}✗ Failed to build ${IMAGE_NAME}${NC}"
-	exit 1
+TARGET=tests
+VARIANT="${SANITIZER:+-asan}"
+if [ -n "${WHEEL}" ]; then
+	TARGET=wheel
+	VARIANT=-wheel
 fi
+
+docker build --target "${TARGET}" \
+	--build-context cerver="${CERVER_DIR}" \
+	--build-arg SANITIZER="${SANITIZER}" --build-arg PYTHON="${PYTHON}" \
+	-f tests/Dockerfile -t "ermiry/pycerver:labs-${PYTHON}${VARIANT}" .
