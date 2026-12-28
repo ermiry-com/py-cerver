@@ -1,4 +1,4 @@
-"""The signals of a cerver_start () in the main thread, with a thread for each connection.
+"""The signals of a cerver_start () in the main thread, with a thread for each connection and with event loops.
 
 The bug these tests fixed: python calls a handler once cerver_start () returns, and only the interruption of accept ()
 made it return. With clients that connect all the time a connection took its place in 1 of each 3 or 4 signals, and the
@@ -37,6 +37,9 @@ CLIENTS = 4
 
 RACE_SECONDS = 64
 
+# the handler types of e2e/signals.py
+MODELS = ("threads", "events")
+
 TERMINAL_PORT = 8261
 CHILDREN_PORT = 8262
 CHILDREN_REQUEST = b"GET /api/children HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
@@ -48,8 +51,8 @@ TERMINAL_SIZE = 1 << 16
 # the exit code of a shell for a program that does not exist
 NOT_FOUND = 127
 
-def _start (mode: str, port: int):
-	return start (["python3", "-u", str (SIGNALS_SCRIPT), mode, str (port)])
+def _start (mode: str, port: int, *model):
+	return start (["python3", "-u", str (SIGNALS_SCRIPT), mode, str (port), *model])
 
 def terminal_read (terminal: int) -> bytes:
 	"""Returns what a process wrote in its terminal. One that nobody reads fills up and blocks it."""
@@ -74,23 +77,25 @@ def clients ():
 
 class TestSignals:
 
-	def test_no_signal_is_lost_with_clients_that_connect_all_the_time (self, clients):
+	@pytest.mark.parametrize ("model", MODELS)
+	def test_no_signal_is_lost_with_clients_that_connect_all_the_time (self, clients, model):
 		codes = []
 
 		for index in range (ROUNDS):
-			process = _start ("serve", SERVE_PORT)
+			process = _start ("serve", SERVE_PORT, model)
 
 			assert wait_listening (process, SERVE_PORT), output (process)
 
 			codes.append (stop (process, number=(signal.SIGTERM, signal.SIGINT)[index % 2]))
 			assert codes[-1] == 0, f"{codes}\n{output (process)}"
 
-	def test_a_ctrl_c_in_a_terminal (self):
+	@pytest.mark.parametrize ("model", MODELS)
+	def test_a_ctrl_c_in_a_terminal (self, model):
 		child, terminal = pty.fork ()
 		if (child == 0):
 			# without the program this copy of pytest would go on with the tests
 			try:
-				os.execvp ("python3", ["python3", "-u", str (SIGNALS_SCRIPT), "serve", str (TERMINAL_PORT)])
+				os.execvp ("python3", ["python3", "-u", str (SIGNALS_SCRIPT), "serve", str (TERMINAL_PORT), model])
 
 			finally:
 				os._exit (NOT_FOUND)
@@ -120,8 +125,9 @@ class TestSignals:
 
 		assert code == 0, written.decode ("utf-8", "replace")
 
-	def test_a_signal_at_any_moment_of_the_start_stops_it (self):
-		process = _start ("race", RACE_PORT)
+	@pytest.mark.parametrize ("model", MODELS)
+	def test_a_signal_at_any_moment_of_the_start_stops_it (self, model):
+		process = _start ("race", RACE_PORT, model)
 
 		try:
 			code = process.wait (timeout=RACE_SECONDS)
