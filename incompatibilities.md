@@ -3,6 +3,20 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2b-35 (from 1.2b-34)
+
+1.2b-35 takes the same cervers as 1.2b-34, from 2.1b-41. Check the first change before the update.
+
+- **An authentication that returns `False` rejects.** With `callback_wrap ()`, an `HttpAuthenticationHandler`, an
+  `HttpAuthResponseHandler` or a `Delegate` accepts only with the number 0. Check the functions that authenticate in
+  your service: they return 0 to accept, and one that returns `False` to accept has to return 0. `True` rejects, as
+  before.
+- **While `Worker.delete ()` or `WorkerManager.delete ()` waits for a job, its object does not have its worker or its
+  manager anymore.** A job that uses it then gets an error: `push ()` returns 1 and `state ()` returns
+  `WORKER_STATE_NONE`. Before, the job that it pushed was accepted, and it could run or be lost.
+- **A validator of a param, or an `on_upgrade` of a WebSocket, says no when it returns a generator, an iterator or a
+  `Future`,** like when it is async.
+
 ## 1.2b-34 (from 1.2b-33)
 
 1.2b-34 takes the same cervers as 1.2b-33, from 2.1b-41, and the library does not change. The files of the examples do:
