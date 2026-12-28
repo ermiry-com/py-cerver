@@ -18,7 +18,7 @@ from cerver.core import CerverStatsRequest, CerverStatsSummary
 from cerver.core import FileSystemStats, SystemCpuSample, SystemLoad, SystemMemory, SystemProcess
 from cerver.games import LobbyCreate, LobbyJoin, LobbyRequest
 from cerver.games import LobbyPlayerSummary, LobbySettingsSummary, LobbySummary
-from cerver.http import BytesRange, HttpOrigin, HttpProxyNetwork, HttpUrl
+from cerver.http import BytesRange, HttpEvent, HttpOrigin, HttpProxyNetwork, HttpUrl
 from cerver.http import HttpAuthRequest, HttpAuthResponse
 from cerver.http import HttpWebSocketDeflateOptions, HttpWebSocketHandlers, HttpWebSocketUpgrade
 from cerver.http import HttpWebSocketStats, HttpWebSocketTarget
@@ -48,7 +48,7 @@ STRUCTURES = {
 	"Histogram": Histogram, "RequestStats": RequestStats, "HandlerStats": HandlerStats,
 	"CerverStatsSummary": CerverStatsSummary, "CerverStatsRequest": CerverStatsRequest,
 	"HttpOrigin": HttpOrigin, "BytesRange": BytesRange, "HttpProxyNetwork": HttpProxyNetwork,
-	"HttpUrl": HttpUrl,
+	"HttpUrl": HttpUrl, "HttpEvent": HttpEvent,
 	"HttpAuthRequest": HttpAuthRequest, "HttpAuthResponse": HttpAuthResponse,
 	"HttpWebSocketUpgrade": HttpWebSocketUpgrade, "HttpWebSocketHandlers": HttpWebSocketHandlers,
 	"HttpWebSocketDeflateOptions": HttpWebSocketDeflateOptions,
