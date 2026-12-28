@@ -214,8 +214,9 @@ def test_chapter (chapter, tmp_path):
 	(tmp_path / REPOSITORY).symlink_to (PACKAGE_ROOT)
 
 	# the services of the chapter use a database of their own in the MongoDB of the run
+	# and nothing that the image of the tests sets and a reader does not have
 	environment = {
-		"PYTHONDONTWRITEBYTECODE": "1", "HOME": str (tmp_path),
+		"PYTHONDONTWRITEBYTECODE": "1", "PYTHONUNBUFFERED": "", "HOME": str (tmp_path),
 		"MONGO_DATABASE": f"guide_{secrets.token_hex (4)}"
 	}
 	service, written = None, ""

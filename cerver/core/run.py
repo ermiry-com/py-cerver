@@ -34,11 +34,9 @@ def cerver_run_wait (stops: SimpleQueue, thread: threading.Thread) -> None:
 def cerver_run (cerver: int) -> int:
 	"""Starts the cerver in a thread and waits in the calling thread for SIGINT or SIGTERM.
 
-	A cerver started in the main thread only stops when the signal interrupts its accept (),
-	because Python runs a handler only when the main thread returns to the interpreter: a
-	signal that arrives while the cerver starts is lost. Here Python handles the signal in
-	the calling thread and stops the cerver with cerver_shutdown (), that also cancels a start
-	that has not happened yet, and then cerver_teardown ().
+	With cerver_start () in the main thread, Python calls the handlers of the application once the cerver stopped. Here
+	they are not called: Python handles the signal in the calling thread and stops the cerver with cerver_shutdown (),
+	that also cancels a start that has not happened yet, and then cerver_teardown ().
 
 	It must be called from the main thread (signal.signal ()), and the previous handlers are
 	restored before it returns. The caller releases the rest after it (cerver_end ()).

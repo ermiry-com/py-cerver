@@ -3,6 +3,28 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.29 (from 1.1.28)
+
+1.1.29 takes the same cervers as 1.1.28. Nothing has to change in a service.
+
+- **A signal always stops a `cerver_start ()` of the main thread.** A SIGINT or a SIGTERM with a handler of
+  `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before. With
+  clients that connected all the time some signals were lost, and the process went on until it was killed.
+- **While `cerver_start ()` runs in the main thread, `signal.getsignal ()` returns another handler** for those two
+  signals, the main thread blocks them, and `signal.set_wakeup_fd ()` is taken. All of it is as it was when it returns.
+  A process that is forked from another thread in the meantime has the handlers of the application.
+- **`cerver_start ()` is a function of Python.** It does not have `argtypes` nor `restype`; the function of ctypes is
+  `cerver_start_wait ()`, that does what `cerver_start ()` did.
+- **The compiled packages and the image bring cerver 2.0.11,** before it was the 2.0.5. A service that uses them gets its
+  changes: when it stops, the clients that do not read their response or that send their request slowly are cut in the end
+  of the drain; a response with a status 1xx, 204 or 304 is sent without its body; and a strong `ETag` is sent as a weak one
+  when cerver compresses the body. The rest is in the `incompatibilities.md` of cerver, from its 2.0.6.
+
+This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
+and a process that a handler of a request creates, with `subprocess`, `multiprocessing` or `os.fork ()`, starts with both
+blocked. `terminate ()` does not stop it, `kill ()` does. The chapter [Deploy](guide/06-deploy.md) of the guide has an
+executor whose processes stop.
+
 ## 1.1.28 (from 1.1.27)
 
 1.1.28 takes the cervers from 2.0.4, like 1.1.27, and says which ones it does not take.
