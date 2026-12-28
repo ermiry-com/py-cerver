@@ -601,3 +601,282 @@ static PyObject *context_json (Context *self, PyObject *unused) {
 	return value;
 
 }
+
+static int context_can_respond (const Context *self) {
+
+	const bool open = context_check (self);
+	if (open && (self->response != NATIVE_RESPONSE_NONE)) {
+		PyErr_SetString (native_context_error, "this request already has a response");
+	}
+
+	return open && (self->response == NATIVE_RESPONSE_NONE);
+
+}
+
+// keeps a response, that is sent without the GIL when the handler ends; it takes the reference of the data, that is
+// NULL when it failed. It is checked again: to encode a value runs code of Python
+static PyObject *context_respond (Context *self, const NativeResponse response, PyObject *data, const int status) {
+
+	if (!data || !context_can_respond (self)) {
+		Py_XDECREF (data);
+		return NULL;
+	}
+
+	if (status) {
+		if (!native_status_check (status)) {
+			Py_DECREF (data);
+			return NULL;
+		}
+
+		self->status = status;
+	}
+
+	self->response = response;
+	self->data = data;
+
+	Py_RETURN_NONE;
+
+}
+
+static char *context_text_names[] = { "text", "status", NULL };
+
+static PyObject *context_send_text (Context *self, PyObject *args, PyObject *kwargs) {
+
+	PyObject *text = NULL;
+	int status = 0;
+	if (!PyArg_ParseTupleAndKeywords (args, kwargs, "U|i:send_text", context_text_names, &text, &status)) return NULL;
+
+	// a value of a request can have what utf-8 can not
+	return context_respond (
+		self, NATIVE_RESPONSE_TEXT, PyUnicode_AsEncodedString (text, "utf-8", "replace"), status
+	);
+
+}
+
+static char *context_json_names[] = { "value", "status", NULL };
+
+static PyObject *context_send_json (Context *self, PyObject *args, PyObject *kwargs) {
+
+	PyObject *value = NULL;
+	int status = 0;
+	if (
+		!PyArg_ParseTupleAndKeywords (args, kwargs, "O|i:send_json", context_json_names, &value, &status)
+		|| !context_can_respond (self)
+	) return NULL;
+
+	PyObject *text = PyObject_CallOneArg (native_json_encode, value);
+
+	// what utf-8 can not have is escaped like \ud800, that is also how JSON does it
+	PyObject *data = text ? PyUnicode_AsEncodedString (text, "utf-8", "backslashreplace") : NULL;
+	Py_XDECREF (text);
+
+	return context_respond (self, NATIVE_RESPONSE_JSON, data, status);
+
+}
+
+static char *context_bytes_names[] = { "data", "content_type", "status", NULL };
+
+static PyObject *context_send_bytes (Context *self, PyObject *args, PyObject *kwargs) {
+
+	PyObject *data = NULL;
+	const char *content_type = NULL;
+	int status = 0;
+	if (
+		!PyArg_ParseTupleAndKeywords (args, kwargs, "O|si:send_bytes", context_bytes_names, &data, &content_type, &status)
+		|| !context_can_respond (self)
+	) return NULL;
+
+	// a number is not a body: bytes (5) would be five zeros
+	PyObject *copy = PyObject_CheckBuffer (data) ? PyBytes_FromObject (data) : PyErr_Format (
+		PyExc_TypeError, "send_bytes () takes bytes or a buffer, not %s", Py_TYPE (data)->tp_name
+	);
+
+	if (!content_type && !headers_have_type (self->headers)) content_type = "application/octet-stream";
+
+	if (copy && content_type && context_add_field (self, "Content-Type", content_type, false)) Py_CLEAR (copy);
+
+	return context_respond (self, NATIVE_RESPONSE_BYTES, copy, status);
+
+}
+
+static char *context_file_names[] = { "path", "status", NULL };
+
+static PyObject *context_send_file (Context *self, PyObject *args, PyObject *kwargs) {
+
+	PyObject *path = NULL;
+	int status = 0;
+	if (!PyArg_ParseTupleAndKeywords (
+		args, kwargs, "O&|i:send_file", context_file_names, PyUnicode_FSConverter, &path, &status
+	)) return NULL;
+
+	return context_respond (self, NATIVE_RESPONSE_FILE, path, status);
+
+}
+
+// forgets the response that was not sent yet and its headers, for the error of a handler that had already answered
+static PyObject *context_reset (Context *self, PyObject *unused) {
+
+	(void) unused;
+
+	if (!context_check (self)) return NULL;
+
+	self->response = NATIVE_RESPONSE_NONE;
+	self->status = NATIVE_STATUS_OK;
+	Py_CLEAR (self->headers);
+	Py_CLEAR (self->data);
+
+	Py_RETURN_NONE;
+
+}
+
+// how many views of its body are alive, also after the request ended
+static PyObject *context_get_views (Context *self, void *closure) {
+
+	(void) closure;
+
+	return PyLong_FromSsize_t (self->views);
+
+}
+
+static PyObject *context_get_status (Context *self, void *closure) {
+
+	(void) closure;
+
+	return context_check (self) ? PyLong_FromLong (self->status) : NULL;
+
+}
+
+static int context_set_status (Context *self, PyObject *value, void *closure) {
+
+	(void) closure;
+
+	if (!context_check (self)) return -1;
+
+	if (!value) {
+		PyErr_SetString (PyExc_AttributeError, "the status can not be deleted");
+		return -1;
+	}
+
+	const long status = PyLong_AsLong (value);
+	if (PyErr_Occurred ()) return -1;
+
+	if (!native_status_check (status)) return -1;
+
+	self->status = (int) status;
+
+	return 0;
+
+}
+
+// the closure is the offset of the member
+static PyObject *context_get_member (Context *self, void *closure) {
+
+	if (!context_check (self)) return NULL;
+
+	PyObject *value = *(PyObject **) ((char *) self + (size_t) closure);
+
+	return Py_NewRef (value ? value : Py_None);
+
+}
+
+static int context_set_member (Context *self, PyObject *value, void *closure) {
+
+	if (!context_check (self)) return -1;
+
+	PyObject **member = (PyObject **) ((char *) self + (size_t) closure);
+	PyObject *previous = *member;
+
+	*member = Py_XNewRef (value);
+	Py_XDECREF (previous);
+
+	return 0;
+
+}
+
+#define CONTEXT_GETTER(name, doc) { #name, (getter) context_get_##name, NULL, doc, NULL }
+#define CONTEXT_MEMBER(name, doc)	\
+	{ #name, (getter) context_get_member, (setter) context_set_member, doc, (void *) offsetof (Context, name) }
+
+static PyGetSetDef context_getters[] = {
+	CONTEXT_GETTER (method, "The method of the request, like \"GET\"."),
+	CONTEXT_GETTER (path, "The path of its url."),
+	CONTEXT_GETTER (query_string, "What follows the ? of its url, None without it."),
+	CONTEXT_GETTER (id, "The id of the request, None in an application without request_id."),
+	CONTEXT_GETTER (client_ip, "The address of the client, the one that a trusted proxy tells behind it."),
+	CONTEXT_GETTER (peer_ip, "The address of who connected."),
+	CONTEXT_GETTER (params, "The params of the route, by name."),
+	CONTEXT_GETTER (query, "The values of the query, by key; the first one of a key that is repeated."),
+	CONTEXT_GETTER (form, "The values of an application/x-www-form-urlencoded body, by key."),
+	CONTEXT_GETTER (body, "The body, a memoryview of the memory of cerver: the request ends when its last view does."),
+	CONTEXT_GETTER (client_is_gone, "Whether nobody waits for the response anymore."),
+	CONTEXT_GETTER (is_secure, "Whether the request came with TLS."),
+	CONTEXT_GETTER (is_answered, "Whether the request already has a response."),
+	CONTEXT_GETTER (views, "The views of its body that are alive, it can be read when the request ended."),
+	CONTEXT_GETTER (route, "The index of its route, it can be read when the request ended."),
+	{ "status", (getter) context_get_status, (setter) context_set_status, "The status of the response.", NULL },
+	CONTEXT_MEMBER (user, "What the authentication of the route returned."),
+	CONTEXT_MEMBER (state, "A value of the application, from a middleware to the handler."),
+	{ NULL, NULL, NULL, NULL, NULL }
+};
+
+#define CONTEXT_SENDER(name, doc)	\
+	{ #name, (PyCFunction) (void (*) (void)) context_##name, METH_VARARGS | METH_KEYWORDS, doc }
+
+static PyMethodDef context_methods[] = {
+	{ "body_copy", (PyCFunction) context_body_copy, METH_NOARGS, "Returns the body in bytes that outlive the request." },
+	{ "header", (PyCFunction) context_header, METH_VARARGS, "Returns a header of the request, or the second argument." },
+	{ "set_header", (PyCFunction) context_set_header, METH_VARARGS, "Sets a header of the response." },
+	{ "add_header", (PyCFunction) context_add_header, METH_VARARGS, "Adds a value to a header of the response." },
+	{ "json", (PyCFunction) context_json, METH_NOARGS, "Returns the value of a JSON body." },
+	CONTEXT_SENDER (send_text, "Answers with text."),
+	CONTEXT_SENDER (send_json, "Answers with a value in JSON."),
+	CONTEXT_SENDER (send_bytes, "Answers with bytes, application/octet-stream without a content type."),
+	CONTEXT_SENDER (
+		send_file, "Answers with a file, or with 404 when it does not exist. The path is not checked: a param can have ../"
+	),
+	{ "reset", (PyCFunction) context_reset, METH_NOARGS, "Forgets the response that was set." },
+	{ NULL, NULL, 0, NULL }
+};
+
+static PyTypeObject ContextType = {
+	PyVarObject_HEAD_INIT (NULL, 0)
+	.tp_name = "cerver.native.Context",
+	.tp_doc = "A request, until its handler ends.",
+	.tp_basicsize = sizeof (Context),
+	.tp_dealloc = (destructor) context_dealloc,
+	.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
+	.tp_getset = context_getters,
+	.tp_methods = context_methods
+};
+
+static void body_dealloc (Body *self) {
+
+	Context *owner = self->owner;
+
+	context_release (owner);
+
+	Py_DECREF (owner);
+
+	PyObject_Free (self);
+
+}
+
+static int body_buffer (Body *self, Py_buffer *view, int flags) {
+
+	return PyBuffer_FillInfo (view, (PyObject *) self, (void *) self->data, self->length, 1, flags);
+
+}
+
+static PyBufferProcs body_procs = { (getbufferproc) body_buffer, NULL };
+
+static PyTypeObject BodyType = {
+	PyVarObject_HEAD_INIT (NULL, 0)
+	.tp_name = "cerver.native.Body",
+	.tp_doc = "The owner of the memory of a body, each memoryview of it keeps it alive.",
+	.tp_basicsize = sizeof (Body),
+	.tp_dealloc = (destructor) body_dealloc,
+	.tp_flags = Py_TPFLAGS_DEFAULT | Py_TPFLAGS_DISALLOW_INSTANTIATION,
+	.tp_as_buffer = &body_procs
+};
+
+#pragma endregion
