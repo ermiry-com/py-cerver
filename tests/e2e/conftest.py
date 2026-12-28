@@ -43,18 +43,19 @@ def wait_listening (process, port: int) -> bool:
 
 	return port_is_open (port)
 
-def stop (process, signals: int = 1) -> int | None:
+def stop (process, signals: int = 1, number: int = signal.SIGINT) -> int | None:
 	"""Stops the server like the orchestrator does, returns its exit code, None if it hung.
 
 	Args:
 		process: The process of the server.
 		signals: The most signals that are sent, the next one only if the server did not stop with the one before.
+		number: The signal.
 	"""
 	code = None
 
 	while ((code is None) and (signals > 0)):
 		if (process.poll () is None):
-			process.send_signal (signal.SIGINT)
+			process.send_signal (number)
 
 		signals -= 1
 

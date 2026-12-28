@@ -5,6 +5,8 @@ Bugs these tests fixed:
   handler only after cerver_start () returned, and it never returned
 - cerver_start () set its running flag without a condition, so a cerver_shutdown () from
   another thread before it was lost too and the cerver kept accepting (cerver 2.0b-60)
+- the handler of the signal set an Event, whose lock is not reentrant: a signal that arrived while the
+  main thread had it, or right after another one, hung the process
 """
 
 import pytest
@@ -67,8 +69,7 @@ class TestRun:
 		process = start (["python3", "-u", str (RUN_SCRIPT), "serve", str (SERVE_PORT)])
 
 		listening = wait_listening (process, SERVE_PORT)
-		process.send_signal (signal.SIGTERM)
-		code = stop (process)
+		code = stop (process, number=signal.SIGTERM)
 
 		assert listening, output (process)
 		assert code == 0, output (process)
