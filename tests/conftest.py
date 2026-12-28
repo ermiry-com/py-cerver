@@ -1,37 +1,74 @@
-"""Shared configuration of the pycerver suite.
-
-The package comes from PYTHONPATH (the working tree that
-run.sh mounts), never from an installed copy; nothing of cerver or the
-package is stubbed. The profile of hypothesis comes from HYPOTHESIS_PROFILE.
-"""
+"""The fixtures of the tests: an application that runs in the process of the tests."""
 
 import os
-import sys
-from pathlib import Path
 
-from hypothesis import HealthCheck
-from hypothesis import settings
+from ctypes import c_int
+from ctypes import c_void_p
 
-tests_root = Path (__file__).resolve ().parent
+import pytest
 
-sys.path.insert (0, str (tests_root))
+from cerver.http import HttpApp
+from cerver.http import bindings
+from cerver.lib import lib_function
 
-HYPOTHESIS_PROFILE_CI = "ci"
-HYPOTHESIS_PROFILE_NIGHTLY = "nightly"
+from shared import BACKEND
+from shared import backend_in_use
+from shared import free_port
 
-HYPOTHESIS_CI_EXAMPLES = 200
-HYPOTHESIS_NIGHTLY_EXAMPLES = 5000
+# the cervers that started with the backend of run.sh
+checked = {"cervers": 0}
 
-settings.register_profile (
-	HYPOTHESIS_PROFILE_CI,
-	max_examples=HYPOTHESIS_CI_EXAMPLES, deadline=None, database=None,
-	suppress_health_check=[HealthCheck.too_slow]
+cerver_set_events_backend = lib_function (
+	"cerver_set_events_backend", [c_void_p, c_int], None, """Sets how the loops of a cerver wait."""
 )
 
-settings.register_profile (
-	HYPOTHESIS_PROFILE_NIGHTLY,
-	max_examples=HYPOTHESIS_NIGHTLY_EXAMPLES, deadline=None, database=None,
-	suppress_health_check=[HealthCheck.too_slow]
+cerver_get_events_backend = lib_function (
+	"cerver_get_events_backend", [c_void_p], c_int, """Returns how the loops of a cerver wait."""
 )
 
-settings.load_profile (os.environ.get ("HYPOTHESIS_PROFILE", HYPOTHESIS_PROFILE_CI))
+@pytest.fixture (autouse=True)
+def events_backend (monkeypatch):
+	"""Sets the backend of every cerver that a test creates, and checks the one that it uses."""
+	create = bindings.cerver_create_web
+	handle_started = HttpApp.handle_started
+	used = []
+
+	def create_with_backend (*args):
+		cerver = create (*args)
+		cerver_set_events_backend (cerver, BACKEND)
+
+		return cerver
+
+	def handle_started_with_backend (app, data):
+		used.append ((cerver_get_events_backend (app.cerver), backend_in_use (os.getpid ())))
+		handle_started (app, data)
+
+	if (BACKEND):
+		monkeypatch.setattr (bindings, "cerver_create_web", create_with_backend)
+		monkeypatch.setattr (HttpApp, "handle_started", handle_started_with_backend)
+
+	yield
+
+	assert (all ((backend == (BACKEND, True)) for backend in used)), used
+	checked["cervers"] += len (used)
+
+def pytest_terminal_summary (terminalreporter):
+	"""Tells how many cervers used the backend that was asked for."""
+	if (BACKEND):
+		terminalreporter.write_line (f"backend {BACKEND}: used by {checked['cervers']} cervers of the tests")
+
+@pytest.fixture
+def make_app ():
+	"""Returns the method that creates an application, that is stopped when the test ends."""
+	apps = []
+
+	def make (**settings):
+		app = HttpApp (**{"port": free_port (), "threads": 4, "host": "127.0.0.1", "drain_timeout": 10, **settings})
+		apps.append (app)
+
+		return app
+
+	yield make
+
+	for app in apps:
+		app.stop ()
