@@ -339,3 +339,71 @@ class HttpApp (HttpGroup):
 
 			bindings.cerver_http_endpoint_set_custom_data (endpoint, self.queue.route (index), None)
 			bindings.cerver_http_endpoint_set_pool (endpoint, POOL_NAME)
+
+	def stop (self) -> None:
+		"""Stops the application that start () started: waits for its requests, for its threads, and releases it.
+
+		With more than one at the same time, each one returns when the application was released. The handler of a signal
+		that calls it inside of a start () or of another stop () of its thread does not wait: that one ends it.
+
+		Raises:
+			HttpAppError: If it is called by a handler, that uses shutdown (), or if a request did not end.
+		"""
+		if (current_thread () in self.workers):
+			raise HttpAppError ("a handler can not wait for its own end, it stops the application with shutdown ()")
+
+		self.shutdown ()
+
+		if (self.owner is not current_thread ()):
+			with self.lifecycle:
+				self.owner = current_thread ()
+				try:
+					self.finish ()
+
+				finally:
+					self.owner = None
+
+	def finish (self) -> None:
+		"""Ends what the application has, each part once: it can be called again when an exception cut it.
+
+		Raises:
+			HttpAppError: If a request did not end, its memory is not released.
+		"""
+		if (self.cerver):
+			# a cerver that is starting is not stopped until it started, and one that did not begin does not do it
+			self.abandoned = True
+			if ((self.starter) and (self.starter.ident is not None)):
+				self.started.wait ()
+
+			bindings.cerver_shutdown (self.cerver)
+			if (self.starter):
+				self.starter.end ()
+
+			# the threads still work: they take the requests that wait
+			cerver, self.cerver = self.cerver, None
+			bindings.cerver_teardown (cerver)
+
+			# the cerver does not release what a request still uses, also when that one ends later
+			self.left = bool ((self.queue) and (self.queue.active))
+
+		if (self.pool):
+			until = monotonic () + JOIN_SECONDS
+			for worker in self.workers:
+				worker.end (max (0, until - monotonic ()))
+
+			ended = not any (worker.is_alive () for worker in self.workers)
+
+			# a cerver that was not drained keeps its pool
+			if ((ended) and (not self.left)):
+				# an exception can hide its result, and what was released must not be released again
+				self.left = True
+				self.left = bool (bindings.cerver_http_pool_delete_external (self.pool))
+
+			if ((self.left) or (not ended)):
+				raise HttpAppError ("a request did not end in the time of the stop, its memory is not released")
+
+		self.pool = None
+		self.queue = None
+
+		if (self in live_applications):
+			live_applications.remove (self)
