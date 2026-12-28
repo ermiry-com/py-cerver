@@ -16,10 +16,9 @@ __all__ = [
 	"CERVER_MINIMUM_VERSION",
 	"CerverLibraryError",
 	"lib_version_key", "lib_check_version",
-	"lib", "libc", "libc_free",
+	"lib",
 	"lib_functions", "lib_function",
-	"LibOwnedPointer",
-	"lib_take_c_string", "lib_c_string", "lib_text"
+	"lib_c_string", "lib_text"
 ]
 
 CERVER_LIBRARY_VARIABLE = "CERVER_LIBRARY"
@@ -27,7 +26,10 @@ CERVER_LIBRARY_DEFAULT_PATH = "/usr/local/lib/libcerver.so"
 CERVER_LIBRARY_NAME = "cerver"
 
 # the oldest cerver whose functions have the types that the package declares
-CERVER_MINIMUM_VERSION = "2.1b-37"
+CERVER_MINIMUM_VERSION = "3.0b-34"
+
+# the first major whose functions can have other types
+CERVER_NEXT_MAJOR = 4
 
 # a release like 2.0 or 2.0.1, or a beta like 2.0b-89
 VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")
@@ -74,16 +76,16 @@ def lib_version_key (version: str) -> tuple:
 	return (int (major), int (minor), int (patch or 0), beta is None, int (beta or 0))
 
 def lib_check_version (library: Any, path: str) -> None:
-	"""Checks that a loaded library is not older than the one that the package needs.
+	"""Checks that a loaded library is one that the package can use.
 
 	Args:
 		library: The loaded library.
 		path: The path where it was found, for the error.
 
 	Raises:
-		CerverLibraryError: If it is older than CERVER_MINIMUM_VERSION, or its version is not one of cerver.
+		CerverLibraryError: If it is older than CERVER_MINIMUM_VERSION, of the next major, or not one of cerver.
 	"""
-	needed = f"pycerver needs cerver {CERVER_MINIMUM_VERSION} or newer"
+	needed = f"pycerver needs cerver {CERVER_MINIMUM_VERSION} or newer, and older than {CERVER_NEXT_MAJOR}.0"
 
 	try:
 		version_get = library.cerver_version_get
@@ -97,12 +99,12 @@ def lib_check_version (library: Any, path: str) -> None:
 	version = version_get ()
 
 	try:
-		is_older = lib_version_key (version.decode (TEXT_ENCODING)) < lib_version_key (CERVER_MINIMUM_VERSION)
+		key = lib_version_key (version.decode (TEXT_ENCODING))
 
 	except (AttributeError, ValueError) as error:
 		raise CerverLibraryError (f"{needed}, the one in {path} has an unknown version: {version}") from error
 
-	if (is_older):
+	if ((key < lib_version_key (CERVER_MINIMUM_VERSION)) or (key[0] >= CERVER_NEXT_MAJOR)):
 		raise CerverLibraryError (f"{needed}, the one in {path} is {version.decode (TEXT_ENCODING)}")
 
 def lib_load () -> ctypes.CDLL:
@@ -140,13 +142,6 @@ def lib_load () -> ctypes.CDLL:
 
 lib = lib_load ()
 
-# the C library of the process, used to free the memory that cerver allocates for the caller
-libc = ctypes.CDLL (None)
-
-libc_free = libc.free
-libc_free.argtypes = [ctypes.c_void_p]
-libc_free.restype = None
-
 # every function that the package declares, by its name in libcerver
 lib_functions: dict = {}
 
@@ -174,41 +169,6 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str) -> A
 	lib_functions[name] = function
 
 	return function
-
-class LibOwnedPointer (ctypes.c_void_p):
-	"""The type of an argument that cerver frees: it only takes an address, never the memory of a Python object."""
-
-	@classmethod
-	def from_param (cls, value: Any) -> Any:
-		"""Checks an argument before the call, ctypes calls it.
-
-		Args:
-			value: The address of memory allocated with malloc (), as an int or a c_void_p, or None (NULL).
-
-		Raises:
-			TypeError: The value is another thing, like bytes, that cerver would free; the caller of the function gets
-				it as a ctypes.ArgumentError.
-		"""
-		if ((value is not None) and (not isinstance (value, (int, ctypes.c_void_p)))):
-			raise TypeError (f"cerver frees this argument, it takes an address and not {type (value).__name__}")
-
-		return ctypes.c_void_p.from_param (value)
-
-def lib_take_c_string (pointer: int | None) -> bytes | None:
-	"""Copies a C string that cerver allocated for the caller and frees it.
-
-	Args:
-		pointer: The address of the string, None or 0 for a NULL one.
-
-	Returns:
-		The bytes of the string, None for a NULL one.
-	"""
-	result = None
-	if (pointer):
-		result = ctypes.string_at (pointer)
-		libc_free (pointer)
-
-	return result
 
 def lib_c_string (value: str | bytes | None) -> bytes | None:
 	"""Converts a value given by the caller into the bytes that a C string argument expects.

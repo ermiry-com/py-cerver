@@ -1,0 +1,44 @@
+name: PyCerver Pre-Release
+
+on:
+  push:
+    branches:
+      - 'labs-beta'
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    uses: ./.github/workflows/test.yml
+
+  build:
+    name: Create Pre-Release
+    needs: tests
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create or update the pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version=$(cat version.txt)
+          if ! grep -qF "\"$version\"" cerver/version.py; then
+            echo "version.txt and cerver/version.py are not the same" && exit 1
+          fi
+
+          tagged=$(git ls-remote origin "refs/tags/$version" "refs/tags/$version^{}" | tail -1 | cut -f1)
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "$version is already the tag of $tagged" && exit 1
+          fi
+
+          if gh release view "$version" > /dev/null 2>&1; then
+            gh release edit "$version" --title "Beta $version" --notes-file CHANGELOG.md --prerelease --draft=false
+          else
+            gh release create "$version" --target "$GITHUB_SHA" --title "Beta $version" --notes-file CHANGELOG.md --prerelease
+          fi

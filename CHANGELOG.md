@@ -1,22 +1,30 @@
 ## General
-- Binding cerver 2.1b-37 in all the Dockerfiles of the images
-- Binding cerver 2.1b-37 in the CIs & the script of the install
-- Added the Beta 1.2b-23 changes to the incompatibility file
+- Added HttpApp to create web services over cerver 3.0 labs
+- Added the native extension that takes requests from cerver
+- Removed the bindings of cerver 2.x & the helpers of the 1.x
+- Requiring the version 3.0b-34 of cerver or any newer one
 
-## Bindings
-- Reading the count of the parts of requests as unsigned int
-- Checking the version of the cerver library when it's loaded
-- Fixed the check for the content type of multipart requests
-- Documented the modifier that the multipart requests need
-- Documented the content types that have their parameters
-- Documented when the files and the videos cannot be sent
-- Documented the name of an invalid algorithm for the JWTs
-- Documented the timeout for the closes of the WebSockets
-- Documented the end of the lobbies & of the game cervers
-- Documented the owner of connections without their client
+## HTTP
+- Added groups of routes with their auth & their middlewares
+- Added the context with the params, the query & the headers
+- Added the body of a request as a view without making a copy
+- Added text, JSON, bytes & files responses in the context
+- Added the content type of a response as any other header
+- Added the trusted proxies to have the address of a client
+- Added HttpError to end a request with a status & a message
+- Handling the requests in Python threads out of event loops
+- Raising an error when an ended context is used by a handler
+- Answering 503 when the queue is full or a request expires
+- Stopping with SIGINT & SIGTERM after the requests end
+- Added the send timeout for clients that stop reading
+- Answering 401 if an authentication returns None or False
+- Refusing the async methods when the routes are created
 
 ## Tests
-- Using the multipart modifier in the route with custom auth
-- Added the e2e tests for the count of the parts of requests
-- Added the tests of the longest query of URLs without path
-- Added the e2e tests of multipart requests & content types
+- Added the unit, the integration & the end to end tests
+- Added the tests with sanitizers & the ones of the wheel
+- Added the tests of failures in handlers, stops & signals
+
+## Documentation
+- Added the table to move services from pycerver 1.x to 2.0
+- Added an example of an API with authentication & errors

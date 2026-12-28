@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "pycerver"
 dynamic = ["version"]
-description = "PyCerver is a pure Python wrapper around the cerver framework"
+description = "Web services in Python over the cerver framework"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -13,11 +13,12 @@ license-files = ["LICENSE"]
 authors = [
 	{ name = "Erick Salas", email = "erick.salas@ermiry.com" }
 ]
-keywords = ["cerver", "http", "server", "client", "ctypes", "framework"]
+keywords = ["cerver", "http", "server", "http2", "framework"]
 classifiers = [
-	"Development Status :: 5 - Production/Stable",
+	"Development Status :: 4 - Beta",
 	"Intended Audience :: Developers",
 	"Operating System :: POSIX :: Linux",
+	"Programming Language :: C",
 	"Programming Language :: Python :: 3",
 	"Programming Language :: Python :: 3 :: Only",
 	"Programming Language :: Python :: 3.10",
@@ -33,7 +34,7 @@ classifiers = [
 [project.urls]
 Homepage = "https://github.com/ermiry-com/py-cerver"
 Documentation = "https://github.com/ermiry-com/py-cerver/wiki"
-Changelog = "https://github.com/ermiry-com/py-cerver/blob/master/CHANGELOG.md"
+Changelog = "https://github.com/ermiry-com/py-cerver/blob/labs/CHANGELOG.md"
 "Bug Tracker" = "https://github.com/ermiry-com/py-cerver/issues"
 
 [tool.setuptools.dynamic]
@@ -43,4 +44,4 @@ version = { attr = "cerver.version.PYCERVER_VERSION" }
 include = ["cerver", "cerver.*"]
 
 [tool.setuptools.package-data]
-cerver = ["py.typed"]
+cerver = ["py.typed", "native.pyi"]
