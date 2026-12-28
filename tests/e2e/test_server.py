@@ -28,6 +28,7 @@ pytestmark = [pytest.mark.e2e]
 UNICODE_TEXT = "ñandú, añejo y café"
 
 REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
+LONG_VALUE = "v" * 4096
 
 OBJECTID = "507f1f77bcf86cd799439011"
 
@@ -101,6 +102,19 @@ class TestResponses:
 		assert response.status == 303
 		assert response.headers["location"] == REDIRECT_LOCATION
 		assert b"&amp;" in response.body
+
+	def test_redirect_with_a_long_location (self, server):
+		response = e2e_request ("GET", "/api/e2e/redirect/long")
+
+		assert response.status == 303
+		assert response.headers["location"] == f"/{LONG_VALUE}"
+
+	@pytest.mark.parametrize ("location", ["huge", "nul"])
+	def test_redirect_is_never_sent_without_its_location (self, server, location):
+		response = e2e_request ("GET", f"/api/e2e/redirect/{location}")
+
+		assert response.status == 500
+		assert "location" not in response.headers
 
 	def test_handler_that_raises_is_answered_with_500 (self, server):
 		response = e2e_request ("GET", "/api/e2e/raise")
