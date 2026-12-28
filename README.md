@@ -136,7 +136,7 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, calls to other services with a total time, requests that never run twice, downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, calls to other services with a total time, requests that never run twice, async handlers with one loop of asyncio, live events, works after the response, downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
 | `cerver.http.mcp` | `HttpMcp`, an MCP server in the routes of a service: tools that a model calls, with who calls in each request. It does not start without an authentication, and whoever that one lets in can call every tool |
@@ -171,6 +171,7 @@ The [examples](examples) run with `python3 examples/<folder>/<example>.py`, and 
 | `agents` | An MCP server with two tools and its authentication |
 | `websockets` | A WebSocket echo with permessage-deflate, a subprotocol and pings, a chat with rooms and broadcast, and the WebSocket client of cerver with reconnection |
 | `client` | A TCP and UDP client of a cerver, with reconnection |
+| `coroutines` | Async handlers that wait without a thread, a slow API called by a hundred requests at once, and live events with the works that run after a response |
 
 **The order of a signature and an `Idempotency-Key`:** `@http_signed_request` and `@http_signed_url` go above the
 `HttpJson` with `once=`, so the signature is checked first. Below it, the `HttpJson` raises a `TypeError` when the
