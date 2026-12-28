@@ -454,3 +454,39 @@ static PyObject *context_get_form (Context *self, void *closure) {
 	) : NULL;
 
 }
+
+static PyObject *context_get_body (Context *self, void *closure) {
+
+	(void) closure;
+
+	if (!context_check (self)) return NULL;
+
+	Body *body = PyObject_New (Body, &BodyType);
+	if (!body) return NULL;
+
+	const CerverHttpView view = native.cerver_http_request_body (self->context);
+
+	body->owner = (Context *) Py_NewRef ((PyObject *) self);
+	body->data = view.data ? view.data : "";
+	body->length = view.data ? (Py_ssize_t) view.length : 0;
+
+	self->views += 1;
+
+	PyObject *memory = PyMemoryView_FromObject ((PyObject *) body);
+	Py_DECREF (body);
+
+	return memory;
+
+}
+
+static PyObject *context_body_copy (Context *self, PyObject *unused) {
+
+	(void) unused;
+
+	if (!context_check (self)) return NULL;
+
+	const CerverHttpView view = native.cerver_http_request_body (self->context);
+
+	return PyBytes_FromStringAndSize (view.data ? view.data : "", view.data ? (Py_ssize_t) view.length : 0);
+
+}
