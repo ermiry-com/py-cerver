@@ -120,8 +120,11 @@ of the processes of the machine, for anyone in it to read.
 
 <!-- guide: serve -->
 ```bash
-METRICS_KEY=$(cat metrics.key) python3 app.py > service.log 2>&1
+METRICS_KEY=$(cat metrics.key) PYTHONUNBUFFERED=1 python3 app.py > service.log 2>&1
 ```
+
+Without `PYTHONUNBUFFERED=1`, a log that goes to a file or to a pipe is written by blocks, and its last
+lines are missing while the service runs. The image of the complete service has it too.
 
 Create a note, with the header that a proxy that traces its requests sends:
 
