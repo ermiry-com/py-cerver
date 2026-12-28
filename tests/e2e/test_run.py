@@ -31,6 +31,7 @@ RUN_SCRIPT = Path (__file__).parent / "run.py"
 SERVE_PORT = 8091
 RACE_PORT = 8200
 FAILED_PORT = 8092
+LINES_PORT = 8110
 
 FAILED_NAME = b"pycerver-run-failed"
 FAILED_CONNECTION_QUEUE = 4
@@ -86,6 +87,19 @@ class TestRun:
 			code = None
 
 		assert code == 0, f"the race exited {code}:\n{output (process)}"
+
+	def test_a_signal_in_any_line_of_the_wait_stops_it (self):
+		process = start (["python3", "-u", str (RUN_SCRIPT), "lines", str (LINES_PORT)])
+
+		try:
+			code = process.wait (timeout=RACE_SECONDS)
+
+		except subprocess.TimeoutExpired:
+			process.kill ()
+			process.wait ()
+			code = None
+
+		assert code == 0, f"the cerver exited {code}:\n{output (process)}"
 
 	def test_a_cerver_that_fails_to_start_returns_without_a_signal (self):
 		# without a handler type cerver_start () fails at once, in this process

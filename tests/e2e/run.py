@@ -6,6 +6,9 @@ race <port>: RACE_ROUNDS cervers in a row, each one stopped by a signal that the
 itself a bit later in every round: from right after cerver_run () installed its handlers, before
 the cerver started, to when it already waits in accept (). The process exits 0 only when every
 round stopped in time and without errors, a lost signal hangs it.
+
+lines <port>: LINES_ROUNDS cervers in a row, each one gets its signal a line of python later than the one
+before, while cerver_run () waits. A handler that needs a lock that the main thread has hangs it.
 """
 
 import os
@@ -34,10 +37,14 @@ SERVER_CONNECTION_QUEUE = 16
 
 MODE_SERVE = "serve"
 MODE_RACE = "race"
+MODE_LINES = "lines"
 
 RACE_ROUNDS = 16
 RACE_STEP_SECONDS = 0.002
 RACE_POLL_SECONDS = 0.0005
+
+LINES_ROUNDS = 48
+LINES_POLL_SECONDS = 0.005
 
 # a signal per round, both of the ones that cerver_run () handles
 RACE_SIGNALS = (signal.SIGINT, signal.SIGTERM)
@@ -92,8 +99,47 @@ def _race (port: int) -> int:
 
 	return result
 
+def _lines_round (port: int, line: int) -> int:
+	module = sys.modules["cerver.core.run"]
+	wait = module.cerver_run_wait
+	left = line
+
+	def trace (frame, event, argument):
+		nonlocal left
+		left -= (event == "line")
+		if (left > 0):
+			return trace
+
+		# python only runs the handler at once without the trace
+		sys.settrace (None)
+		frame.f_trace = None
+		os.kill (os.getpid (), signal.SIGTERM)
+
+	def traced_wait (*arguments):
+		sys.settrace (trace)
+		wait (*arguments)
+		sys.settrace (None)
+
+	module.cerver_run_wait = traced_wait
+	result = cerver_run (_create (port))
+	module.cerver_run_wait = wait
+
+	return result
+
+def _lines (port: int) -> int:
+	# with a short wait its lines run many times
+	sys.modules["cerver.core.run"].CERVER_RUN_POLL_SECONDS = LINES_POLL_SECONDS
+
+	result = 0
+	for line in range (1, LINES_ROUNDS + 1):
+		result |= _lines_round (port, line)
+
+	return result
+
+MODES = {MODE_SERVE: _serve, MODE_RACE: _race, MODE_LINES: _lines}
+
 def main (mode: str, port: int) -> int:
-	return _race (port) if (mode == MODE_RACE) else _serve (port)
+	return MODES[mode] (port)
 
 if __name__ == "__main__":
 	sys.exit (main (sys.argv[1], int (sys.argv[2])))
