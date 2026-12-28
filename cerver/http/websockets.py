@@ -1097,9 +1097,10 @@ class WebSocketReference:
 
 	def release (self) -> None:
 		"""Gives the reference back, the connection is not used through this object anymore."""
-		if (self.web_socket):
-			http_web_socket_release (self.web_socket)
-			self.web_socket = None
+		# it is forgotten first: a KeyboardInterrupt during the call does not let it be released again
+		web_socket, self.web_socket = self.web_socket, None
+		if (web_socket):
+			http_web_socket_release (web_socket)
 
 	def __enter__ (self) -> "WebSocketReference":
 		return self
