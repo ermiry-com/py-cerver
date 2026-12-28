@@ -16,6 +16,10 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 - **`cerver_start ()` is a function of Python.** It does not have `argtypes` nor `restype`; the function of ctypes is
   `cerver_start_wait ()`, that does what `cerver_start ()` did.
 
+This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
+and a process that a handler of a request creates, with `subprocess` or `os.fork ()`, starts with both blocked. Its
+`terminate ()` does not stop it, unless it unblocks them; `kill ()` does.
+
 ## 1.2b-37 (from 1.2b-36)
 
 1.2b-37 takes the same cervers as 1.2b-36, from 2.1b-41, and it is also for cerver 2.1. Nothing changes for a service: a
