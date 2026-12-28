@@ -21,6 +21,8 @@ from pathlib import Path
 
 import pytest
 
+import cerver.http
+
 from e2e.conftest import output, wait_listening
 from e2e.conftest import POLL_SECONDS, SERVER_ADDRESS, STOP_SECONDS
 
@@ -187,6 +189,23 @@ def test_the_guide_installs_this_version ():
 	install = (PACKAGE_ROOT / "guide" / "01-install.md").read_text ()
 
 	assert install.count (f"VERSION={version}\n") == 2, f"The first chapter does not install the {version}"
+
+def test_the_guide_renames_every_name_that_went_away ():
+	"""The names of the chapter that updates a service of the 1.1: the old ones are gone, and the new ones exist."""
+	chapter = PACKAGE_ROOT / "guide" / "09-from-pycerver-1.1.md"
+	script = next (block.text for block in chapter_blocks (chapter) if (block.name == "rename.py"))
+
+	names = {"__name__": "rename"}
+	exec (script, names)
+
+	assert len (names["NAMES"]) == 11
+	for old, new in names["NAMES"].items ():
+		assert not hasattr (cerver.http, old), f"{old} is still in the package"
+		assert hasattr (cerver.http, new), f"{new} is not in the package"
+
+		# the table of the chapter and the incompatibilities have it too
+		assert re.search (rf"^\| `{old}(?: \(\))?` \| `{new}(?: \(\))?` \|$", chapter.read_text (), re.MULTILINE), old
+		assert f"`{old}`" in (PACKAGE_ROOT / "incompatibilities.md").read_text ().split ("\n## ")[1], old
 
 @pytest.mark.parametrize ("chapter", CHAPTERS, ids=lambda chapter: chapter.name)
 def test_every_block_has_how_it_runs (chapter):
