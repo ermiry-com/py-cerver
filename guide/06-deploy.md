@@ -118,9 +118,10 @@ python3 examples/service/deployment/check.py http://localhost:8080 /tmp/notes-ch
 ## A process that the service creates
 
 The threads of cerver block `SIGINT` and `SIGTERM`, so a signal never interrupts a request. A process has what its thread
-had blocked when it created it: **one that a handler creates does not stop with `terminate ()`,** only with `kill ()`. It
-happens with `subprocess`, and with the `fork` and the `spawn` of `multiprocessing`. Create them in the threads of an
-executor that unblocks both signals when each one starts:
+had blocked when it created it: **one that a handler creates does not stop with `terminate ()`,** only with `kill ()`,
+unless its program unblocks them. A Ctrl+C in the terminal does not stop it either, and it can go on when the service
+already ended. It happens with `subprocess`, and with the `fork` and the `spawn` of `multiprocessing`. Create them in the
+threads of an executor that unblocks both signals when each one starts:
 
 <!-- guide: file processes.py -->
 ```python
@@ -153,6 +154,9 @@ python3 -c 'from processes import process_run; print (process_run (["true"]), pr
 
 **The `initializer` is what counts.** An executor creates its threads when it gets work, so without it the ones that a
 handler starts block the signals too, also in an executor that is older than the cerver.
+
+These threads can be the ones that get the signals of the service, that stops the same way. Use them only for the
+processes: a signal can interrupt a call to a library of C that runs in one.
 
 ## A request that is sent twice
 
