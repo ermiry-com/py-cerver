@@ -6,15 +6,20 @@ the signal was called.
 race <port>: RACE_ROUNDS cervers in a row, each one gets its signal a bit later than the one before, from before it
 started to when it accepts connections. A lost signal hangs it.
 
+children <port>: the cerver of serve. GET /api/children says if terminate () stops a process that is created in the
+handler, and one of an executor that unblocks the signals, like the ones of the guide.
+
 clients <port>: connects and sends a request without a pause until it is killed.
 """
 
 import os
 import signal
 import socket
+import subprocess
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 
 from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver import cerver_create_web
@@ -44,7 +49,30 @@ RESPONSE_SIZE = 4096
 
 NOT_CALLED = 9
 
+CHILD = ("sleep", "32")
+CHILD_SECONDS = 2
+
 called = []
+
+def _signals_unblock () -> None:
+	signal.pthread_sigmask (signal.SIG_UNBLOCK, STOPS)
+
+processes = ThreadPoolExecutor (SERVER_THREADS, initializer=_signals_unblock)
+
+def _child_stops () -> bool:
+	"""Returns if terminate () stops a process that this thread creates."""
+	with subprocess.Popen (CHILD) as child:
+		child.terminate ()
+
+		try:
+			child.wait (CHILD_SECONDS)
+			stops = True
+
+		except subprocess.TimeoutExpired:
+			child.kill ()
+			stops = False
+
+	return stops
 
 def _serve (port: int) -> int:
 	cerver = cerver_create_web (SERVER_NAME, port, SERVER_CONNECTION_QUEUE)
@@ -58,6 +86,11 @@ def _serve (port: int) -> int:
 	@http_json
 	def signals (http_receive, request):
 		return {"signals": True}
+
+	@group.get ("children")
+	@http_json
+	def children (http_receive, request):
+		return {"handler": _child_stops (), "executor": processes.submit (_child_stops).result ()}
 
 	def stop (number, frame) -> None:
 		called.append (number)
@@ -105,7 +138,7 @@ def _clients (port: int) -> int:
 		except OSError:
 			pass
 
-MODES = {"serve": _serve, "race": _race, "clients": _clients}
+MODES = {"serve": _serve, "children": _serve, "race": _race, "clients": _clients}
 
 if __name__ == "__main__":
 	sys.exit (MODES[sys.argv[1]] (int (sys.argv[2])))
