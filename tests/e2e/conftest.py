@@ -23,8 +23,8 @@ SERVER_SCRIPT = Path (__file__).parent / "server.py"
 READY_SECONDS = 16
 STOP_SECONDS = 16
 
-# the servers of legacy/ call cerver_start () in the main thread, a signal only stops them when it interrupts their accept ()
-LEGACY_STOP_SIGNALS = 3
+# the servers of legacy/ call cerver_start () in the main thread, one signal stops them
+LEGACY_STOP_SIGNALS = 1
 
 POLL_SECONDS = 0.1
 REQUEST_SECONDS = 16

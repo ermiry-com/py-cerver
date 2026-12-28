@@ -1,0 +1,111 @@
+"""The web servers that a signal stops while their cerver_start () runs in the main thread, started by test_signals_server.py.
+
+serve <port>: a cerver with a thread for each connection, until SIGINT or SIGTERM. It exits 0 only if the handler of
+the signal was called.
+
+race <port>: RACE_ROUNDS cervers in a row, each one gets its signal a bit later than the one before, from before it
+started to when it accepts connections. A lost signal hangs it.
+
+clients <port>: connects and sends a request without a pause until it is killed.
+"""
+
+import os
+import signal
+import socket
+import sys
+import threading
+import time
+
+from cerver import CERVER_HANDLER_TYPE_THREADS
+from cerver import cerver_create_web
+from cerver import cerver_set_handler_type
+from cerver import cerver_set_reusable_address_flags
+from cerver import cerver_set_thpool_n_threads
+from cerver import cerver_shutdown
+from cerver import cerver_start
+from cerver import cerver_teardown
+from cerver.http import http_cerver_get
+from cerver.http import http_group
+from cerver.http import http_json
+
+SERVER_NAME = b"pycerver-signals"
+SERVER_ADDRESS = "127.0.0.1"
+SERVER_THREADS = 2
+SERVER_CONNECTION_QUEUE = 128
+
+STOPS = (signal.SIGINT, signal.SIGTERM)
+
+RACE_ROUNDS = 32
+RACE_STEP_SECONDS = 0.001
+
+REQUEST = b"GET /api/signals HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
+REQUEST_SECONDS = 1
+RESPONSE_SIZE = 4096
+
+NOT_CALLED = 9
+
+called = []
+
+def _serve (port: int) -> int:
+	cerver = cerver_create_web (SERVER_NAME, port, SERVER_CONNECTION_QUEUE)
+	cerver_set_handler_type (cerver, CERVER_HANDLER_TYPE_THREADS)
+	cerver_set_thpool_n_threads (cerver, SERVER_THREADS)
+	cerver_set_reusable_address_flags (cerver, True)
+
+	group = http_group (http_cerver_get (cerver), "api")
+
+	@group.get ("signals")
+	@http_json
+	def signals (http_receive, request):
+		return {"signals": True}
+
+	def stop (number, frame) -> None:
+		called.append (number)
+		cerver_shutdown (cerver)
+
+	for number in STOPS:
+		signal.signal (number, stop)
+
+	result = cerver_start (cerver) | cerver_teardown (cerver)
+
+	return result if (called) else NOT_CALLED
+
+def _race (port: int) -> int:
+	result = 0
+
+	for index in range (RACE_ROUNDS):
+		for number in STOPS:
+			signal.signal (number, signal.SIG_IGN)
+
+		called.clear ()
+
+		def send (seconds: float = index * RACE_STEP_SECONDS, number: int = STOPS[index % len (STOPS)]) -> None:
+			while (signal.getsignal (signal.SIGTERM) is signal.SIG_IGN):
+				time.sleep (RACE_STEP_SECONDS / 10)
+
+			time.sleep (seconds)
+			os.kill (os.getpid (), number)
+
+		sender = threading.Thread (target=send, daemon=True)
+		sender.start ()
+		result |= _serve (port + index)
+		sender.join ()
+
+	return result
+
+def _clients (port: int) -> int:
+	while (True):
+		try:
+			with socket.create_connection ((SERVER_ADDRESS, port), REQUEST_SECONDS) as connection:
+				connection.sendall (REQUEST)
+				while (connection.recv (RESPONSE_SIZE)):
+					pass
+
+		# the cerver stopped or it did not start yet
+		except OSError:
+			pass
+
+MODES = {"serve": _serve, "race": _race, "clients": _clients}
+
+if __name__ == "__main__":
+	sys.exit (MODES[sys.argv[1]] (int (sys.argv[2])))
