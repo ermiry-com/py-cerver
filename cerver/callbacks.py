@@ -9,6 +9,9 @@ the caller already keeps.
 
 import inspect
 import operator
+from collections.abc import AsyncIterator
+from collections.abc import Iterator
+from concurrent.futures import Future
 from typing import Any, Callable
 
 from .utils.log import cerver_log_error
@@ -43,9 +46,9 @@ def callback_pointer (result: Any) -> int | None:
 	return None if (result is None) else callback_number (result)
 
 def callback_truth (result: Any) -> bool:
-	"""Returns if a result is true, what an async function returns was not run."""
-	if (inspect.isawaitable (result)):
-		raise TypeError ("It is async")
+	"""Returns if a result is true, one that did not run yet is always true and decides nothing."""
+	if ((inspect.isawaitable (result)) or (isinstance (result, (AsyncIterator, Future, Iterator)))):
+		raise TypeError ("It is async, an iterator or a future")
 
 	return bool (result)
 

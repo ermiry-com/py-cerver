@@ -907,7 +907,7 @@ def _guarded (method: Callable) -> Callable:
 	return guarded
 
 def _guarded_upgrade (on_upgrade: Callable) -> Callable:
-	"""Returns an on_upgrade () that rejects the upgrade with 500 when it raises, or when it is async.
+	"""Returns an on_upgrade () that rejects the upgrade with 500 when it raises, or when it is async or yields.
 
 	The value that ctypes returned after an exception decided if the connection was accepted.
 	"""
