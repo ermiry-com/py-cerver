@@ -147,7 +147,7 @@ def http_openapi_type (
 
 	Args:
 		value_type: The HttpSchemaType.
-		value: The HttpSchemaField with its limits, None for the items of a list.
+		value: The HttpSchemaField with its limits, None for the items of a list that do not have them.
 		names: The HttpOpenApiNames of the document, a schema that it did not have is added.
 		strict: True when the schemas inside do not accept the fields that they do not have.
 
@@ -160,7 +160,7 @@ def http_openapi_type (
 		result = {"$ref": names.reference + http_openapi_name (value_type.schema, names, strict)}
 
 	elif (value_type.kind == HTTP_SCHEMA_ARRAY):
-		result = {"type": "array", "items": http_openapi_type (value_type.item, None, names, strict)}
+		result = {"type": "array", "items": http_openapi_items (value_type.item, value, names, strict)}
 
 	elif (value_type.kind == HTTP_SCHEMA_CHOICE):
 		result = {"enum": list (value_type.choices)}
@@ -178,6 +178,18 @@ def http_openapi_type (
 
 	if (value_type.nullable):
 		result = {"anyOf": [result, {"type": "null"}]}
+
+	return result
+
+def http_openapi_items (
+	value_type: HttpSchemaType, value: HttpSchemaField | None, names: dict, strict: bool = False
+) -> dict:
+	"""Returns the JSON schema of the items of a list, with their limits and their description when the field has them."""
+	limits = value.items if (value is not None) else None
+	result = http_openapi_type (value_type, limits, names, strict)
+
+	if ((limits is not None) and limits.description):
+		result["description"] = limits.description
 
 	return result
 
