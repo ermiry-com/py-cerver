@@ -3,6 +3,15 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.28 (from 1.1.27)
+
+1.1.28 takes the cervers from 2.0.4, like 1.1.27, and says which ones it does not take.
+
+- **It does not take cerver 2.1 or a newer one, or their betas:** `import cerver` raises `CerverLibraryError`, that says
+  what to install. No version before it works with cerver 2.1 either, that has other names for functions that they use:
+  their error is an undefined symbol, like `http_header_string`. Before you update cerver to 2.1, change to a pycerver of
+  the 1.2 line, or stay in a cerver 2.0.
+
 ## 1.1.27 (from 1.1.26)
 
 1.1.27 takes the same cervers as 1.1.26, from 2.0.4. Nothing changes for a service: a `cerver_run ()` that gets a

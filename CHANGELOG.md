@@ -1,12 +1,13 @@
 ## General
-- Released pycerver 1.1.27, for cerver 2.0.4 or newer: a service always stops when it gets a SIGINT or a SIGTERM
+- Released pycerver 1.1.28, for the cervers 2.0 from 2.0.4: a cerver 2.1 is rejected with an error that says what to install
 
 ## Core
-- Fixed a signal that could hang cerver_run () for ever, when it arrived in the moment of its wait that has a lock, or right after another signal
+- The import with a cerver 2.1 or a newer one raises CerverLibraryError, before it was an undefined symbol
+- Added CERVER_UNSUPPORTED_VERSION, the first line of cerver that pycerver does not take
 
 ## Docs
-- Added the change of cerver_run () to the incompatibilities
+- Fixed the cervers of each version in the table of the README: none of them works with cerver 2.1
+- Added the change of the cervers that are taken to the incompatibilities & to the guide
 
 ## Tests
-- Added the test of a signal in every line of the wait of cerver_run ()
-- The test of the stop with SIGTERM does not send a SIGINT too
+- Added the tests of the versions of cerver that are rejected & of the ones of the table

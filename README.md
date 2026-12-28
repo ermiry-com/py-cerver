@@ -6,37 +6,38 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
-| 1.1.27 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.26 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.25 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.24 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.23 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.22 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.21 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.20 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.19 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.18 | 2.0.4 or newer | 3.10 to 3.14 |
-| 1.1.17 | 2.0.2 or newer | 3.10 to 3.14 |
-| 1.1.16 | 2.0.2 or newer | 3.10 to 3.14 |
-| 1.1.15 | 2.0.2 or newer | 3.10 to 3.14 |
-| 1.1.14 | 2.0.2 or newer | 3.10 to 3.14 |
-| 1.1.13 | 2.0.2 or newer | 3.10 to 3.14 |
-| 1.1.12 | 2.0b-89 or newer | 3.10 to 3.14 |
-| 1.1.11 | 2.0b-89 or newer | 3.10 to 3.14 |
-| 1.1.10 | 2.0b-84 or newer | 3.10 to 3.14 |
-| 1.1.9 | 2.0b-83 or newer | 3.10 to 3.14 |
-| 1.1.8 | 2.0b-82 or newer | 3.10 to 3.14 |
-| 1.1.7 | 2.0b-81 or newer | 3.10 to 3.14 |
-| 1.1.6 | 2.0b-80 or newer | 3.10 to 3.14 |
-| 1.1.5 | 2.0b-77 or newer | 3.10 to 3.14 |
-| 1.1.4 | 2.0b-76 or newer | 3.10 to 3.14 |
-| 1.1.3 | 2.0b-75 or newer | 3.10 to 3.14 |
-| 1.1.2 | 2.0b-74 or newer | 3.10 to 3.14 |
-| 1.1.1 | 2.0b-73 or newer | 3.10 to 3.14 |
-| 1.1 | 2.0b-72 or newer | 3.10 to 3.14 |
-| 1.0 | 2.0b-64 or newer | 3.10 to 3.14 |
+| 1.1.28 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.27 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.26 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.25 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.24 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.23 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.22 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.21 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.20 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.19 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.18 | 2.0.4 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.17 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.16 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.15 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.14 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.13 | 2.0.2 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.12 | 2.0b-89 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.11 | 2.0b-89 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.10 | 2.0b-84 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.9 | 2.0b-83 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.8 | 2.0b-82 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.7 | 2.0b-81 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.6 | 2.0b-80 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.5 | 2.0b-77 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.4 | 2.0b-76 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.3 | 2.0b-75 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.2 | 2.0b-74 or newer, before 2.1 | 3.10 to 3.14 |
+| 1.1.1 | 2.0b-73 or newer, before 2.0b-74 | 3.10 to 3.14 |
+| 1.1 | 2.0b-72 or newer, before 2.0b-74 | 3.10 to 3.14 |
+| 1.0 | 2.0b-64 or newer, before 2.0b-74 | 3.10 to 3.14 |
 
-PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, then by its name, as the system linker finds it (the copy that the process already loaded, `LD_LIBRARY_PATH` and the paths of the system), and at last the one that a compiled package brings. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.1.11). The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
+PyCerver loads `libcerver.so` at import time: from the path in the `CERVER_LIBRARY` environment variable, then from `/usr/local/lib/libcerver.so`, then by its name, as the system linker finds it (the copy that the process already loaded, `LD_LIBRARY_PATH` and the paths of the system), and at last the one that a compiled package brings. With a cerver older than the one of the table, `import cerver` raises `CerverLibraryError`, an `ImportError` that says which one is needed (since 1.1.11). It also raises it with a cerver 2.1 or newer, whose functions have other names (since 1.1.28; before, the error was an undefined symbol): cerver 2.1 needs a pycerver of the 1.2 line. The breaking changes of each version are in [incompatibilities.md](incompatibilities.md).
 
 ## Installation
 
@@ -49,7 +50,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.27.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.1.28.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
