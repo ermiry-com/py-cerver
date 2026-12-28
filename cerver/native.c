@@ -880,3 +880,293 @@ static PyTypeObject BodyType = {
 };
 
 #pragma endregion
+
+#pragma region exchange
+
+// what is sent without the GIL: the bytes belong to objects that the exchange keeps
+typedef struct NativeReply {
+
+	CerverHttpContext *context;
+	int status;
+	NativeResponse response;
+	const char *data;
+	size_t length;
+
+	// a list that its closed context keeps, nothing changes it anymore
+	PyObject *headers;
+
+} NativeReply;
+
+static bool native_file_is_readable (const char *path) {
+
+	struct stat info;
+
+	return !stat (path, &info) && S_ISREG (info.st_mode) && !access (path, R_OK);
+
+}
+
+// gives the headers of the response to cerver, returns 1 when one does not fit
+static int native_reply_headers (const NativeReply *reply) {
+
+	const Py_ssize_t count = reply->headers ? PyList_GET_SIZE (reply->headers) : 0;
+
+	int result = 0;
+	for (Py_ssize_t idx = 0; !result && (idx < count); idx++) {
+		PyObject *field = PyList_GET_ITEM (reply->headers, idx);
+		const char *name = PyBytes_AS_STRING (PyTuple_GET_ITEM (field, 0));
+		const char *value = PyBytes_AS_STRING (PyTuple_GET_ITEM (field, 1));
+
+		result = (PyTuple_GET_ITEM (field, 2) == Py_True) ?
+			native.cerver_http_response_add_header_with_name (reply->context, name, value) :
+			native.cerver_http_response_set_header_with_name (reply->context, name, value);
+	}
+
+	if (result) (void) fprintf (stderr, "cerver: the headers of a response did not fit, it is answered with 500\n");
+
+	return result;
+
+}
+
+static void native_reply_not_found (const NativeReply *reply) {
+
+	(void) native.cerver_http_response_send_json_error (
+		reply->context, (CerverHttpStatus) NATIVE_STATUS_NOT_FOUND, "Not found!"
+	);
+
+}
+
+static void native_reply_send (const NativeReply *reply) {
+
+	native.cerver_http_response_set_status (reply->context, (CerverHttpStatus) reply->status);
+
+	switch (reply->response) {
+		case NATIVE_RESPONSE_TEXT:
+			(void) native.cerver_http_response_send_text (reply->context, reply->data, reply->length);
+			break;
+
+		case NATIVE_RESPONSE_JSON:
+			(void) native.cerver_http_response_send_json (reply->context, reply->data, reply->length);
+			break;
+
+		case NATIVE_RESPONSE_BYTES:
+			(void) native.cerver_http_response_send (reply->context, reply->data, reply->length);
+			break;
+
+		case NATIVE_RESPONSE_FILE:
+			if (native.cerver_http_response_send_file (reply->context, reply->data)) native_reply_not_found (reply);
+			break;
+
+		default: break;
+	}
+
+}
+
+// a request without a response is answered with 500 by cerver, when it is completed
+static void native_reply (const NativeReply *reply) {
+
+	const bool without_body = (reply->status == NATIVE_STATUS_NO_CONTENT)
+		|| (reply->status == NATIVE_STATUS_NOT_MODIFIED);
+
+	if (reply->response != NATIVE_RESPONSE_NONE) {
+		// it does not have the headers that were for the file
+		if ((reply->response == NATIVE_RESPONSE_FILE) && !native_file_is_readable (reply->data)) {
+			native_reply_not_found (reply);
+		}
+
+		else if (!native_reply_headers (reply)) {
+			NativeReply sent = *reply;
+
+			// these statuses do not have a body
+			if (without_body) {
+				sent.response = NATIVE_RESPONSE_BYTES;
+				sent.data = "";
+				sent.length = 0;
+			}
+
+			// the methods of cerver for text and JSON would set their own
+			else if ((reply->response != NATIVE_RESPONSE_FILE) && headers_have_type (reply->headers)) {
+				sent.response = NATIVE_RESPONSE_BYTES;
+			}
+
+			native_reply_send (&sent);
+		}
+	}
+
+}
+
+// ends the use of a context: what is returned is sent by the caller. Its values can run code of Python when they are
+// released, so the context is already closed
+static NativeReply context_close (Context *self, PyObject **data, PyObject **headers) {
+
+	NativeReply reply = {
+		.context = self->context, .status = self->status, .response = self->response,
+		.data = self->data ? PyBytes_AS_STRING (self->data) : NULL,
+		.length = self->data ? (size_t) PyBytes_GET_SIZE (self->data) : 0,
+		.headers = self->headers
+	};
+
+	*data = self->data;
+	*headers = self->headers;
+	self->data = NULL;
+	self->headers = NULL;
+
+	self->closed = true;
+
+	return reply;
+
+}
+
+// exchange (context, milliseconds): sends the response of a context, that can be None, and takes the next request.
+// Returns its context, None when none arrived in the time, or False when the queue is closed
+static PyObject *queue_exchange (Queue *self, PyObject *const *args, Py_ssize_t n_args) {
+
+	if (n_args != 2) {
+		PyErr_SetString (PyExc_TypeError, "exchange () takes a context and the milliseconds");
+		return NULL;
+	}
+
+	Context *previous = (args[0] == Py_None) ? NULL : (Context *) args[0];
+	if (previous && !Py_IS_TYPE (args[0], &ContextType)) {
+		PyErr_SetString (PyExc_TypeError, "exchange () takes a context or None");
+		return NULL;
+	}
+
+	const unsigned long milliseconds = PyLong_AsUnsignedLong (args[1]);
+	if (PyErr_Occurred () || (previous && !context_check (previous))) return NULL;
+
+	PyObject *data = NULL, *headers = NULL;
+	NativeReply reply = { 0 };
+	bool completes = false;
+
+	if (previous) {
+		// this counts as a view while it sends: with another one alive, the last of them completes the request
+		previous->views += 1;
+
+		reply = context_close (previous, &data, &headers);
+		context_clear (previous);
+
+		completes = (previous->views == 1);
+		if (completes) {
+			previous->queue->active -= 1;
+			previous->context = NULL;
+			previous->views = 0;
+		}
+	}
+
+	if (previous && !completes) {
+		Py_BEGIN_ALLOW_THREADS
+		native_reply (&reply);
+		Py_END_ALLOW_THREADS
+
+		context_release (previous);
+	}
+
+	CerverHttpContext *context = NULL;
+	CerverHttpTake result = CERVER_HTTP_TAKE_TIMEOUT;
+
+	Py_BEGIN_ALLOW_THREADS
+
+	if (completes) {
+		native_reply (&reply);
+		(void) native.cerver_http_context_complete (reply.context);
+	}
+
+	result = native.cerver_http_pool_take (self->pool, &context, (unsigned int) milliseconds);
+
+	Py_END_ALLOW_THREADS
+
+	Py_XDECREF (data);
+	Py_XDECREF (headers);
+
+	if (result == CERVER_HTTP_TAKE_TIMEOUT) Py_RETURN_NONE;
+	if (result == CERVER_HTTP_TAKE_CLOSED) Py_RETURN_FALSE;
+
+	PyObject *taken = (PyObject *) context_create (self, context);
+	if (!taken) (void) native.cerver_http_context_complete (context);
+
+	return taken;
+
+}
+
+// route (index): the address that an endpoint has as its custom data, valid until the queue is released
+static PyObject *queue_route (Queue *self, PyObject *index) {
+
+	const Py_ssize_t value = PyLong_AsSsize_t (index);
+	if (PyErr_Occurred ()) return NULL;
+
+	NativeRoute *route = (NativeRoute *) malloc (sizeof (NativeRoute));
+	if (!route) return PyErr_NoMemory ();
+
+	*route = (NativeRoute) { .queue = self, .index = value, .next = self->routes };
+	self->routes = route;
+
+	return PyLong_FromVoidPtr (route);
+
+}
+
+static PyObject *queue_new (PyTypeObject *type, PyObject *args, PyObject *kwargs) {
+
+	(void) kwargs;
+
+	PyObject *pool = NULL;
+	if (!PyArg_ParseTuple (args, "O:Queue", &pool)) return NULL;
+
+	void *pointer = PyLong_AsVoidPtr (pool);
+	if (PyErr_Occurred ()) return NULL;
+
+	if (!native.loaded || !pointer) {
+		PyErr_SetString (PyExc_ValueError, "a queue needs a loaded cerver and an external pool of it");
+		return NULL;
+	}
+
+	Queue *self = (Queue *) type->tp_alloc (type, 0);
+	if (self) self->pool = (HttpPool *) pointer;
+
+	return (PyObject *) self;
+
+}
+
+static void queue_dealloc (Queue *self) {
+
+	while (self->routes) {
+		NativeRoute *route = self->routes;
+		self->routes = route->next;
+		free (route);
+	}
+
+	Py_TYPE (self)->tp_free ((PyObject *) self);
+
+}
+
+static PyObject *queue_get_active (Queue *self, void *closure) {
+
+	(void) closure;
+
+	return PyLong_FromSsize_t (self->active);
+
+}
+
+static PyGetSetDef queue_getters[] = {
+	{ "active", (getter) queue_get_active, NULL, "The requests that were taken and did not end.", NULL },
+	{ NULL, NULL, NULL, NULL, NULL }
+};
+
+static PyMethodDef queue_methods[] = {
+	{ "exchange", (PyCFunction) (void (*) (void)) queue_exchange, METH_FASTCALL, "Answers a context and takes the next request." },
+	{ "route", (PyCFunction) queue_route, METH_O, "Returns the custom data of the endpoint with an index." },
+	{ NULL, NULL, 0, NULL }
+};
+
+static PyTypeObject QueueType = {
+	PyVarObject_HEAD_INIT (NULL, 0)
+	.tp_name = "cerver.native.Queue",
+	.tp_doc = "Queue (pool): where the threads of Python take the requests from.",
+	.tp_basicsize = sizeof (Queue),
+	.tp_dealloc = (destructor) queue_dealloc,
+	.tp_flags = Py_TPFLAGS_DEFAULT,
+	.tp_getset = queue_getters,
+	.tp_methods = queue_methods,
+	.tp_new = queue_new
+};
+
+#pragma endregion
