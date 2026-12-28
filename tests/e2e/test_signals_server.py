@@ -41,9 +41,24 @@ TERMINAL_PORT = 8261
 CHILDREN_PORT = 8262
 
 CTRL_C = b"\x03"
+TERMINAL_SIZE = 1 << 16
+
+# the exit code of a shell for a program that does not exist
+NOT_FOUND = 127
 
 def _start (mode: str, port: int):
 	return start (["python3", "-u", str (SIGNALS_SCRIPT), mode, str (port)])
+
+def terminal_read (terminal: int) -> bytes:
+	"""Returns what a process wrote in its terminal. One that nobody reads fills up and blocks it."""
+	try:
+		data = os.read (terminal, TERMINAL_SIZE)
+
+	# there is nothing new, or the process ended
+	except OSError:
+		data = b""
+
+	return data
 
 @pytest.fixture
 def clients ():
@@ -71,11 +86,19 @@ class TestSignals:
 	def test_a_ctrl_c_in_a_terminal (self):
 		child, terminal = pty.fork ()
 		if (child == 0):
-			os.execvp ("python3", ["python3", "-u", str (SIGNALS_SCRIPT), "serve", str (TERMINAL_PORT)])
+			# without the program this copy of pytest would go on with the tests
+			try:
+				os.execvp ("python3", ["python3", "-u", str (SIGNALS_SCRIPT), "serve", str (TERMINAL_PORT)])
 
+			finally:
+				os._exit (NOT_FOUND)
+
+		os.set_blocking (terminal, False)
+		written = b""
 		ready = time.monotonic () + READY_SECONDS
 		while ((time.monotonic () < ready) and (not port_is_open (TERMINAL_PORT))):
 			time.sleep (POLL_SECONDS)
+			written += terminal_read (terminal)
 
 		os.write (terminal, CTRL_C)
 
@@ -83,6 +106,7 @@ class TestSignals:
 		end = time.monotonic () + STOP_SECONDS
 		while ((code is None) and (time.monotonic () < end)):
 			time.sleep (POLL_SECONDS)
+			written += terminal_read (terminal)
 			finished, status = os.waitpid (child, os.WNOHANG)
 			code = os.waitstatus_to_exitcode (status) if (finished) else None
 
@@ -92,7 +116,7 @@ class TestSignals:
 
 		os.close (terminal)
 
-		assert code == 0
+		assert code == 0, written.decode ("utf-8", "replace")
 
 	def test_a_signal_at_any_moment_of_the_start_stops_it (self):
 		process = _start ("race", RACE_PORT)
