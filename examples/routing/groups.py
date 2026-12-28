@@ -14,6 +14,7 @@ import os
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_CREATED, HTTP_STATUS_NOT_FOUND
 from cerver.http import REQUEST_METHOD_GET, HTTP_TRAILING_SLASH_REDIRECT
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group, http_handler
@@ -77,7 +78,9 @@ def register (http_cerver: int) -> None:
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	http_cerver_set_method_not_allowed (http_cerver, True)

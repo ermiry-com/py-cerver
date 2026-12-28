@@ -13,6 +13,7 @@ import zipfile
 from decimal import Decimal
 from pathlib import Path
 
+from cerver import cerver_set_handler_type
 from cerver.http import HTTP_CONTENT_TYPE_TXT
 from cerver.http import HTTP_STATUS_ACCEPTED
 from cerver.http import http_cerver_configuration
@@ -23,6 +24,9 @@ from cerver.http import http_response_csv_send
 from cerver.http import http_response_stream_send
 from cerver.http import http_response_zip_send
 from cerver.testing import HttpTestClient
+
+from handler import handler_type
+from handler import keep_alive_configure
 
 pytestmark = [pytest.mark.e2e]
 
@@ -119,6 +123,8 @@ def pieces_forever ():
 
 def create_service (port: int) -> int:
 	service = http_cerver_configuration ("downloads", port=port, n_threads=4)
+	cerver_set_handler_type (service, handler_type ())
+	keep_alive_configure (http_cerver_get (service))
 	api = http_group (http_cerver_get (service), "api")
 
 	def stream (name, pieces, **options):

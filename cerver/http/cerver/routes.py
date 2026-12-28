@@ -44,6 +44,9 @@ http_cerver_route_register = lib_function (
 	"http_cerver_route_register", [c_void_p, c_void_p], None,
 	"""Registers a route of the first routes API, the cerver owns it after this call.
 
+	Deprecated since cerver 2.1b-29: a web cerver with these routes logs a warning each time that it
+	starts, the routes go in groups (HttpGroup, http_cerver_group_create ()).
+
 	Args:
 		http_cerver: The HttpCerver.
 		route: The HttpRoute.
@@ -249,6 +252,8 @@ def http_create_route (
 ) -> int:
 	"""Creates and registers a route of the first routes API.
 
+	Deprecated since cerver 2.1b-29, like http_cerver_route_register (): use HttpGroup.
+
 	Args:
 		http_cerver: The HttpCerver.
 		request_method: A REQUEST_METHOD_* value.
@@ -274,6 +279,8 @@ def http_create_child_route (
 	auth_method: int = HTTP_ROUTE_AUTH_TYPE_NONE
 ) -> int:
 	"""Creates a route of the first routes API and adds it as a child of another one.
+
+	Deprecated since cerver 2.1b-29, like http_route_create (): use HttpGroup.subgroup ().
 
 	Args:
 		parent: The parent HttpRoute.

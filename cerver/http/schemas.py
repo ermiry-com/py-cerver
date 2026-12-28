@@ -408,7 +408,7 @@ class HttpSchema:
 		class ItemInput (HttpSchema):
 			name: str = field (min_len=1, max_len=120)
 			price: float = field (minimum=0)
-			tags: list [str] = field (default=list, max_items=20)
+			tags: list [str] = field (default=list, max_items=20, items=field (min_len=1, max_len=40))
 			notes: str | None = None
 
 	A field is a str, an int, a float, a bool, a datetime, a date, a list or a Literal of them, another schema, or one of

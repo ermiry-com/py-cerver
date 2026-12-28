@@ -13,6 +13,7 @@ import time
 import uuid
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_ACCEPTED, HTTP_STATUS_BAD_REQUEST
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
 from cerver.http import http_request_get_body_json, validate_body_string, validate_body_bool
@@ -76,7 +77,9 @@ def main () -> int:
 	manager = WorkerManager ("reports", report_build, min_workers=WORKERS_MINIMUM, max_workers=WORKERS_MAXIMUM)
 	manager.start ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	register (http_cerver_get (service), manager)
 
 	result = cerver_run (service)

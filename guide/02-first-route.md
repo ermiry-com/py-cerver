@@ -97,7 +97,8 @@ curl -s http://localhost:8080/api/notes/1
 ## What each piece does
 
 - **`http_cerver_configuration ()`** creates a web cerver with the configuration that a service
-  needs: a pool of threads, and each request handled in one of them. Nothing listens until
+  needs: event loops that read the requests, and a pool of threads that runs a handler in each one, so
+  a client that waits does not take a thread. Nothing listens until
   `cerver_run ()`, which also stops the cerver with a signal, waits for the requests that are being
   answered and releases it.
 - **`http_group ()`** creates a group of routes with a prefix. Its decorators (`get`, `post`, `put`,

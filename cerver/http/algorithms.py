@@ -39,7 +39,7 @@ jwt_alg_str = lib_function (
 		alg: A JWT_ALG_* value.
 
 	Returns:
-		The name, as bytes, like b"RS256", None for an invalid one.
+		The name, as bytes, like b"RS256", the one of JWT_ALG_INVAL for an invalid value, never None.
 	"""
 )
 

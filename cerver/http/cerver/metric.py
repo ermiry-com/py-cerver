@@ -1,5 +1,5 @@
 """The metrics of the application: counters, gauges and histograms that the cerver serves with its own ones (since
-cerver 2.0.4).
+cerver 2.1b-41).
 
 A series is created before cerver_start (), and its value changes from any thread. The cerver releases it: a thread of the
 application that changes one, or that reads them with http_cerver_metrics (), has to end before cerver_teardown ().

@@ -20,14 +20,15 @@ from typing import Any, Callable
 from ..lib import lib_text
 from ..types.string import string_bytes
 
+from .headers import HTTP_HEADER_CONTENT_LENGTH
 from .multipart import http_multi_part_get_name, http_multi_part_get_saved_filename
 from .multipart import http_multi_part_get_value, http_multi_part_is_file
-from .requests.body import http_request_get_body
+from .requests.body import http_request_body_is_streaming, http_request_get_body
 from .requests.getters import http_request_get_method
-from .requests.methods import http_request_method_str
+from .requests.methods import http_request_method_to_string
 from .requests.multipart import http_request_multi_parts
 from .requests.values import http_request_content_type_is_multi_part, http_request_get_custom_header_string
-from .requests.values import http_request_get_query_string, http_request_get_url_string
+from .requests.values import http_request_get_header_string, http_request_get_query_string, http_request_get_url_string
 from .results import HttpResult, http_json_encode, http_json_is_responded, http_json_log_error
 from .results import http_json_response, http_json_run, http_json_starts
 from .status import HTTP_STATUS_ALREADY_REPORTED, HTTP_STATUS_BAD_REQUEST, HTTP_STATUS_CONFLICT
@@ -299,13 +300,14 @@ def http_idempotency_parts (request: int) -> list:
 
 def http_idempotency_method (request: int) -> str:
 	"""Returns the name of the method of a request."""
-	return lib_text (http_request_method_str (http_request_get_method (request))) or ""
+	return lib_text (http_request_method_to_string (http_request_get_method (request))) or ""
 
 def http_idempotency_fingerprint (request: int) -> str:
 	"""Returns the fingerprint of a request: the same key with another one is not the same request.
 
 	It is made of its method, its path, its query and its body; of an upload, of the names and the values of its parts
-	and of the SHA-256 of each saved file.
+	and of the SHA-256 of each saved file. A body that is read by pieces did not arrive yet, nor its parts: only its
+	Content-Length is used, so two bodies of the same length, or two without it, are not told apart.
 
 	Args:
 		request: The HttpRequest.
@@ -314,7 +316,10 @@ def http_idempotency_fingerprint (request: int) -> str:
 		http_idempotency_method (request), http_request_get_url_string (request), http_request_get_query_string (request)
 	]
 
-	if (http_request_content_type_is_multi_part (request)):
+	if (http_request_body_is_streaming (request)):
+		parts.append (http_request_get_header_string (request, HTTP_HEADER_CONTENT_LENGTH))
+
+	elif (http_request_content_type_is_multi_part (request)):
 		parts += http_idempotency_parts (request)
 
 	else:
@@ -343,8 +348,9 @@ class HttpIdempotency:
 	HttpJson checks is checked after the key: the one of a signature goes above it, so a request without a good one
 	never gets the response that was kept. What a decorator of the application below it answers, also when it only
 	changes the error of a schema, is of the handler, and so is what is rejected in another thread. One that works and
-	lets the error of a schema go on works again when the request is repeated: it goes below the schema. When the store
-	can not free a key, its reservation ends by itself.
+	lets the error of a schema go on works again when the request is repeated: it goes below the schema. A
+	handler that reads its body by pieces runs again when the first one was too big. When the store can not free a key,
+	its reservation ends by itself.
 
 	Attributes:
 		store: The HttpIdempotencyStore.

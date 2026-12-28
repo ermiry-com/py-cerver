@@ -18,9 +18,14 @@ from cerver.core import CerverStatsRequest, CerverStatsSummary
 from cerver.core import FileSystemStats, SystemCpuSample, SystemLoad, SystemMemory, SystemProcess
 from cerver.games import LobbyCreate, LobbyJoin, LobbyRequest
 from cerver.games import LobbyPlayerSummary, LobbySettingsSummary, LobbySummary
-from cerver.http import BytesRange, HttpOrigin, HttpProxyNetwork
+from cerver.http import BytesRange, HttpOrigin, HttpProxyNetwork, HttpUrl
+from cerver.http import HttpAuthRequest, HttpAuthResponse
+from cerver.http import HttpWebSocketDeflateOptions, HttpWebSocketHandlers, HttpWebSocketUpgrade
+from cerver.http import HttpWebSocketStats, HttpWebSocketTarget
+from cerver.http import Http2Frame, Http2HpackField, Http2RequestFields, Http2Settings, Http2Stats
 from cerver.network import NetworkAddresses, SockaddrStorage, Timespec
 from cerver.threads import Job, JobQueueStats, ThpoolStats, WorkerManagerStats
+from cerver.tls import TlsCertificate, TlsStats
 from cerver.types import String
 from cerver.utils import Histogram
 
@@ -43,6 +48,14 @@ STRUCTURES = {
 	"Histogram": Histogram, "RequestStats": RequestStats, "HandlerStats": HandlerStats,
 	"CerverStatsSummary": CerverStatsSummary, "CerverStatsRequest": CerverStatsRequest,
 	"HttpOrigin": HttpOrigin, "BytesRange": BytesRange, "HttpProxyNetwork": HttpProxyNetwork,
+	"HttpUrl": HttpUrl,
+	"HttpAuthRequest": HttpAuthRequest, "HttpAuthResponse": HttpAuthResponse,
+	"HttpWebSocketUpgrade": HttpWebSocketUpgrade, "HttpWebSocketHandlers": HttpWebSocketHandlers,
+	"HttpWebSocketDeflateOptions": HttpWebSocketDeflateOptions,
+	"HttpWebSocketStats": HttpWebSocketStats, "HttpWebSocketTarget": HttpWebSocketTarget,
+	"Http2Settings": Http2Settings, "Http2Stats": Http2Stats, "Http2Frame": Http2Frame,
+	"Http2HpackField": Http2HpackField, "Http2RequestFields": Http2RequestFields,
+	"TlsCertificate": TlsCertificate, "TlsStats": TlsStats,
 	"FileSystemStats": FileSystemStats, "SystemMemory": SystemMemory, "SystemLoad": SystemLoad,
 	"SystemCpuSample": SystemCpuSample, "SystemProcess": SystemProcess,
 	"LobbyCreate": LobbyCreate, "LobbyJoin": LobbyJoin, "LobbyRequest": LobbyRequest,

@@ -78,7 +78,7 @@ def request_send (client: HttpTestClient, path: str) -> socket.socket:
 	connection.setsockopt (socket.SOL_SOCKET, socket.SO_RCVBUF, RECEIVE_SIZE)
 	connection.settimeout (WAIT_SECONDS)
 	connection.connect (("127.0.0.1", client.port))
-	connection.sendall (f"GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n".encode ("utf-8"))
+	connection.sendall (f"GET {path} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n".encode ("utf-8"))
 
 	return connection
 

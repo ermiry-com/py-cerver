@@ -6,6 +6,7 @@ import threading
 import time
 
 from cerver import cerver_create_web
+from cerver import cerver_set_handler_type
 from cerver.http import HTTP_ROUTE_MODIFIER_MULTI_PART
 from cerver.http import HTTP_STATUS_CREATED
 from cerver.http import HTTP_STATUS_OK
@@ -18,9 +19,11 @@ from cerver.http import http_request_get_method
 from cerver.http import http_request_get_n_files
 from cerver.http import http_request_get_n_values
 from cerver.http import http_request_get_query_value_string
-from cerver.http import http_request_method_str
+from cerver.http import http_request_method_to_string
 from cerver.http import http_response_json_send
 from cerver.testing import HttpTestClient
+
+from handler import handler_type
 
 pytestmark = [pytest.mark.e2e]
 
@@ -39,6 +42,7 @@ released = threading.Event ()
 
 def create_service (port: int) -> int:
 	service = http_cerver_configuration ("testing", port=port, n_threads=THREADS)
+	cerver_set_handler_type (service, handler_type ())
 
 	http_cerver = http_cerver_get (service)
 	http_cerver_set_not_found_handler (http_cerver)
@@ -47,7 +51,7 @@ def create_service (port: int) -> int:
 
 	def echo (http_receive, request):
 		http_response_json_send (http_receive, HTTP_STATUS_OK, {
-			"method": http_request_method_str (http_request_get_method (request)).decode ("utf-8"),
+			"method": http_request_method_to_string (http_request_get_method (request)).decode ("utf-8"),
 			"a": http_request_get_query_value_string (request, "a"),
 			"body": http_request_get_body_json (request)
 		})
@@ -133,8 +137,8 @@ class TestRequests:
 			client.post ("/api/echo", json=1, headers={"content-type": "application/problem+json"})
 			client.upload ("/api/upload", {"file": ("a.txt", b"content")}, headers={"content-type": "text/plain"})
 
-		assert sent[0] == {"content-type": "application/problem+json"}
-		assert list (sent[1]) == ["Content-Type"]
+		assert sent[0] == {"content-type": "application/problem+json", "Connection": "close"}
+		assert list (sent[1]) == ["Content-Type", "Connection"]
 		assert sent[1]["Content-Type"].startswith ("multipart/form-data")
 
 	def test_a_route_that_does_not_exist (self):

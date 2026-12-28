@@ -1,6 +1,7 @@
 """Handlers that return their data: it is encoded and answered with its status, its headers and its errors."""
 
 import functools
+import inspect
 import threading
 import time
 
@@ -12,8 +13,9 @@ from ..utils.log import LOG_TRACEBACK_SIZE, cerver_log_traceback
 
 from .cerver.receive import HTTP_STAGE_RESPONSE, http_receive_get_stage
 from .content import HTTP_CONTENT_TYPE_JSON
+from .requests.body import http_request_body_is_streaming
 from .responses.core import http_response_add_content_length_header, http_response_add_content_type_header
-from .responses.core import http_response_compile, http_response_create, http_response_delete, http_response_send
+from .responses.core import http_response_create, http_response_delete, http_response_send
 from .responses.core import http_response_fields, http_response_fields_add, http_response_fields_have
 from .routes import HttpHandler
 from .status import HTTP_STATUS_OK, HTTP_STATUS_NO_CONTENT, HTTP_STATUS_RESET_CONTENT
@@ -135,7 +137,7 @@ def http_json_is_responded (http_receive: int) -> bool:
 	return http_receive_get_stage (http_receive) == HTTP_STAGE_RESPONSE
 
 def http_json_response (status: int, fields: list, body: bytes) -> int:
-	"""Creates the compiled response of a body that is already encoded.
+	"""Creates the response of a body that is already encoded.
 
 	Args:
 		status: An HTTP_STATUS_* value.
@@ -147,7 +149,7 @@ def http_json_response (status: int, fields: list, body: bytes) -> int:
 
 	Raises:
 		ValueError: If a header can not be sent.
-		RuntimeError: If cerver could not create or compile it.
+		RuntimeError: If cerver could not create it.
 	"""
 	is_empty = status in HTTP_JSON_EMPTY_STATUSES
 	if (is_empty):
@@ -165,9 +167,6 @@ def http_json_response (status: int, fields: list, body: bytes) -> int:
 
 		if (status not in HTTP_JSON_UNSIZED_STATUSES):
 			http_response_add_content_length_header (response, len (body))
-
-		if (http_response_compile (response)):
-			raise RuntimeError ("The response could not be compiled")
 
 	except BaseException:
 		http_response_delete (response)
@@ -192,6 +191,10 @@ class HttpJson:
 	response; without it, a response of its own that could not be sent counts as a null. Each request is answered once: any
 	exception that is not an HttpError answers 500 with a fixed body, and nothing is added to a response that was already
 	sent.
+
+	A handler that reads its body by pieces leaves the OSError of http_request_body_stream () to cerver, that
+	answers it with a 413, a 408 or a 400, or with nothing when the client left or the cerver stops. Any other
+	OSError of such a handler gets the 500 of cerver, and not the fixed body.
 	"""
 
 	def __init__ (
@@ -204,8 +207,9 @@ class HttpJson:
 			encode: Returns the body of the data.
 			on_error: Called with (request, exception) for an exception that is not an HttpError, before the response is
 				sent, and for any one after its first bytes; http_json_log_error () by default.
-			after: Called with (request, result, exception, seconds) once the response was sent, in the thread of the
-				request. The result is the HttpResult that was answered, None if the handler sent its own response.
+			after: Called with (request, result, exception, seconds) once the response was sent, or before cerver
+				answers how a body ended, in the thread of the request. The result is the HttpResult that was
+				answered, None if the handler sent its own response or if cerver answers how its body ended.
 			once: An HttpIdempotency: a request that is sent again with the same Idempotency-Key gets the response of
 				the first one, and its handler does not run again.
 		"""
@@ -224,10 +228,14 @@ class HttpJson:
 			The handler, for the decorators of a group.
 
 		Raises:
-			TypeError: If the function is already the handler of a route, or if it has a signature and there is a once.
+			TypeError: If the function is already the handler of a route, or if there is a once and it is async or has a
+				signature.
 		"""
 		if (isinstance (function, HttpHandler)):
 			raise TypeError ("The decorator of the JSON goes below the one of the route")
+
+		if ((self.once is not None) and (inspect.iscoroutinefunction (function))):
+			raise TypeError ("A handler that runs once for each Idempotency-Key can not be async")
 
 		# a response that was kept would be answered before the signature is checked
 		if ((self.once is not None) and getattr (function, "http_signed", False)):
@@ -244,7 +252,7 @@ class HttpJson:
 				response, result, error = self.once.run (self, function, http_receive, request)
 
 			if (response):
-				# when it fails the client is gone, there is nobody to answer again
+				# cerver takes care of a client that is gone, or of a request that is left without a response
 				http_response_send (response, http_receive)
 				http_response_delete (response)
 
@@ -260,13 +268,18 @@ class HttpJson:
 		"""Calls a handler and creates its response.
 
 		Returns:
-			The compiled HttpResponse and its HttpResult, both None when the handler already answered, and the exception.
+			The HttpResponse and its HttpResult, both None when the handler already answered or cerver will, and the exception.
 		"""
 		response, result, error = None, None, None
 
 		# also a SystemExit: ctypes ignores it, and the request would not have its response
 		try:
 			value = self.value (function, http_receive, request)
+
+			# what would be kept is not what the handler returns
+			data = value.data if (isinstance (value, HttpResult)) else value
+			if ((self.once is not None) and (inspect.isawaitable (data))):
+				raise TypeError ("A handler that runs once for each Idempotency-Key returned what has to be awaited")
 
 			if ((value is not HTTP_JSON_RESPONDED) and (not http_json_is_responded (http_receive))):
 				result = value if (isinstance (value, HttpResult)) else HttpResult (value)
@@ -278,7 +291,10 @@ class HttpJson:
 
 			self.guard (self.on_error, request, exception)
 
-			if (not http_json_is_responded (http_receive)):
+			# cerver knows how the body ended and answers it, after a handler that sent nothing
+			is_of_cerver = isinstance (exception, OSError) and http_request_body_is_streaming (request)
+
+			if ((not is_of_cerver) and (not http_json_is_responded (http_receive))):
 				result = HttpResult (HTTP_JSON_SERVER_ERROR, HTTP_STATUS_INTERNAL_SERVER_ERROR)
 				response = HttpJson.response (http_json, result)
 
@@ -299,7 +315,7 @@ class HttpJson:
 		return result
 
 	def response (self, result: HttpResult) -> int:
-		"""Creates the compiled response of a result, everything that can fail does it before anything is sent.
+		"""Creates the response of a result, everything that can fail does it before anything is sent.
 
 		Args:
 			result: The HttpResult.
@@ -309,7 +325,7 @@ class HttpJson:
 
 		Raises:
 			ValueError: If the status or a header can not be sent.
-			RuntimeError: If cerver could not create or compile it.
+			RuntimeError: If cerver could not create it.
 		"""
 		if (not (HTTP_JSON_STATUS_MIN <= result.status <= HTTP_JSON_STATUS_MAX)):
 			raise ValueError (f"{result.status} is not the status of a response")

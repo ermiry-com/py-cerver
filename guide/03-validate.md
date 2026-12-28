@@ -150,8 +150,8 @@ curl -s -o /dev/null -w '%{http_code}\n' http://localhost:8080/api/notes -d '{"t
 - **`strict=True` rejects the fields that the schema does not have.** Without it they are ignored,
   and a client that misspells `tilte` never learns it.
 - **A list has its limits and the ones of its items.** `max_items` says how many items it has, and
-  `items`, another `field ()`, the limits of each one. Without it a `list [str]` takes sixteen tags
-  of a megabyte: give it to every list that a client sends. The error of an item has its place, like
+  `items`, another `field ()`, the limits of each one. Without it a tag can be as long as the whole
+  body: give it to every list that a client sends. The error of an item has its place, like
   `tags.3`.
 - **The decorators go below `@http_json`,** that answers their errors, and the handler gets `body`
   and `query` as arguments.

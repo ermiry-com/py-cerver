@@ -60,3 +60,8 @@ jobs:
           cd packages
           sha256sum *.whl *.tar.gz > SHA256SUMS
           gh release upload "$version" *.whl *.tar.gz SHA256SUMS --clobber
+
+  guide:
+    name: Guide
+    needs: packages
+    uses: ./.github/workflows/guide.yml

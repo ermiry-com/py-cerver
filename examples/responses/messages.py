@@ -13,6 +13,7 @@ import os
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_BAD_REQUEST
 from cerver.http import HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_CONTENT_TYPE_TXT, HTTP_HEADER_CACHE_CONTROL
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
@@ -67,7 +68,9 @@ def main () -> int:
 	errors.add (ERROR_BAD_REQUEST, HTTP_STATUS_BAD_REQUEST, {"error": "Bad request!"})
 	errors.add (ERROR_INTERNAL, HTTP_STATUS_INTERNAL_SERVER_ERROR, {"error": "Internal error!"})
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	register (http_cerver_get (service))
 
 	result = cerver_run (service)

@@ -9,6 +9,8 @@ from ..lib import lib_c_string
 from .cerver.server import http_cerver_get
 from .middleware import HTTP_MIDDLEWARE_RESULT_STOP, http_middleware_result
 from .middleware import HttpBeforeMiddleware, HttpAfterMiddleware
+from .http2.priority import HTTP2_PRIORITY_DEFAULT_URGENCY
+from .http2.priority import HTTP2_PRIORITY_URGENCIES
 from .requests.methods import REQUEST_METHOD_GET, REQUEST_METHOD_HEAD, REQUEST_METHOD_POST
 from .requests.methods import REQUEST_METHOD_PUT, REQUEST_METHOD_PATCH, REQUEST_METHOD_DELETE
 from .requests.methods import REQUEST_METHOD_OPTIONS
@@ -19,17 +21,22 @@ from .status import HTTP_STATUS_INTERNAL_SERVER_ERROR
 from .tree import http_cerver_group_create, http_group_create, http_group_route_add
 from .tree import http_group_root_add
 from .tree import http_group_add_before, http_group_add_after
+from .tree import http_group_set_pool
 from .tree import http_group_set_listener
 from .tree import http_endpoint_set_modifier, http_endpoint_set_auth
 from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
+from .tree import http_endpoint_set_body_streaming
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
-from .tree import http_endpoint_set_authentication_with_body, http_endpoint_set_limiter
+from .tree import http_endpoint_set_pool
+from .tree import http_endpoint_set_priority
+from .tree import http_endpoint_set_authentication_with_body
+from .tree import http_endpoint_set_limiter
 from .tree import http_endpoint_add_before, http_endpoint_add_after
 
 __all__ = [
 	"http_callbacks", "http_callback_keep", "http_callback_wrap",
 	"http_handler", "http_before_middleware", "http_after_middleware",
-	"http_endpoint_configure", "http_group_root_check",
+	"http_urgency_check", "http_endpoint_configure", "http_group_root_check",
 	"HttpGroupRoute", "http_groups", "http_groups_remember", "http_groups_forget", "http_groups_release",
 	"http_group_function_check",
 	"HttpGroup", "http_group"
@@ -104,6 +111,24 @@ def http_after_middleware (function: Callable) -> HttpAfterMiddleware:
 	"""
 	return callback_wrap (function, HttpAfterMiddleware)
 
+def http_urgency_check (urgency: int | None) -> int:
+	"""Checks the urgency of a priority, because cerver does not set one that is out of its range.
+
+	Args:
+		urgency: The urgency, from 0, the most urgent one, to 7; None for the default one, 3.
+
+	Returns:
+		The urgency.
+
+	Raises:
+		ValueError: The urgency is out of its range.
+	"""
+	value = HTTP2_PRIORITY_DEFAULT_URGENCY if (urgency is None) else urgency
+	if (not (0 <= value < HTTP2_PRIORITY_URGENCIES)):
+		raise ValueError (f"The urgency {value} is not one from 0 to {HTTP2_PRIORITY_URGENCIES - 1}")
+
+	return value
+
 def http_middleware_added (errors: int) -> None:
 	"""Raises when cerver could not add a middleware: its routes would be served without it, so the cerver is not started."""
 	if (errors):
@@ -115,6 +140,8 @@ def http_endpoint_configure (
 	max_body_size: int | None = None, cors: bool | None = None,
 	authentication_with_body: bool | None = None,
 	etag: bool | None = None, compression: bool | None = None,
+	pool: str | bytes | None = None, body_streaming: bool | None = None,
+	urgency: int | None = None, incremental: bool | None = None,
 	before: tuple = (), after: tuple = (),
 	limiter: int | None = None
 ) -> None:
@@ -122,17 +149,31 @@ def http_endpoint_configure (
 
 	Args:
 		endpoint: The HttpEndpoint.
-		modifier: An HTTP_ROUTE_MODIFIER_* value.
+		modifier: An HTTP_ROUTE_MODIFIER_* value, HTTP_ROUTE_MODIFIER_MULTI_PART to receive multi-part requests:
+			without it they are answered with 415.
 		auth: An HTTP_ROUTE_AUTH_TYPE_* value.
 		max_body_size: The biggest body in bytes.
 		cors: True to add Access-Control-Allow-Origin.
 		authentication_with_body: True to authenticate after the body was received.
 		etag: True to add a strong ETag.
 		compression: True to compress with gzip.
+		pool: The name of the pool of threads that handles its requests (http_cerver_pool_create ()).
+		body_streaming: True to read the body by pieces with http_request_body_stream (), up to max_body_size; the
+			request has no body in memory, and its JSON, form and multi-parts are not parsed. A multi-part request also
+			needs HTTP_ROUTE_MODIFIER_MULTI_PART.
+		urgency: The urgency of its responses in a connection of HTTP/2, from 0, the most urgent one, to 7.
+		incremental: True when the client uses its responses as they arrive, like a video or an image. The priority of
+			an endpoint has both values: the one that is not given is the default, 3 or False, not the one of a group.
 		before: Python functions that run before the handler.
 		after: Python functions that run after the handler.
-		limiter: An HttpLimiter of the cerver, see http_cerver_limiter_create ().
+		limiter: An HttpLimiter of the cerver, instead of the one of its groups, see http_cerver_limiter_create ().
+
+	Raises:
+		ValueError: The urgency is out of its range.
 	"""
+	# before the endpoint gets any of the other settings
+	actual_urgency = http_urgency_check (urgency)
+
 	settings = (
 		(modifier, http_endpoint_set_modifier),
 		(auth, http_endpoint_set_auth),
@@ -141,12 +182,19 @@ def http_endpoint_configure (
 		(authentication_with_body, http_endpoint_set_authentication_with_body),
 		(etag, http_endpoint_set_etag),
 		(compression, http_endpoint_set_compression),
+		(body_streaming, http_endpoint_set_body_streaming),
 		(limiter, http_endpoint_set_limiter)
 	)
 
 	for value, setter in settings:
 		if (value is not None):
 			setter (endpoint, value)
+
+	if (pool is not None):
+		http_endpoint_set_pool (endpoint, lib_c_string (pool))
+
+	if ((urgency is not None) or (incremental is not None)):
+		http_endpoint_set_priority (endpoint, actual_urgency, bool (incremental))
 
 	for middleware in before:
 		http_middleware_added (http_endpoint_add_before (endpoint, http_before_middleware (middleware)))
@@ -533,6 +581,14 @@ class HttpGroup:
 		middleware = http_after_middleware (function)
 		http_middleware_added (http_group_add_after (self.group, middleware))
 		return middleware
+
+	def pool (self, name: str | bytes | None) -> None:
+		"""Sets the pool of threads that handles the requests of the endpoints of the group.
+
+		Args:
+			name: The name of a pool of the cerver (http_cerver_pool_create ()), None for its thpool.
+		"""
+		http_group_set_pool (self.group, lib_c_string (name))
 
 def http_group (
 	http_cerver: int, prefix: str | None = None,

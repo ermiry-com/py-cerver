@@ -169,7 +169,9 @@ def cerver_event_on (
 	"""Registers a Python method that runs when an event of the cerver happens.
 
 	The method gets the cerver, the client and the connection of the event, and the
-	CerverEventData is released after it returns.
+	CerverEventData is released after it returns. The client and the connection are None when
+	the event does not have them: CERVER_EVENT_CLIENT_FAILED_AUTH and CERVER_EVENT_ADMIN_FAILED_AUTH
+	do not have a connection when it used the last of its tries (cerver 2.1b-35).
 
 	Args:
 		cerver: The cerver.

@@ -27,7 +27,8 @@ from .core import http_response_fields, http_response_fields_add, http_response_
 
 __all__ = [
 	"http_response_stream_begin", "http_response_stream_write",
-	"http_response_stream_end", "http_response_stream_abort", "http_response_stream_is_active",
+	"http_response_stream_end", "http_response_stream_end_with_trailers",
+	"http_response_stream_abort", "http_response_stream_is_active",
 	"http_content_disposition",
 	"http_response_stream_send", "http_response_csv_send", "http_response_zip_send"
 ]
@@ -101,13 +102,34 @@ http_response_stream_end = lib_function (
 	"""
 )
 
+http_response_stream_end_with_trailers = lib_function (
+	"http_response_stream_end_with_trailers", [c_void_p, c_void_p], c_uint8,
+	"""Ends a stream with trailers, the headers that are only known after the body was sent (since cerver 2.1b-26).
+
+	In HTTP/1.1 the trailers follow the last chunk (RFC 9112 section 7.1.2), and in HTTP/2 they are the header
+	block that ends the stream (RFC 9113 section 8.1). The response that began the stream should name them in its
+	Trailer header. They are not sent to a client of HTTP/1.0, whose stream is not chunked, nor in the response of
+	a HEAD request.
+
+	Args:
+		http_receive: The HttpReceive of the request.
+		trailers: An HttpResponse whose headers are the trailers (http_response_header_add (),
+			http_response_header_add_with_name ()); only its headers are read and it stays with its owner. None, or
+			one without headers, ends the stream like http_response_stream_end ().
+
+	Returns:
+		0 when the stream was ended or it was already ended, 1 for a NULL receive, a stream that was not begun or
+		that failed, or an end that was not sent.
+	"""
+)
+
 http_response_stream_abort = lib_function (
 	"http_response_stream_abort", [c_void_p], c_uint8,
-	"""Ends the connection without the end of the body, so the client knows that it is not complete (since cerver 2.0.2).
+	"""Ends the connection without the end of the body, so the client knows that it is not complete (since cerver 2.1b-40).
 
 	A handler calls it when it can not produce the rest of a body: without it cerver ends the stream, and the client
 	takes a cut body as a complete one. The connection ends when the handler returns. The one of an HTTP/1.0 client is
-	reset, and what it did not receive yet is lost.
+	reset, and what it did not receive yet is lost. In HTTP/2 only the stream ends, with a RST_STREAM.
 
 	Args:
 		http_receive: The HttpReceive of the request.
@@ -207,7 +229,7 @@ def http_response_stream_send (
 	The first bytes are produced before the headers are sent, so an error there can still be answered with its own
 	status. An error after them is raised too, but the client already has a 200: the connection ends without the end of
 	the body (http_response_stream_abort ()), so the client knows that it is not complete. The one of an HTTP/1.0 client
-	is reset, and it can lose bytes that were already sent. The log says it.
+	is reset, and it can lose bytes that were already sent; in HTTP/2 only the stream is reset. The log says it.
 
 	The headers are sent with the first 16 KiB of the body, or at its end if it is smaller. The request keeps its thread
 	until the end. The pieces of a HEAD request to a route are not produced; the ones of the catch all handler are,

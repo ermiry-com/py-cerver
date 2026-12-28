@@ -1,4 +1,4 @@
-"""What cerver 2.0.4 adds for who operates a service: the metrics of the application, the trace of a request, the
+"""What cerver 2.1b-41 adds for who operates a service: the metrics of the application, the trace of a request, the
 log in JSON, and the static files with their Cache-Control and their compressed copies."""
 
 import gzip
@@ -10,12 +10,14 @@ from ctypes import c_size_t
 from cerver import cerver_broadcast_to_all_clients
 from cerver import cerver_end
 from cerver import cerver_init
+from cerver import cerver_set_handler_type
 from cerver.http import HTTP_METRIC_BUCKETS_MAX
 from cerver.http import HTTP_STATIC_PATH_CACHE_CONTROL_SIZE
 from cerver.http import HTTP_STATUS_OK
 from cerver.http import http_cerver_configuration
 from cerver.http import http_cerver_get
 from cerver.http import http_cerver_metrics
+from cerver.http import http_cerver_set_http2
 from cerver.http import http_cerver_set_request_id
 from cerver.http import http_cerver_set_trace_context
 from cerver.http import http_cerver_static_path_add
@@ -27,6 +29,7 @@ from cerver.http import http_metric_gauge
 from cerver.http import http_metric_histogram
 from cerver.http import http_metric_observe
 from cerver.http import http_metric_set
+from cerver.http import http_request_body_stream
 from cerver.http import http_request_get_trace_id_string
 from cerver.http import http_static_path_set_cache_control
 from cerver.http import http_static_path_set_precompressed
@@ -37,6 +40,9 @@ from cerver.utils import LOG_MESSAGE_SIZE
 from cerver.utils import LOG_TRACEBACK_SIZE
 from cerver.utils import cerver_log_set_format
 from cerver.utils import cerver_log_traceback
+
+from handler import handler_type
+from test_http2_server import Http2Client
 
 pytestmark = [pytest.mark.e2e]
 
@@ -56,7 +62,10 @@ def client (tmp_path_factory):
 
 	def create_service (port: int) -> int:
 		service = http_cerver_configuration ("observability", port=port, n_threads=4)
+		cerver_set_handler_type (service, handler_type ())
+
 		http_cerver = http_cerver_get (service)
+		assert http_cerver_set_http2 (http_cerver, True) == 0
 
 		http_cerver_set_request_id (http_cerver, True)
 		http_cerver_set_trace_context (http_cerver, True)
@@ -108,6 +117,14 @@ def client (tmp_path_factory):
 			cerver_log_traceback (ValueError ("another one"))
 
 			return {"logged": True}
+
+		@api.post ("/pieces", body_streaming=True)
+		@http_json
+		def pieces (http_receive, request):
+			length = sum (len (piece) for piece in http_request_body_stream (request))
+			cerver_log_traceback (ValueError (http_request_get_trace_id_string (request)))
+
+			return {"length": length}
 
 		return service
 
@@ -188,6 +205,26 @@ class TestLog:
 		request_id = response.headers["X-Request-Id"]
 		assert request_id
 		assert [(message["request_id"], message["trace_id"]) for message in (first, second)] == [(request_id, TRACE_ID)] * 2
+
+	def test_the_messages_of_the_streams_of_a_connection_have_their_own_request (self, client, log_json):
+		traces = [f"{number:032x}" for number in range (1, 9)]
+
+		connection = Http2Client (client.port)
+		streams = {
+			trace: connection.request ("POST", "/api/pieces", b"x" * 40000, [("traceparent", f"00-{trace}-b7ad6b7169203331-01")])
+			for trace in traces
+		}
+		responses = connection.wait ()
+		connection.close ()
+
+		assert [json.loads (responses[stream].body) for stream in streams.values ()] == [{"length": 40000}] * len (traces)
+
+		messages = {message["trace_id"]: message for message in log_json ()}
+		assert sorted (messages) == traces
+
+		for trace, stream in streams.items ():
+			assert messages[trace]["message"].rstrip ("\n").endswith (f"ValueError: {trace}")
+			assert messages[trace]["request_id"] == responses[stream].headers[b"x-request-id"].decode ()
 
 	def test_a_message_out_of_a_request_does_not_have_one (self, client, log_json):
 		cerver_log_traceback (ValueError ("alone"))

@@ -11,6 +11,7 @@ import sys
 import time
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_SERVICE_UNAVAILABLE
 from cerver.http import HTTP_MIDDLEWARE_RESULT_CONTINUE, HTTP_MIDDLEWARE_RESULT_STOP
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
@@ -52,7 +53,9 @@ def maintenance (http_receive, request) -> int:
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	http_cerver_add_before (http_cerver, http_before_middleware (timer_start))

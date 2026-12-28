@@ -1,17 +1,20 @@
 """The values of a request: its id, its client, its url, its headers and its data."""
 
-from ctypes import CFUNCTYPE, c_void_p, c_char_p, c_size_t, c_bool, c_uint8
+from ctypes import CFUNCTYPE, POINTER, byref, string_at
+from ctypes import c_void_p, c_int, c_char_p, c_size_t, c_bool, c_uint, c_uint8
 from typing import TypeAlias
 
-from ...lib import lib_function
+from ...lib import lib_function, lib_c_string
 
 from ...types.string import StringPointer
+
+from ...tls.tls import TlsCertificatePointer
 
 from ..content import ContentType
 from ..headers import HttpHeaderType
 from ..utils import BytesRangePointer
 
-from .methods import RequestMethod
+from .methods import HttpRequestMethod
 
 __all__ = [
 	"HTTP_REQUEST_ID_LENGTH", "HTTP_REQUEST_ID_SIZE", "HTTP_REQUEST_CLIENT_IP_SIZE",
@@ -27,8 +30,20 @@ __all__ = [
 	"http_request_set_delete_decoded_data", "http_request_set_default_delete_decoded_data",
 	"http_request_get_custom_data", "http_request_set_custom_data",
 	"http_request_set_delete_custom_data", "http_request_set_default_delete_custom_data",
-	"http_request_headers_print", "http_request_headers_print_full"
+	"http_request_headers_print", "http_request_headers_print_full",
+	"http_request_get_client_certificate",
+	"HttpProtocolVersion",
+	"HTTP_PROTOCOL_VERSION_NONE", "HTTP_PROTOCOL_VERSION_1_0", "HTTP_PROTOCOL_VERSION_1_1", "HTTP_PROTOCOL_VERSION_2",
+	"http_request_get_protocol_version", "http_request_get_scheme",
+	"http_request_get_trailers_count", "http_request_get_trailer", "http_request_trailer"
 ]
+
+HttpProtocolVersion: TypeAlias = c_int # type: ignore
+
+HTTP_PROTOCOL_VERSION_NONE = 0
+HTTP_PROTOCOL_VERSION_1_0 = 1
+HTTP_PROTOCOL_VERSION_1_1 = 2
+HTTP_PROTOCOL_VERSION_2 = 3
 
 HTTP_REQUEST_ID_LENGTH = 64
 HTTP_REQUEST_ID_SIZE = HTTP_REQUEST_ID_LENGTH + 1
@@ -68,7 +83,7 @@ http_request_create = lib_function (
 )
 
 http_request_get_method = lib_function (
-	"http_request_get_method", [c_void_p], RequestMethod,
+	"http_request_get_method", [c_void_p], HttpRequestMethod,
 	"""Returns the method of the request.
 
 	Args:
@@ -91,9 +106,19 @@ http_request_get_id = lib_function (
 	"""
 )
 
+http_request_get_client_certificate = lib_function (
+	"http_request_get_client_certificate", [c_void_p], TlsCertificatePointer,
+	"""Returns the certificate of TLS that the client presented and that verified (mTLS), owned by the
+	connection; a NULL pointer without one (since cerver 2.1b-22).
+
+	Args:
+		http_request: The request.
+	"""
+)
+
 http_request_get_trace_id = lib_function (
 	"http_request_get_trace_id", [c_void_p], c_char_p,
-	"""Returns the trace id of the request, the one of its traceparent (since cerver 2.0.4).
+	"""Returns the trace id of the request, the one of its traceparent (since cerver 2.1b-41).
 
 	The client chooses it, like the id of a request: use it to search, never as a proof of who it is.
 
@@ -201,7 +226,8 @@ http_request_get_content_type = lib_function (
 		http_request: The request.
 
 	Returns:
-		An HTTP_CONTENT_TYPE_* value.
+		An HTTP_CONTENT_TYPE_* value, HTTP_CONTENT_TYPE_NONE without a Content-Type or with an unknown one. It is
+		compared without case and without its parameters.
 	"""
 )
 
@@ -225,7 +251,7 @@ http_request_content_type_is_json = lib_function (
 		http_request: The request.
 
 	Returns:
-		True for a JSON body.
+		True for a JSON body, in any case and also with parameters, like a charset.
 	"""
 )
 
@@ -343,3 +369,72 @@ http_request_headers_print_full = lib_function (
 		http_request: The request.
 	"""
 )
+
+http_request_get_protocol_version = lib_function (
+	"http_request_get_protocol_version", [c_void_p], HttpProtocolVersion,
+	"""Returns the version of the protocol that a request came in, since cerver 2.1b-31.
+
+	Args:
+		http_request: The request.
+
+	Returns:
+		An HTTP_PROTOCOL_VERSION_* value.
+	"""
+)
+
+http_request_get_scheme = lib_function (
+	"http_request_get_scheme", [c_void_p], c_char_p,
+	"""Returns the scheme of a request, since cerver 2.1b-31.
+
+	Args:
+		http_request: The request.
+
+	Returns:
+		The :scheme of a request of HTTP/2; for HTTP/1.x, b"https" when its connection has TLS, or b"http".
+	"""
+)
+
+http_request_get_trailers_count = lib_function (
+	"http_request_get_trailers_count", [c_void_p], c_uint,
+	"""Returns the number of trailers of a request, the fields that its client sent after its body.
+
+	Args:
+		http_request: The request.
+
+	Returns:
+		The number of trailers, 0 without them.
+	"""
+)
+
+http_request_get_trailer = lib_function (
+	"http_request_get_trailer", [c_void_p, c_char_p, POINTER (c_size_t)], c_void_p,
+	"""Returns the address of the value of a trailer; http_request_trailer () returns its bytes.
+
+	Args:
+		http_request: The request.
+		name: The name of the trailer, as bytes, in any case.
+		length: A c_size_t where the length of the value is written, or None.
+
+	Returns:
+		The address of the value, that does not end with a zero byte, None without that trailer.
+	"""
+)
+
+def http_request_trailer (request: int, name: str | bytes) -> bytes | None:
+	"""Returns the value of a trailer of a request, once its body was read to its end.
+
+	Args:
+		request: The request.
+		name: The name of the trailer, in any case.
+
+	Returns:
+		The value, None when the request has no trailer with that name.
+	"""
+	result = None
+
+	length = c_size_t ()
+	value = http_request_get_trailer (request, lib_c_string (name), byref (length))
+	if (value):
+		result = string_at (value, length.value)
+
+	return result

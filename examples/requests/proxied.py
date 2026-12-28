@@ -9,6 +9,7 @@ import os
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_TRUSTED_PROXIES_LIST
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
 from cerver.http import http_cerver_set_trusted_proxies, http_cerver_add_trusted_proxy
@@ -34,7 +35,9 @@ def client (http_receive, request):
 def main () -> int:
 	cerver_init ()
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	http_cerver_set_trusted_proxies (http_cerver, HTTP_TRUSTED_PROXIES_LIST)

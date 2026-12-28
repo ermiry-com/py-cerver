@@ -10,6 +10,7 @@ import socket
 import threading
 import time
 
+from cerver import cerver_set_handler_type
 from cerver.http import SERVICE_BREAKER_ALLOWED
 from cerver.http import SERVICE_BREAKER_DENIED
 from cerver.http import SERVICE_BREAKER_PROBE
@@ -25,6 +26,8 @@ from cerver.http import http_group
 from cerver.http import http_json
 from cerver.http import service_deadline
 from cerver.testing import HttpTestClient
+
+from handler import handler_type
 
 pytestmark = [pytest.mark.e2e]
 
@@ -827,6 +830,8 @@ class TestCerver:
 
 		def create_service (port: int) -> int:
 			cerver = http_cerver_configuration ("calls", port=port, n_threads=4)
+			cerver_set_handler_type (cerver, handler_type ())
+
 			http_cerver = http_cerver_get (cerver)
 			http_cerver_set_request_id (http_cerver, True)
 

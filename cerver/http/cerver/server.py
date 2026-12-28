@@ -4,7 +4,7 @@ from ctypes import c_void_p, c_bool, c_char_p, c_uint8
 
 from ...lib import lib_function, lib_c_string
 
-from ...core.cerver import CERVER_DEFAULT_CONNECTION_QUEUE, CERVER_HANDLER_TYPE_THREADS
+from ...core.cerver import CERVER_DEFAULT_CONNECTION_QUEUE, CERVER_HANDLER_TYPE_EVENTS
 from ...core.cerver import cerver_create_web, cerver_set_alias, cerver_set_receive_buffer_size
 from ...core.cerver import cerver_set_thpool_n_threads, cerver_set_handler_type
 from ...core.cerver import cerver_set_reusable_address_flags
@@ -23,7 +23,7 @@ __all__ = [
 	"http_cerver_static_path_add", "http_receive_public_path_remove",
 	"http_cerver_get_custom_data", "http_cerver_set_custom_data",
 	"http_cerver_set_delete_custom_data", "http_cerver_set_default_delete_custom_data",
-	"http_cerver_add_responses_header",
+	"http_cerver_add_responses_header", "http_cerver_add_responses_header_with_name",
 	"http_cerver_all_stats_print", "http_cerver_routes_stats_print", "http_cerver_route_stats_print"
 ]
 
@@ -54,11 +54,18 @@ def http_cerver_configuration (
 	connection_queue: int = CERVER_DEFAULT_CONNECTION_QUEUE,
 	buffer_size: int = HTTP_CERVER_DEFAULT_BUFFER_SIZE,
 	n_threads: int = HTTP_CERVER_DEFAULT_THREADS,
-	reusable_address_flags: bool = True
+	reusable_address_flags: bool = True,
+	handler_type: int = CERVER_HANDLER_TYPE_EVENTS
 ) -> int | None:
 	"""Creates a web cerver with the configuration of a service.
 
-	Its connections are handled by a thpool (CERVER_HANDLER_TYPE_THREADS).
+	Its event loops read the requests, and a thpool runs their handlers (CERVER_HANDLER_TYPE_EVENTS, the default since
+	pycerver 1.2b-22): a connection does not take a thread while it waits, and it is kept after its response
+	(http_cerver_set_keep_alive ()). Their authentication handlers return the value of http_auth_request () as it is,
+	also when it is HTTP_AUTHENTICATION_PENDING, and the methods that decode a JWT or name an upload must not wait.
+
+	The threads of a web cerver, where each connection takes one of the thpool from its accept to its response, are
+	deprecated since cerver 2.1b-29: it logs a warning each time that it starts.
 
 	Args:
 		name: The name of the service, its cerver is "<name>-service" and its alias the name.
@@ -67,6 +74,9 @@ def http_cerver_configuration (
 		buffer_size: The size of the receive buffer.
 		n_threads: The threads of the thpool, the requests that it handles at once.
 		reusable_address_flags: True to set SO_REUSEADDR.
+		handler_type: CERVER_HANDLER_TYPE_EVENTS for the event loops: the I/O threads of cerver_set_io_threads ()
+			read the requests and the thpool only runs the custom authentication and the handlers; or
+			CERVER_HANDLER_TYPE_THREADS.
 
 	Returns:
 		The cerver, None on error.
@@ -77,7 +87,7 @@ def http_cerver_configuration (
 
 		cerver_set_receive_buffer_size (service, buffer_size)
 		cerver_set_thpool_n_threads (service, n_threads)
-		cerver_set_handler_type (service, CERVER_HANDLER_TYPE_THREADS)
+		cerver_set_handler_type (service, handler_type)
 		cerver_set_reusable_address_flags (service, reusable_address_flags)
 
 	return service
@@ -115,13 +125,13 @@ http_static_path_set_authentication_handler = lib_function (
 	Args:
 		static_path: The HttpStaticPath.
 		authentication_handler: An HttpAuthenticationHandler kept by the caller, it returns 0 on success
-			and 1 on error.
+			and 1 on error, or the value of http_auth_request () as it is.
 	"""
 )
 
 http_static_path_set_hidden_files = lib_function (
 	"http_static_path_set_hidden_files", [c_void_p, c_bool], None,
-	"""Sets if the hidden files of a static path are served, by default they are not (since cerver 2.0.2).
+	"""Sets if the hidden files of a static path are served, by default they are not (since cerver 2.1b-40).
 
 	A file is hidden when a part of its path inside the directory starts with a dot, like /.env or /.git/config, also
 	when it is the target of a link; it is answered like a file that does not exist. The directory /.well-known is
@@ -138,24 +148,25 @@ HTTP_STATIC_PATH_CACHE_CONTROL_SIZE = 256
 
 http_static_path_set_cache_control = lib_function (
 	"http_static_path_set_cache_control", [c_void_p, c_char_p], c_uint8,
-	"""Sets the Cache-Control of the files of a static path, before cerver_start () (since cerver 2.0.4).
+	"""Sets the Cache-Control of the files of a static path (since cerver 2.1b-41).
 
 	Args:
 		static_path: The HttpStaticPath of http_cerver_static_path_add ().
 		cache_control: The value of the header, as bytes, like b"public, max-age=3600"; None for no header.
 
 	Returns:
-		0 when it was set; 1 with an empty value, one with a control character or that does not fit in
-		HTTP_STATIC_PATH_CACHE_CONTROL_SIZE, without a static path or without memory: it keeps the one that it had.
+		0 when it was set; 1 with an empty value, one with control characters or one that does not fit in
+		HTTP_STATIC_PATH_CACHE_CONTROL_SIZE, or without memory,
+		and the static path keeps the one that it had.
 	"""
 )
 
 http_static_path_set_precompressed = lib_function (
 	"http_static_path_set_precompressed", [c_void_p, c_bool], None,
-	"""Sets if a static path sends the compressed file that is next to the one that was asked (since cerver 2.0.4).
+	"""Sets if a static path sends the compressed file that is next to the one that was asked (since cerver 2.1b-41).
 
-	With it, a client that takes gzip gets "file.gz" when it exists and is not older than the original one, that it gets
-	otherwise: a copy whose date is before the one of its file is not used. It is set before cerver_start ().
+	With it, a client that takes gzip gets "file.gz" when it exists and is not older than the file, and the
+	original one otherwise.
 
 	Args:
 		static_path: The HttpStaticPath of http_cerver_static_path_add ().
@@ -166,6 +177,9 @@ http_static_path_set_precompressed = lib_function (
 http_cerver_static_path_add = lib_function (
 	"http_cerver_static_path_add", [c_void_p, c_char_p], c_void_p,
 	"""Adds a directory whose files are served when no endpoint matches.
+
+	A file whose path is the one of an endpoint, for the method of the request, is not served; to protect a file
+	with all of its names, set the authentication of every static path that has it (http_static_path_set_auth ()).
 
 	Args:
 		http_cerver: The HttpCerver.
@@ -234,7 +248,7 @@ http_cerver_set_default_delete_custom_data = lib_function (
 # responses
 http_cerver_add_responses_header = lib_function (
 	"http_cerver_add_responses_header", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
-	"""Adds a header to every response of an HTTP cerver.
+	"""Adds a header to every response of an HTTP cerver that does not have it.
 
 	Args:
 		http_cerver: The HttpCerver.
@@ -242,7 +256,21 @@ http_cerver_add_responses_header = lib_function (
 		actual_header: The value, as bytes.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error, also once the cerver started.
+	"""
+)
+
+http_cerver_add_responses_header_with_name = lib_function (
+	"http_cerver_add_responses_header_with_name", [c_void_p, c_char_p, c_char_p], c_uint8,
+	"""Adds a header with any name to every response of an HTTP cerver that does not have it.
+
+	Args:
+		http_cerver: The HttpCerver.
+		name: The name, as bytes, like b"X-Frame-Options".
+		value: The value, as bytes, without a CR, a LF or a NUL.
+
+	Returns:
+		0 on success, 1 on error, also once the cerver started.
 	"""
 )
 

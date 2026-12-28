@@ -162,10 +162,14 @@ connection_new = lib_function (
 
 connection_delete = lib_function (
 	"connection_delete", [c_void_p], None,
-	"""Releases a connection.
+	"""Releases a connection, also one that was taken out of its client with client_connection_remove () or
+	client_connection_unregister ().
+
+	It waits for the thread that receives from the connection, except when that thread calls it: then the thread releases
+	it when it ends. A connection that its client has is ended with client_connection_end ().
 
 	Args:
-		connection_ptr: The Connection.
+		connection_ptr: The Connection, it must not be used after this call.
 	"""
 )
 
@@ -260,13 +264,13 @@ connection_get_state = lib_function (
 
 connection_get_listener = lib_function (
 	"connection_get_listener", [c_void_p], c_uint32,
-	"""Returns the listener of the cerver that accepted a connection.
+	"""Returns the listener of the cerver that accepted the connection, since cerver 2.1b-30.
 
 	Args:
 		connection: The connection.
 
 	Returns:
-		The id of the listener, CERVER_LISTENER_MAIN for None.
+		The id of the listener, CERVER_LISTENER_MAIN for a None connection.
 	"""
 )
 

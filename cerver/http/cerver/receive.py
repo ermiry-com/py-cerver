@@ -12,17 +12,17 @@ __all__ = [
 	"HTTP_RECEIVE_STATUS_TIMEOUT", "HTTP_RECEIVE_STATUS_CLOSED", "HTTP_RECEIVE_STATUS_PARSER_ERROR",
 	"HTTP_RECEIVE_STATUS_LIMIT", "HTTP_RECEIVE_STATUS_REJECTED", "HTTP_RECEIVE_STATUS_UPLOAD_ERROR",
 	"HTTP_RECEIVE_STATUS_RESPONSE_FAILED",
-	"http_receive_status_str",
+	"http_receive_status_to_string",
 	"HttpStage",
 	"HTTP_STAGE_QUEUED", "HTTP_STAGE_REQUEST_LINE", "HTTP_STAGE_HEADERS", "HTTP_STAGE_BODY",
 	"HTTP_STAGE_UPLOAD", "HTTP_STAGE_HANDLER", "HTTP_STAGE_RESPONSE", "HTTP_STAGES",
-	"http_stage_string", "http_stage_label",
+	"http_stage_to_string", "http_stage_label",
 	"HttpAbortReason",
 	"HTTP_ABORT_REASON_CLOSED", "HTTP_ABORT_REASON_RESET", "HTTP_ABORT_REASONS",
-	"http_abort_reason_string", "http_abort_reason_label",
+	"http_abort_reason_to_string", "http_abort_reason_label",
 	"HttpClientState",
 	"HTTP_CLIENT_STATE_CONNECTED", "HTTP_CLIENT_STATE_CLOSED", "HTTP_CLIENT_STATE_RESET",
-	"http_client_state_string",
+	"http_client_state_to_string",
 	"http_receive_get_cerver_receive", "http_receive_get_sock_fd", "http_receive_get_cerver",
 	"http_receive_get_endpoint", "http_receive_get_route_custom_data",
 	"http_receive_get_cerver_custom_data", "http_receive_is_head", "http_receive_get_allow",
@@ -47,9 +47,9 @@ HTTP_RECEIVE_STATUS_UPLOAD_ERROR = 11
 # the client left while its response was sent
 HTTP_RECEIVE_STATUS_RESPONSE_FAILED = 12
 
-http_receive_status_str = lib_function (
-	"http_receive_status_str", [HttpReceiveStatus], c_char_p,
-	"""Returns the name of a receive status.
+http_receive_status_to_string = lib_function (
+	"http_receive_status_to_string", [HttpReceiveStatus], c_char_p,
+	"""Returns the name of a receive status, "Undefined" for a value that is not one.
 
 	Args:
 		status: An HTTP_RECEIVE_STATUS_* value.
@@ -72,8 +72,8 @@ HTTP_STAGE_RESPONSE = 6
 
 HTTP_STAGES = 7
 
-http_stage_string = lib_function (
-	"http_stage_string", [HttpStage], c_char_p,
+http_stage_to_string = lib_function (
+	"http_stage_to_string", [HttpStage], c_char_p,
 	"""Returns the name of a stage.
 
 	Args:
@@ -104,8 +104,8 @@ HTTP_ABORT_REASON_RESET = 1
 
 HTTP_ABORT_REASONS = 2
 
-http_abort_reason_string = lib_function (
-	"http_abort_reason_string", [HttpAbortReason], c_char_p,
+http_abort_reason_to_string = lib_function (
+	"http_abort_reason_to_string", [HttpAbortReason], c_char_p,
 	"""Returns the name of an abort reason.
 
 	Args:
@@ -135,8 +135,8 @@ HTTP_CLIENT_STATE_CONNECTED = 0
 HTTP_CLIENT_STATE_CLOSED = 1
 HTTP_CLIENT_STATE_RESET = 2
 
-http_client_state_string = lib_function (
-	"http_client_state_string", [HttpClientState], c_char_p,
+http_client_state_to_string = lib_function (
+	"http_client_state_to_string", [HttpClientState], c_char_p,
 	"""Returns the name of a client state.
 
 	Args:

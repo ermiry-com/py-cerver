@@ -64,6 +64,9 @@ client_delete = lib_function (
 	"client_delete", [c_void_p], None,
 	"""Releases a client with its data.
 
+	It does not wait for the threads of its connections: a client whose connections were started is ended with
+	client_teardown ().
+
 	Args:
 		ptr: The Client.
 	"""

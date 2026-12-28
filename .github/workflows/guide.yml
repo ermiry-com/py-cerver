@@ -1,17 +1,17 @@
 name: PyCerver Guide
 
-# the first chapter of the guide installs a release: its steps run after the workflow that publishes one,
-# a pull request can not install the version that it is going to be
+# the first chapter of the guide installs a release: its steps run after the workflow of the release or the pre-release
+# attaches its packages, a pull request can not install the version that it is going to be
 on:
-  workflow_run:
-    workflows: ['PyCerver Release']
-    types: [completed]
+  workflow_call:
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   install:
     name: The installs of the guide
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -20,11 +20,8 @@ jobs:
         script: ['install', 'sources']
     # the steps go in a file: through a pipe, a command that reads its input would take the rest of them
     steps:
-      # the commit that the release was made of, not what the branch has now
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
       - name: The steps of the guide in a clean container
         shell: bash

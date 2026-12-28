@@ -104,7 +104,7 @@ file_cerver_set_file_upload_cb = lib_function (
 
 file_cerver_set_min_receive_rate = lib_function (
 	"file_cerver_set_min_receive_rate", [c_void_p, c_uint32], None,
-	"""Sets the bytes per second that a client that sends a file has to keep, before the cerver starts (cerver 2.0.1).
+	"""Sets the bytes per second that a client that sends a file has to keep, before the cerver starts (cerver 2.1b-39).
 
 	The default upload handler ends the connection of a slower one. Only the time that the cerver waits for the client
 	counts: 4 receive timeouts of its connection, and one second more for each min_receive_rate bytes that came.

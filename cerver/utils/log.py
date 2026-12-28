@@ -108,10 +108,13 @@ LOG_FORMAT_JSON = 1
 
 cerver_log_set_format = lib_function (
 	"cerver_log_set_format", [LogFormat], None,
-	"""Sets how the log writes its messages (since cerver 2.0.4).
+	"""Sets how the log writes its messages (since cerver 2.1b-41).
 
 	In JSON each message is a line with its time, its type and, in a thread that handles a request, the id and the
 	trace id of the request (http_cerver_set_request_id () and http_cerver_set_trace_context ()).
+
+	With an event loop, a request of HTTP/1.1 waits for the answer of http_auth_request () when it is authenticated by its
+	headers: what its HttpAuthResponseHandler writes does not have those ids.
 
 	Call it before cerver_start ().
 

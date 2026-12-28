@@ -10,6 +10,7 @@ import re
 import uuid
 from pathlib import Path
 
+from e2e.conftest import LEGACY_STOP_SIGNALS
 from e2e.conftest import output
 from e2e.conftest import start
 from e2e.conftest import stop
@@ -91,7 +92,7 @@ def legacy (request):
 
 	yield process
 
-	assert stop (process) is not None, f"{script} did not stop:\n{output (process)}"
+	assert stop (process, LEGACY_STOP_SIGNALS) is not None, f"{script} did not stop:\n{output (process)}"
 
 @pytest.mark.legacy_server ("web/web.py")
 class TestWeb:

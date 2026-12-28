@@ -226,7 +226,7 @@ http_request_multi_part_keep_files = lib_function (
 
 http_request_multi_part_discard_files = lib_function (
 	"http_request_multi_part_discard_files", [c_void_p], None,
-	"""Deletes the saved files of the request.
+	"""Deletes the saved files of the request, except the ones that were moved.
 
 	Args:
 		http_request: The request.

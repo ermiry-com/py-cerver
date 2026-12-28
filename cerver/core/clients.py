@@ -1,6 +1,7 @@
 """The clients of a cerver: anyone that connects to it, its connections and how the cerver drops them."""
 
-from ctypes import POINTER, c_int, c_int32, c_char_p, c_size_t, c_void_p, c_uint8
+from ctypes import POINTER
+from ctypes import c_int, c_int32, c_char_p, c_void_p, c_uint8, c_size_t
 from typing import TypeAlias
 
 from ..lib import lib_function
@@ -90,9 +91,16 @@ client_drop = lib_function (
 	"client_drop", [c_void_p, c_void_p], None,
 	"""Unregisters a client from a cerver and deletes it.
 
+	While the cerver receives from its connections they are asked to end: the call does not wait, and the last of
+	their threads deletes the client. The delete_data of its data then runs later and in another thread, so what it
+	uses must not be released after the call.
+
+	The cerver also deletes a client that disconnects: another thread can only call it once, and with a client that is
+	still in the cerver.
+
 	Args:
 		cerver: The cerver.
-		client: The client.
+		client: The client, it can not be used after the call.
 	"""
 )
 
@@ -111,14 +119,27 @@ client_connection_add = lib_function (
 
 client_connection_remove = lib_function (
 	"client_connection_remove", [c_void_p, c_void_p], c_uint8,
-	"""Removes a connection from a client.
+	"""Removes a connection from a client, without deleting it.
+
+	From then on the connection belongs to the caller, that releases it with connection_delete (). Its
+	thread can still use the client: release the connection before client_teardown (), that waits for that thread
+	without waking it up.
+
+	In a TCP cerver, the actions of CERVER_EVENT_CLIENT_SUCCESS_AUTH, CERVER_EVENT_CLIENT_CONNECTED and
+	CERVER_EVENT_CLIENT_NEW_CONNECTION that run without their own thread can do it with the connection of their event,
+	unless they created a lobby with its client or joined it to one. A client without more connections is deleted when
+	the actions return.
+
+	It waits for the threads that send to the lobbies of a game cerver: it must not be called with a lock that the
+	methods of their game types take.
 
 	Args:
 		client: The client.
 		connection: The connection.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error, if it is not a connection of the client, if it is already ending, and the client
+		deletes it, or if a thread of the cerver already receives from it.
 	"""
 )
 
@@ -126,13 +147,16 @@ client_connection_drop = lib_function (
 	"client_connection_drop", [c_void_p, c_void_p, c_void_p], c_uint8,
 	"""Closes a connection, removes it from its client and deletes it.
 
+	While the cerver receives from the connection it is asked to end: the call does not wait, and its thread removes
+	it, and the client with its last connection.
+
 	Args:
 		cerver: The cerver.
 		client: The client.
-		connection: The connection.
+		connection: The connection, it can not be used after a successful call.
 
 	Returns:
-		0 on success, 1 on error.
+		0 when it was dropped or asked to end, 1 on error or if it is not a connection of the client.
 	"""
 )
 
@@ -146,7 +170,8 @@ client_remove_connection_with_sock_fd = lib_function (
 		sock_fd: The socket of the connection.
 
 	Returns:
-		A CLIENT_CONNECTIONS_STATUS_* value.
+		A CLIENT_CONNECTIONS_STATUS_* value, CLIENT_CONNECTIONS_STATUS_ERROR for a socket that the client does not
+		have. A client without connections is dropped with any socket.
 	"""
 )
 
@@ -178,10 +203,13 @@ client_get_with_session_id = lib_function (
 
 client_broadcast_to_all_avl = lib_function (
 	"client_broadcast_to_all_avl", [c_void_p, c_void_p, c_void_p], None,
-	"""Sends a packet to every client of an AVL node of a cerver.
+	"""Sends a packet to the clients of a node of the tree of a cerver and of its subtrees.
+
+	The tree can change after its root is read, so cerver_broadcast_to_all_clients () is the one that sends to every
+	client. A node that is not in the tree gets nothing, and an error is logged.
 
 	Args:
-		node: The AVLNode of the clients of the cerver.
+		node: An AVLNode of the clients of the cerver.
 		cerver: The cerver.
 		packet: The Packet.
 	"""
@@ -189,17 +217,17 @@ client_broadcast_to_all_avl = lib_function (
 
 cerver_broadcast_to_all_clients = lib_function (
 	"cerver_broadcast_to_all_clients", [c_void_p, c_void_p, POINTER (c_size_t)], c_uint8,
-	"""Sends a packet to every client of a cerver (since cerver 2.0.3).
+	"""Sends a packet to every connection of every client of a cerver (since cerver 2.1b-40).
 
-	The clients can connect and leave meanwhile. The clients of an UDP cerver are not in its tree, so the packet is
-	not sent.
+	The clients can connect and leave meanwhile. It waits for a client that does not read, up to the send timeout of its
+	connection. The clients of an UDP cerver do not get it.
 
 	Args:
 		cerver: The cerver.
-		packet: The Packet, the caller keeps it; two threads can not send the same one.
-		sent: A c_size_t by reference that gets how many connections got the packet, or None.
+		packet: The Packet, ready to be sent and still of the caller; two threads can not send the same one.
+		sent: byref () of a c_size_t that gets the connections that received the packet, or None.
 
 	Returns:
-		0 when the packet was sent, 1 with a None argument, an UDP cerver, one that has not started or without memory.
+		0 when it was sent, also if a connection failed; 1 for an UDP cerver, one that has not started, or an error.
 	"""
 )

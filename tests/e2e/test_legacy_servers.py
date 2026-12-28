@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from e2e.conftest import e2e_raw
+from e2e.conftest import LEGACY_STOP_SIGNALS
 from e2e.conftest import output
 from e2e.conftest import start
 from e2e.conftest import stop
@@ -25,7 +26,8 @@ SETTLE_SECONDS = 1
 
 HTTP_STATUS_LINE = b"HTTP/1.1 "
 
-HTTP_REQUEST = b"GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
+# the answer is read until the server closes the connection, that the event loops keep by default
+HTTP_REQUEST = b"GET / HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n"
 
 # the modules of legacy/web/ that the servers import, they are not servers
 WEB_HELPERS = ("users.py",)
@@ -45,7 +47,7 @@ class TestLegacyServers:
 
 		listening = wait_listening (process, WEB_PORT)
 		response = e2e_raw (HTTP_REQUEST, WEB_PORT) if (listening) else b""
-		code = stop (process)
+		code = stop (process, LEGACY_STOP_SIGNALS)
 
 		assert listening, output (process)
 		assert response.startswith (HTTP_STATUS_LINE), output (process)
@@ -60,7 +62,7 @@ class TestLegacyServers:
 		# one that arrives before it is lost; the web servers answered a request, so they were already in their loop
 		time.sleep (SETTLE_SECONDS)
 
-		code = stop (process)
+		code = stop (process, LEGACY_STOP_SIGNALS)
 
 		assert listening, output (process)
 		assert code is not None, f"ping.py did not stop:\n{output (process)}"

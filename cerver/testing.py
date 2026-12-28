@@ -35,6 +35,7 @@ HTTP_TEST_FILE_CONTENT_TYPE = "application/octet-stream"
 TEXT_ENCODING = "utf-8"
 
 CONTENT_TYPE_NAME = "content-type"
+CONNECTION_NAME = "connection"
 
 class HttpTestResponse:
 	"""The response to a request of a test.
@@ -254,7 +255,8 @@ class HttpTestClient:
 			path: The path with its query.
 			body: The body, a str is sent as utf-8.
 			json: A value that is sent as a JSON body, instead of body.
-			headers: The headers of the request.
+			headers: The headers of the request. It asks to close its connection; with a Connection of its own that keeps
+				it, a request that ends after its timeout counts as one that did not end.
 
 		Returns:
 			The response.
@@ -265,6 +267,10 @@ class HttpTestClient:
 			ConnectionError: If it closed it before it got the whole body.
 		"""
 		fields = dict (headers or {})
+
+		# each request has its own connection, and a cerver that keeps it would not tell when its handler ended
+		if (all (name.lower () != CONNECTION_NAME for name in fields)):
+			fields["Connection"] = "close"
 		content = body.encode (TEXT_ENCODING) if (isinstance (body, str)) else body
 
 		if (json is not None):

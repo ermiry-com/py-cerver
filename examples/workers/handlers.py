@@ -10,6 +10,7 @@ import os
 import sys
 
 from cerver import cerver_init, cerver_end, cerver_run
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.callbacks import callback_wrap
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_BAD_REQUEST
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
@@ -69,7 +70,9 @@ def main () -> int:
 	job_queue_set_handler (queue, callback_wrap (predict_work, JobQueueHandler))
 	job_queue_start (queue)
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT, n_threads=SERVICE_THREADS)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, n_threads=SERVICE_THREADS, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	register (http_cerver_get (service), queue)
 
 	result = cerver_run (service)

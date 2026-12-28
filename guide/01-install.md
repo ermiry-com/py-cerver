@@ -28,13 +28,14 @@ python3 -m venv venv
 ```
 
 Download the package of your machine from the release, with the sums of its files, and check that
-it is the file that was published before you install it:
+it is the file that was published before you install it. The name of the file has the version without
+its dash:
 
 <!-- guide: script install -->
 ```bash
-VERSION=1.1.28
+VERSION=1.2
 RELEASE=https://github.com/ermiry-com/py-cerver/releases/download/$VERSION
-PACKAGE=pycerver-$VERSION-py3-none-manylinux_2_34_$(uname -m).whl
+PACKAGE=pycerver-${VERSION/-/}-py3-none-manylinux_2_34_$(uname -m).whl
 
 curl -sSfLO $RELEASE/$PACKAGE
 curl -sSfLO $RELEASE/SHA256SUMS
@@ -50,10 +51,9 @@ Check that the package loads its library:
 python3 -c "from cerver import version; print (version)"
 ```
 
-It prints the version of pycerver, like `{'id': '1.1.28', ..., 'cerver': '2.0.4'}`. Its `cerver` is
-the oldest cerver that this pycerver works with; the newest ones are the 2.0, and cerver 2.1 needs a
-pycerver of the 1.2 line. The one inside the package is in the file `cerver/bundled/version.txt` of
-where it was installed.
+It prints the version of pycerver, like `{'id': '1.2', ..., 'cerver': '2.1'}`. Its `cerver` is
+the oldest cerver that this pycerver works with; the one inside the package is in the file
+`cerver/bundled/version.txt` of where it was installed.
 
 What to know about the compiled package:
 
@@ -62,6 +62,9 @@ What to know about the compiled package:
   `dnf install openssl3-libs`. Without it, the import fails and its error says what to install.
 - **Its responses are not compressed:** its cerver is built without zlib. A service that needs
   gzip uses a cerver compiled from its sources, below.
+- **It has no remote authentication:** its cerver is built without libcurl, and `http_auth_request ()`
+  always returns 1. A service that asks another one who its client is uses a cerver compiled from
+  its sources with `CURL=1`.
 - **A cerver that you installed is used first:** the one in the variable `CERVER_LIBRARY`, then
   `/usr/local/lib/libcerver.so`, then the ones of the system linker, and the one of the package
   last.
@@ -91,13 +94,17 @@ the headers of OpenSSL:
 apt-get update
 apt-get install -y build-essential wget libssl-dev python3-venv
 
-CERVER=2.0.5
+CERVER=2.1
 wget -q -O cerver.tar.gz https://github.com/ermiry/cerver/archive/$CERVER.tar.gz
 tar xzf cerver.tar.gz
 make -C cerver-$CERVER -j4
 make -C cerver-$CERVER install
 ldconfig
 ```
+
+For `http_auth_request ()`, install `libcurl4-openssl-dev` too and add `CURL=1` to **both** `make`
+commands, because the second one links the library again; for responses with gzip, `zlib1g-dev` and
+`ZLIB=1`, also in both.
 
 The compile takes a minute or two and writes a line for each file. It leaves `libcerver.so` in
 `/usr/local/lib` and its headers in `/usr/local/include/cerver`. Then install pycerver from the
@@ -108,7 +115,7 @@ tag of its version, that has no library inside:
 python3 -m venv venv
 . venv/bin/activate
 
-VERSION=1.1.28
+VERSION=1.2
 pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/$VERSION.tar.gz
 python3 -c "from cerver import version; print (version)"
 ```

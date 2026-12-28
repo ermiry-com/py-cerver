@@ -11,6 +11,7 @@ import sys
 import tempfile
 
 from cerver import cerver_init, cerver_end, cerver_run, files_create_dir
+from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver.http import HTTP_STATUS_OK, HTTP_STATUS_CREATED, HTTP_STATUS_BAD_REQUEST
 from cerver.http import HTTP_ROUTE_MODIFIER_MULTI_PART
 from cerver.http import http_cerver_configuration, http_cerver_get, http_group
@@ -62,7 +63,9 @@ def main () -> int:
 
 	files_create_dir (UPLOADS_PATH.encode ("utf-8"), UPLOADS_MODE)
 
-	service = http_cerver_configuration (SERVICE_NAME, port=SERVICE_PORT)
+	service = http_cerver_configuration (
+		SERVICE_NAME, port=SERVICE_PORT, handler_type=CERVER_HANDLER_TYPE_EVENTS
+	)
 	http_cerver = http_cerver_get (service)
 
 	http_cerver_set_uploads_path (http_cerver, UPLOADS_PATH.encode ("utf-8"))

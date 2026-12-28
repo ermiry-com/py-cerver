@@ -53,6 +53,9 @@ __all__ = [
 	"CERVER_TYPE_WEB", "CERVER_TYPE_FILES", "CERVER_TYPE_BALANCER",
 	"CerverHandlerType",
 	"CERVER_HANDLER_TYPE_NONE", "CERVER_HANDLER_TYPE_POLL", "CERVER_HANDLER_TYPE_THREADS",
+	"CERVER_HANDLER_TYPE_EVENTS",
+	"CERVER_DEFAULT_IO_THREADS", "CERVER_DEFAULT_MAX_CONNECTIONS",
+	"cerver_set_io_threads", "cerver_set_max_connections",
 	"cerver_init", "cerver_end",
 	"cerver_type_to_string", "cerver_handler_type_to_string", "cerver_handler_type_description",
 	"cerver_set_alias", "cerver_set_welcome_msg", "cerver_info_send_info_packet",
@@ -274,6 +277,13 @@ CerverHandlerType: TypeAlias = c_int # type: ignore
 CERVER_HANDLER_TYPE_NONE = 0
 CERVER_HANDLER_TYPE_POLL = 1
 CERVER_HANDLER_TYPE_THREADS = 2
+CERVER_HANDLER_TYPE_EVENTS = 3
+
+# the I/O threads of a cerver with CERVER_HANDLER_TYPE_EVENTS
+CERVER_DEFAULT_IO_THREADS = 1
+
+# the connections that a cerver with CERVER_HANDLER_TYPE_EVENTS has at most at the same time
+CERVER_DEFAULT_MAX_CONNECTIONS = 16384
 
 # global
 cerver_init = lib_function (
@@ -543,7 +553,8 @@ cerver_set_receive_resync = lib_function (
 	"""Sets if a corrupted stream of a client continues at its next valid header instead of closing.
 
 	The bad bytes count as one bad packet, and the connection is closed when the received buffer has no
-	valid header; only for peers that send cerver packets.
+	valid header; only for peers that send cerver packets. A connection that has not authenticated does not resync,
+	it is closed.
 
 	Args:
 		cerver: The cerver.
@@ -567,7 +578,7 @@ cerver_set_cerver_data = lib_function (
 
 cerver_set_thpool_n_threads = lib_function (
 	"cerver_set_thpool_n_threads", [c_void_p, c_uint16], None,
-	"""Sets the threads of the thpool that handles the connections.
+	"""Sets the threads of the thpool, that handles the connections, or only the requests with event loops.
 
 	Args:
 		cerver: The cerver.
@@ -577,7 +588,7 @@ cerver_set_thpool_n_threads = lib_function (
 
 cerver_set_thpool_queue_size = lib_function (
 	"cerver_set_thpool_queue_size", [c_void_p, c_uint], None,
-	"""Sets how many accepted connections can wait in the queue of the thpool.
+	"""Sets how many accepted connections, or requests with event loops, can wait in the queue of the thpool.
 
 	Args:
 		cerver: The cerver.
@@ -622,8 +633,37 @@ cerver_set_handler_type = lib_function (
 
 	Args:
 		cerver: The cerver.
-		handler_type: CERVER_HANDLER_TYPE_POLL (a single thread with poll ()) or
-			CERVER_HANDLER_TYPE_THREADS (a thread for each connection).
+		handler_type: CERVER_HANDLER_TYPE_POLL (a single thread with poll ()),
+			CERVER_HANDLER_TYPE_THREADS (a thread for each connection) or
+			CERVER_HANDLER_TYPE_EVENTS (event loops, only for a web cerver with a thpool:
+			cerver_start () fails with another cerver).
+	"""
+)
+
+cerver_set_io_threads = lib_function (
+	"cerver_set_io_threads", [c_void_p, c_uint], None,
+	"""Sets the I/O threads of a cerver with CERVER_HANDLER_TYPE_EVENTS: each one is an event loop
+	that accepts connections and reads their requests.
+
+	With more than one, each loop listens in its own socket with SO_REUSEPORT. Call it before
+	cerver_start (); the other handler types ignore it.
+
+	Args:
+		cerver: The cerver.
+		n_threads: The threads, 0 keeps the current value, CERVER_DEFAULT_IO_THREADS by default.
+	"""
+)
+
+cerver_set_max_connections = lib_function (
+	"cerver_set_max_connections", [c_void_p, c_uint], None,
+	"""Sets the connections that a cerver with CERVER_HANDLER_TYPE_EVENTS has at most at the same time.
+
+	At the limit the cerver stops accepting and the new connections wait in the listen backlog.
+	Call it before cerver_start (); the other handler types ignore it.
+
+	Args:
+		cerver: The cerver.
+		max_connections: The limit, 0 keeps the current value, CERVER_DEFAULT_MAX_CONNECTIONS by default.
 	"""
 )
 
@@ -1041,11 +1081,16 @@ cerver_teardown_release = lib_function (
 	"""Stops the cerver, drains its connections with its drain policy and releases it: the function of cerver, see
 	cerver_teardown ().
 
+	A game cerver also waits for its lobbies, without a timeout. The update of a lobby, the end of its game type and the
+	actions of the game type can not call it, they use cerver_shutdown (). An event with its own thread (create_thread)
+	can not call it in any cerver, because it would wait for itself.
+
 	Args:
-		cerver: The cerver, it must not be used after this call.
+		cerver: The cerver, it must not be used after this call returns 0.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error, in a thread of a lobby or in one that has the lock of the game cerver
+		(game_cerver_lock ()): nothing changed, it can be called again by another thread or without the lock.
 	"""
 )
 

@@ -95,7 +95,7 @@ class TestLobbyObjects:
 
 class TestPlayers:
 
-	def test_comparator_with_id (self):
+	def test_comparator_by_id (self):
 		first, second = player_new (), player_new ()
 
 		try:

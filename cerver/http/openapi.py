@@ -456,7 +456,8 @@ def http_openapi (
 	It is a route of the first API. When it is the first one, the admin routes are under it, like
 	"/api/openapi.json/cerver/metrics". To keep them in the first group of a service with only groups, like
 	"/api/cerver/metrics", and to give the document the authentication of a group, add it to the group (the document has
-	its own route then). The admin routes never have the authentication of the group, only their own:
+	its own route then). The admin routes never have the authentication of the group, only their own, that is off until
+	http_cerver_enable_admin_routes_authentication () sets it:
 
 		document = HttpOpenApi (http_cerver, "Items", "1.0")
 

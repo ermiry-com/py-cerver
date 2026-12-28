@@ -54,14 +54,27 @@ client_connection_register = lib_function (
 
 client_connection_unregister = lib_function (
 	"client_connection_unregister", [c_void_p, c_void_p], c_int,
-	"""Unregisters a connection from the client.
+	"""Unregisters a connection from the client, without deleting it.
+
+	From then on the connection belongs to the caller, that releases it with connection_delete (). Its
+	thread can still use the client: release the connection before client_teardown (), that waits for that thread
+	without waking it up.
+
+	In a TCP cerver, the actions of CERVER_EVENT_CLIENT_SUCCESS_AUTH, CERVER_EVENT_CLIENT_CONNECTED and
+	CERVER_EVENT_CLIENT_NEW_CONNECTION that run without their own thread can do it with the connection of their event,
+	unless they created a lobby with its client or joined it to one. A client without more connections is deleted when
+	the actions return.
+
+	It waits for the threads that send to the lobbies of a game cerver: it must not be called with a lock that the
+	methods of their game types take.
 
 	Args:
 		client: The client.
 		connection: The connection.
 
 	Returns:
-		0 on success, 1 on error or if it is not a connection of the client.
+		0 on success, 1 on error, if it is not a connection of the client or if it is already ending: the client deletes
+		it.
 	"""
 )
 
@@ -95,12 +108,16 @@ client_connect_to_cerver = lib_function (
 	"client_connect_to_cerver", [c_void_p, c_void_p], c_uint,
 	"""Connects a connection of the client to a cerver and receives its info, blocking.
 
+	When the info can not be read (the cerver closes the connection instead of sending it), the connection is closed
+	and CLIENT_EVENT_CONNECTION_FAILED is triggered, but it stays registered to the client: it can be connected again
+	or ended with client_connection_end ().
+
 	Args:
 		client: The client.
 		connection: The connection.
 
 	Returns:
-		0 when it connected, 1 on error.
+		0 when it connected and the info of the cerver was read, 1 on error or when the info could not be read.
 	"""
 )
 
@@ -173,15 +190,16 @@ client_request_to_cerver = lib_function (
 	"client_request_to_cerver", [c_void_p, c_void_p, c_void_p], c_uint,
 	"""Sends a request packet and waits for the response, that the handlers of the client handle.
 
-	The response must be a single packet, and the request packet is not deleted.
+	The response must be a single packet, and the request packet is not deleted. A response that can not be read,
+	or a cerver that closes the connection, only closes it: it stays registered until client_connection_end ().
 
 	Args:
 		client: The client.
-		connection: The connection.
+		connection: The connection, without an update thread.
 		request: The Packet of the request.
 
 	Returns:
-		0 when the response was handled, 1 on error.
+		0 when the response was handled and the connection is still active, 1 on error or when it was closed.
 	"""
 )
 
@@ -224,7 +242,8 @@ client_request_to_cerver_async = lib_function (
 	"""Sends a request packet and handles its response in a new thread.
 
 	CLIENT_EVENT_CONNECTION_DATA is triggered when the response was handled, or wait for
-	it with client_requests_wait ().
+	it with client_requests_wait (). A response that can not be read only closes the connection, and the
+	event is triggered too: the connection stays registered until client_connection_end ().
 
 	Args:
 		client: The client.
@@ -263,6 +282,9 @@ client_receive = lib_function (
 client_connection_stop = lib_function (
 	"client_connection_stop", [c_void_p, c_void_p], c_int,
 	"""Closes the socket of a connection without sending a close packet to the cerver.
+
+	In a cerver, a connection that another thread receives from is only shut down here: that thread closes and removes it,
+	so it is not used after the call. In the events of a new connection, that is done when their actions return.
 
 	Args:
 		client: The client.

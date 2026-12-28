@@ -101,7 +101,7 @@ class TestLibrary:
 		assert not lib_blocks_packaged (CERVER_LIBRARY_LINKER_NAME)
 
 	def test_packaged_library_does_not_take_the_place_of_a_path_that_failed (self, monkeypatch):
-		def fail (path):
+		def fail (path, **options):
 			raise OSError ("wrong ELF class")
 
 		monkeypatch.setenv (CERVER_LIBRARY_VARIABLE, "/opt/custom/libcerver.so")

@@ -237,7 +237,7 @@ bash requests.sh
 | What a handler returns | A response, or data with `jsonify` | Its data | Its data with `@http_json`; without it, it sends its response |
 | An error | `return ..., 404` or `abort ()` | `raise HTTPException` | `raise HttpError` |
 | A path without a route | 404 | 404 | **200 until you set `http_cerver_set_not_found_route ()`** |
-| Concurrency | The workers of the WSGI server | An event loop, and a pool for `def` routes | A pool of threads, a request in each one |
+| Concurrency | The workers of the WSGI server | An event loop, and a pool for `def` routes | Event loops that read the requests, and a pool of threads for the handlers |
 | Tests | `app.test_client ()`, without a socket | `TestClient`, without a socket | `HttpTestClient`, a real cerver in a free port |
 
 What to expect when you move a service:

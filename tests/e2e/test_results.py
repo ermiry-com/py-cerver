@@ -1,5 +1,7 @@
 """The handlers that return their data: each request is answered once, in every way that a handler can end."""
 
+import contextlib
+import http.client
 import json
 import pytest
 import socket
@@ -8,7 +10,9 @@ import sys
 import threading
 from datetime import datetime
 
+from cerver import cerver_set_handler_type
 from cerver.http import HTTP_CONTENT_TYPE_TXT
+from cerver.http import HTTP_HEADER_ACCESS_CONTROL_ALLOW_ORIGIN
 from cerver.http import HTTP_JSON_RESPONDED
 from cerver.http import HTTP_STATUS_ACCEPTED
 from cerver.http import HTTP_STATUS_CREATED
@@ -19,15 +23,21 @@ from cerver.http import HTTP_STATUS_RESET_CONTENT
 from cerver.http import HttpError
 from cerver.http import HttpJson
 from cerver.http import HttpResult
+from cerver.http import http_cerver_add_responses_header
 from cerver.http import http_cerver_configuration
 from cerver.http import http_cerver_get
+from cerver.http import http_cerver_set_keep_alive
 from cerver.http import http_group
 from cerver.http import http_json
 from cerver.http import http_receive_is_client_gone
+from cerver.http import http_response_csv_send
 from cerver.http import http_response_json_send
 from cerver.http import http_response_send_file
 from cerver.http import http_response_stream_send
 from cerver.testing import HttpTestClient
+
+from handler import handler_type
+from handler import keep_alive_configure
 
 pytestmark = [pytest.mark.e2e]
 
@@ -124,10 +134,10 @@ HANDLERS = {
 	"date": lambda http_receive, request: datetime (2026, 12, 25),
 	"nan": lambda http_receive, request: float ("nan"),
 	"status": lambda http_receive, request: HttpResult ({}, 99),
+	"named": with_headers ({"X-Trace": "one"}),
 	"cookies": with_headers ({"Set-Cookie": ["a=1", b"b=2"], "Age": 4}),
 	"type": with_headers ({"content-type": "application/problem+json"}),
 	"unknown": with_headers ({"X Other": "value"}),
-	"named": with_headers ({"X-Other": "value"}),
 	"break": with_headers ({"Location": "/\r\nSet-Cookie: stolen=1"}),
 	"nul": with_headers ({"Location": "/a\0b"}),
 	"length": with_headers ({"Content-Length": "1"}),
@@ -145,6 +155,8 @@ HANDLERS = {
 
 def create_service (port: int) -> int:
 	service = http_cerver_configuration ("results", port=port, n_threads=4)
+	cerver_set_handler_type (service, handler_type ())
+	keep_alive_configure (http_cerver_get (service))
 	http_cerver = http_cerver_get (service)
 
 	for prefix, decorator in (("json", http_json), ("recorded", recorded), ("broken", broken), ("custom", custom)):
@@ -209,11 +221,11 @@ class TestData:
 		assert headers.get_all ("Set-Cookie") == ["a=1", "b=2"]
 		assert headers["Age"] == "4"
 
+	def test_a_header_without_a_constant (self, client):
+		assert client.get ("/json/named").headers["X-Trace"] == "one"
+
 	def test_the_content_type_is_replaced (self, client):
 		assert client.get ("/json/type").headers.get_all ("Content-Type") == ["application/problem+json"]
-
-	def test_a_header_without_a_constant (self, client):
-		assert client.get ("/json/named").headers["X-Other"] == "value"
 
 	def test_a_status_without_a_body (self, client):
 		response = client.get ("/json/empty")
@@ -330,3 +342,47 @@ class TestResponded:
 		assert error is None
 
 		assert client.get ("/json/dict").status == 200
+
+class TestCervers:
+
+	def test_the_default_headers_are_the_ones_of_its_cerver (self):
+		def creates (name: bytes):
+			def create (port: int) -> int:
+				service = create_service (port)
+				http_cerver_add_responses_header (http_cerver_get (service), HTTP_HEADER_ACCESS_CONTROL_ALLOW_ORIGIN, name)
+
+				return service
+
+			return create
+
+		with HttpTestClient (creates (b"first")) as first, HttpTestClient (creates (b"second")) as second:
+			for test_client, name in ((first, "first"), (second, "second"), (first, "first")):
+				for path in ("/json/dict", "/json/exception"):
+					assert test_client.get (path).headers.get_all ("Access-Control-Allow-Origin") == [name]
+
+	def test_a_connection_that_is_kept (self):
+		def create (port: int) -> int:
+			service = create_service (port)
+			http_cerver_set_keep_alive (http_cerver_get (service), True)
+
+			@http_group (http_cerver_get (service), "kept").get ("/csv")
+			def rows (http_receive, request):
+				http_response_csv_send (http_receive, [["one", 1], ["two", 2]], "rows.csv")
+
+			return service
+
+		with HttpTestClient (create) as test_client:
+			with contextlib.closing (http.client.HTTPConnection ("127.0.0.1", test_client.port, timeout=8)) as connection:
+				connection.connect ()
+				kept = connection.sock
+
+				bodies = []
+				for path in ("/json/dict", "/kept/csv", "/json/exception", "/json/dict"):
+					connection.request ("GET", path)
+					bodies.append (connection.getresponse ().read ())
+
+					assert connection.sock is kept
+
+		assert bodies[0] == bodies[3]
+		assert b"one,1\r\ntwo,2\r\n" in bodies[1]
+		assert b"Internal error!" in bodies[2]

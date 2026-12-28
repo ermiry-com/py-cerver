@@ -1,8 +1,8 @@
-"""The addresses and ports where a cerver listens (cerver/core/listener.h, since cerver 2.0b-83).
+"""The addresses and ports where a cerver listens (cerver/core/listener.h, since cerver 2.1b-30).
 
 The main listener, CERVER_LISTENER_MAIN, is the one of cerver_set_bind_address () and the port of the cerver.
 listener_add () adds another one before the cerver starts and returns its id, that names it everywhere else:
-the listener of a connection or of a group of routes.
+the listener of a connection, of a group of routes, or of a TLS of its own (cerver.tls).
 """
 
 from ctypes import POINTER
@@ -26,6 +26,10 @@ LISTENER_MAX_PORT = 65535
 cerver_listener_add = lib_function (
 	"cerver_listener_add", [c_void_p, c_char_p, c_uint16, POINTER (c_uint32)], c_uint,
 	"""Adds another address where a TCP cerver listens, before it starts; listener_add () returns its id.
+
+	The address is bound when the cerver starts: with one that can not be bound, like a repeated one, it does not
+	start. "0.0.0.0" and "::" in the same port need cerver_set_ipv6_only (). With CERVER_HANDLER_TYPE_THREADS, a signal
+	with a handler that gets to the thread of cerver_start () stops the cerver, also with SA_RESTART.
 
 	Args:
 		cerver: The cerver.
@@ -52,14 +56,14 @@ cerver_get_n_listeners = lib_function (
 
 cerver_listener_get_port = lib_function (
 	"cerver_listener_get_port", [c_void_p, c_uint32], c_uint16,
-	"""Returns the port of a listener.
+	"""Returns the port of a listener: the one that was asked for until the cerver starts, then the real one.
 
 	Args:
 		cerver: The cerver.
 		listener_id: The listener, CERVER_LISTENER_MAIN or an id of listener_add ().
 
 	Returns:
-		The port, 0 for a listener that does not exist.
+		The port, 0 for a listener that does not exist, and for one of any free port before the cerver starts.
 	"""
 )
 
@@ -77,7 +81,7 @@ cerver_listener_get_accepted = lib_function (
 )
 
 def listener_add (cerver: int, port: int, address: str | bytes | None = None) -> int:
-	"""Adds another address where a cerver listens, before it starts.
+	"""Adds another address where a cerver listens, before it starts, see cerver_listener_add ().
 
 	Args:
 		cerver: The cerver.
@@ -88,8 +92,8 @@ def listener_add (cerver: int, port: int, address: str | bytes | None = None) ->
 		The id of the listener.
 
 	Raises:
-		ValueError: If the port is not valid, or if cerver could not add it: an invalid address, an UDP cerver
-			or one that already started.
+		ValueError: If the port is out of range, or cerver could not add it: an invalid address, an UDP cerver or
+			one that already started.
 	"""
 	if (not (0 <= port <= LISTENER_MAX_PORT)):
 		raise ValueError (f"Invalid port {port} of a listener")

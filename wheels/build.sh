@@ -77,7 +77,7 @@ install -m 644 "$SOURCES/NOTICE" "$SOURCES/LICENSE.md" "$SOURCES/thirdparty.md" 
 install -m 644 wheels/licenses/thirdparty.txt wheels/licenses/modp_b64.txt wheels/licenses/MPL-2.0.txt cerver/bundled/
 printf '%s\n' "$BUILT_VERSION" > cerver/bundled/version.txt
 
-"$PYTHON" -m pip install -q --root-user-action ignore build==1.6.1 wheel==0.48.0 auditwheel==6.8.2
+retry "$PYTHON" -m pip install -q --root-user-action ignore build==1.6.1 wheel==0.48.0 auditwheel==6.8.2
 "$PYTHON" -m build --wheel --outdir "$WORK/dist" > "$WORK/build.log" 2>&1 || { tail -40 "$WORK/build.log"; exit 1; }
 
 # the compiled package has the licenses of cerver and of the code that it includes, the source one only its own

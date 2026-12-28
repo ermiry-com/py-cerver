@@ -1,12 +1,12 @@
-"""The health listener: if the cerver is alive and can take a request, in its own port and thread (since cerver 2.0.2)."""
+"""The health listener: if the cerver is alive and can take a request, in its own port and thread (since cerver 2.1b-40)."""
 
-from ctypes import c_bool, c_char_p, c_uint8, c_uint16, c_void_p
+from ctypes import c_char_p, c_uint8, c_uint16, c_void_p
 
 from ...lib import lib_function
 
 __all__ = [
 	"HTTP_HEALTH_DEFAULT_ADDRESS", "HTTP_HEALTH_REQUEST_SIZE", "HTTP_HEALTH_TIMEOUT",
-	"http_cerver_set_health_listener", "http_cerver_get_health_port", "http_cerver_is_ready"
+	"http_cerver_set_health_listener", "http_cerver_get_health_port"
 ]
 
 # only the same host, or the same container, can connect to it
@@ -43,17 +43,5 @@ http_cerver_get_health_port = lib_function (
 
 	Returns:
 		The real port once the cerver started and the one that was set before it, 0 without a health listener.
-	"""
-)
-
-http_cerver_is_ready = lib_function (
-	"http_cerver_is_ready", [c_void_p], c_bool,
-	"""Returns if a cerver that started can take a request, what /ready answers.
-
-	Args:
-		http_cerver: The HttpCerver.
-
-	Returns:
-		False while it stops, or when its pool has no place for another connection.
 	"""
 )

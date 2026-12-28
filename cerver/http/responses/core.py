@@ -3,7 +3,7 @@
 import json
 import re
 
-from ctypes import c_void_p, c_char_p, c_size_t, c_uint8
+from ctypes import POINTER, byref, c_void_p, c_bool, c_char_p, c_size_t, c_uint, c_uint8, string_at
 
 from ...lib import LibOwnedPointer
 from ...lib import lib_function, lib_c_string
@@ -18,8 +18,13 @@ from ..utils import BytesRangePointer
 
 __all__ = [
 	"http_response_delete", "http_response_get", "http_response_return",
-	"http_response_set_status", "http_response_set_header", "http_response_add_header",
-	"http_response_header_add", "http_response_header_add_with_name",
+	"http_response_set_status", "http_response_set_header",
+	"http_response_header_set", "http_response_header_add", "http_response_header_remove",
+	"http_response_header_count", "http_response_header_get", "http_response_header_value",
+	"http_response_header_set_with_name", "http_response_header_add_with_name",
+	"http_response_header_remove_with_name", "http_response_header_count_with_name",
+	"http_response_header_get_with_name", "http_response_header_value_with_name",
+	"http_response_add_header",
 	"http_response_fields", "http_response_fields_have", "http_response_fields_add",
 	"http_response_add_custom_header_variadic", "http_response_add_custom_header_value",
 	"http_response_add_content_type_header", "http_response_add_content_length_header",
@@ -30,6 +35,7 @@ __all__ = [
 	"http_response_add_whitelist_cors_header", "http_response_add_whitelist_cors_header_from_origin",
 	"http_response_add_whitelist_cors_header_from_request",
 	"http_response_add_cors_allow_credentials_header", "http_response_add_cors_allow_methods_header",
+	"http_response_set_priority",
 	"http_response_set_data", "http_response_set_data_ref", "http_response_create",
 	"http_response_compile_header", "http_response_compile", "http_response_print",
 	"http_response_send", "http_response_send_split", "http_response_create_and_send",
@@ -90,54 +96,124 @@ http_response_set_status = lib_function (
 
 http_response_set_header = lib_function (
 	"http_response_set_header", [c_void_p, LibOwnedPointer, c_size_t], None,
-	"""Sets a compiled header of a response, replacing the previous one.
+	"""Sets the header of a response as the bytes that are sent, replacing the previous one.
 
-	The response owns it from now on and frees it: the bytes of Python are a
-	ctypes.ArgumentError.
+	The headers that were added to the response are not sent. The response owns it from now on and frees it: the bytes
+	of Python are a ctypes.ArgumentError.
 
 	Args:
 		response: The HttpResponse.
-		header: The address of the header, allocated with malloc (); None only releases the current one.
-		header_len: Their length.
+		header: The address of the header, allocated with malloc ().
+		header_len: Its length.
 	"""
 )
 
-http_response_add_header = lib_function (
-	"http_response_add_header", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
-	"""Sets a header of a response, it is compiled by http_response_compile ().
-
-	It replaces the ones with the same type; http_response_header_add () keeps them.
+http_response_header_set = lib_function (
+	"http_response_header_set", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
+	"""Sets a header of a response, it replaces the ones that it has with the same type.
 
 	Args:
 		response: The HttpResponse.
 		type: An HTTP_HEADER_* value.
-		actual_header: The value, as bytes; it ends in its first NUL.
+		value: The value, as bytes, without a CR, a LF or a NUL.
 
 	Returns:
-		0 on success, 1 on error: a value with a line break or that does not fit, see
-		http_cerver_set_max_response_headers_size ().
+		0 on success, 1 on error.
 	"""
 )
 
 http_response_header_add = lib_function (
 	"http_response_header_add", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
-	"""Adds a header to a response and keeps the ones with the same type (since cerver 2.0b-84).
+	"""Adds a header to a response after the ones that it has, so a header can be repeated, like Set-Cookie.
 
-	A response with two cookies has two HTTP_HEADER_SET_COOKIE.
+	The headers are sent in the order they were added.
 
 	Args:
 		response: The HttpResponse.
 		type: An HTTP_HEADER_* value.
-		value: The value, as bytes; it ends in its first NUL.
+		value: The value, as bytes, without a CR, a LF or a NUL.
 
 	Returns:
-		0 on success, 1 on error, like http_response_add_header ().
+		0 on success, 1 on error.
+	"""
+)
+
+http_response_header_remove = lib_function (
+	"http_response_header_remove", [c_void_p, HttpHeaderType], c_uint,
+	"""Removes the headers of a response with the type.
+
+	Args:
+		response: The HttpResponse.
+		type: An HTTP_HEADER_* value.
+
+	Returns:
+		The number of headers that were removed.
+	"""
+)
+
+http_response_header_count = lib_function (
+	"http_response_header_count", [c_void_p, HttpHeaderType], c_uint,
+	"""Returns the number of headers of a response with the type.
+
+	Args:
+		response: The HttpResponse.
+		type: An HTTP_HEADER_* value.
+	"""
+)
+
+http_response_header_get = lib_function (
+	"http_response_header_get", [c_void_p, HttpHeaderType, c_uint, POINTER (c_size_t)], c_void_p,
+	"""Gets the value of a header of a response, that does not end with a NUL.
+
+	http_response_header_value () returns it as bytes.
+
+	Args:
+		response: The HttpResponse.
+		type: An HTTP_HEADER_* value.
+		position: The position between the headers with the type, 0 is the first one that was added.
+		value_length: Where the length of the value is written.
+
+	Returns:
+		The address of the value, None if the response does not have the header.
+	"""
+)
+
+def http_response_header_value (response: int, header_type: int, position: int = 0) -> bytes | None:
+	"""Returns the value of a header of a response.
+
+	Args:
+		response: The HttpResponse.
+		header_type: An HTTP_HEADER_* value.
+		position: The position between the headers with the type, 0 is the first one that was added.
+
+	Returns:
+		The value, None if the response does not have the header.
+	"""
+	length = c_size_t (0)
+	value = http_response_header_get (response, header_type, position, byref (length))
+
+	return string_at (value, length.value) if (value) else None
+
+http_response_header_set_with_name = lib_function (
+	"http_response_header_set_with_name", [c_void_p, c_char_p, c_char_p], c_uint8,
+	"""Sets a header of a response by its name, it replaces the ones that it has with the same name.
+
+	The name can be the one of any header, it is compared without case.
+
+	Args:
+		response: The HttpResponse.
+		name: The name, as bytes, like b"X-Trace".
+		value: The value, as bytes, without a CR, a LF or a NUL.
+
+	Returns:
+		0 on success, 1 on error: a name or a value that is not valid, or one of the headers that only cerver sets
+		(Connection, Content-Length and Transfer-Encoding).
 	"""
 )
 
 http_response_header_add_with_name = lib_function (
 	"http_response_header_add_with_name", [c_void_p, c_char_p, c_char_p], c_uint8,
-	"""Adds a header to a response by its name, also one that cerver does not know, after the ones that it has (since 2.0.2).
+	"""Adds a header to a response by its name, after the ones that it has.
 
 	Args:
 		response: The HttpResponse.
@@ -145,8 +221,78 @@ http_response_header_add_with_name = lib_function (
 		value: The value, as bytes, without a CR, a LF or a NUL.
 
 	Returns:
-		0 on success, 1 on error: a name that is not valid, or one that cerver sets (Connection, Content-Length and
-		Transfer-Encoding).
+		0 on success, 1 on error: a name or a value that is not valid, or one of the headers that only cerver sets
+		(Connection, Content-Length and Transfer-Encoding).
+	"""
+)
+
+http_response_header_remove_with_name = lib_function (
+	"http_response_header_remove_with_name", [c_void_p, c_char_p], c_uint,
+	"""Removes the headers of a response with the name.
+
+	Args:
+		response: The HttpResponse.
+		name: The name, as bytes.
+
+	Returns:
+		The number of headers that were removed.
+	"""
+)
+
+http_response_header_count_with_name = lib_function (
+	"http_response_header_count_with_name", [c_void_p, c_char_p], c_uint,
+	"""Returns the number of headers of a response with the name.
+
+	Args:
+		response: The HttpResponse.
+		name: The name, as bytes.
+	"""
+)
+
+http_response_header_get_with_name = lib_function (
+	"http_response_header_get_with_name", [c_void_p, c_char_p, c_uint, POINTER (c_size_t)], c_void_p,
+	"""Gets the value of a header of a response by its name, that does not end with a NUL.
+
+	http_response_header_value_with_name () returns it as bytes.
+
+	Args:
+		response: The HttpResponse.
+		name: The name, as bytes.
+		position: The position between the headers with the name, 0 is the first one that was added.
+		value_length: Where the length of the value is written.
+
+	Returns:
+		The address of the value, None if the response does not have the header.
+	"""
+)
+
+def http_response_header_value_with_name (response: int, name: str | bytes, position: int = 0) -> bytes | None:
+	"""Returns the value of a header of a response by its name.
+
+	Args:
+		response: The HttpResponse.
+		name: The name of the header.
+		position: The position between the headers with the name, 0 is the first one that was added.
+
+	Returns:
+		The value, None if the response does not have the header.
+	"""
+	length = c_size_t (0)
+	value = http_response_header_get_with_name (response, lib_c_string (name), position, byref (length))
+
+	return string_at (value, length.value) if (value) else None
+
+http_response_add_header = lib_function (
+	"http_response_add_header", [c_void_p, HttpHeaderType, c_char_p], c_uint8,
+	"""Sets a header of a response, like http_response_header_set ().
+
+	Args:
+		response: The HttpResponse.
+		type: An HTTP_HEADER_* value.
+		actual_header: The value, as bytes.
+
+	Returns:
+		0 on success, 1 on error.
 	"""
 )
 
@@ -208,7 +354,7 @@ def http_response_fields_add (response: int, fields: list) -> None:
 		fields: The headers.
 
 	Raises:
-		ValueError: If they do not fit in the response, see http_cerver_set_max_response_headers_size ().
+		ValueError: If they do not fit in the response: 256 headers and 16 KiB, and 128 bytes for a name.
 	"""
 	for field, value in fields:
 		if (http_response_header_add_with_name (response, field, value)):
@@ -333,7 +479,7 @@ http_response_add_cors_header_from_origin = lib_function (
 http_response_add_whitelist_cors_header_from_cerver = lib_function (
 	"http_response_add_whitelist_cors_header_from_cerver", [c_void_p, c_void_p, c_char_p], c_uint8,
 	"""Adds an Access-Control-Allow-Origin header only if the domain is in the whitelist of an
-	HTTP cerver, cerver 2.0b-82. The HTTP cerver must stay alive while it is called.
+	HTTP cerver, cerver 2.1b-29. The HTTP cerver must stay alive while it is called.
 
 	Args:
 		response: The HttpResponse.
@@ -349,7 +495,7 @@ http_response_add_whitelist_cors_header = lib_function (
 	"http_response_add_whitelist_cors_header", [c_void_p, c_char_p], c_uint8,
 	"""Adds an Access-Control-Allow-Origin header only if the domain is in the whitelist.
 
-	Deprecated since cerver 2.0b-82: it takes the whitelist of the first HTTP cerver that is alive,
+	Deprecated since cerver 2.1b-29: it takes the whitelist of the first HTTP cerver that is alive,
 	use http_response_add_whitelist_cors_header_from_cerver () or ..._from_request ().
 
 	Args:
@@ -365,7 +511,7 @@ http_response_add_whitelist_cors_header_from_origin = lib_function (
 	"http_response_add_whitelist_cors_header_from_origin", [c_void_p, c_void_p], c_uint8,
 	"""Works like http_response_add_whitelist_cors_header () with an HttpOrigin.
 
-	Deprecated since cerver 2.0b-82, like http_response_add_whitelist_cors_header ().
+	Deprecated since cerver 2.1b-29, like http_response_add_whitelist_cors_header ().
 
 	Args:
 		response: The HttpResponse.
@@ -411,6 +557,23 @@ http_response_add_cors_allow_methods_header = lib_function (
 
 	Returns:
 		0 on success, 1 on error.
+	"""
+)
+
+http_response_set_priority = lib_function (
+	"http_response_set_priority", [c_void_p, c_uint8, c_bool], c_uint8,
+	"""Sets the priority of a response with its priority header (RFC 9218, cerver 2.1b-33).
+
+	In a connection of HTTP/2 it is used instead of the one of its endpoint and the one that the client asked for. A
+	proxy in front of the cerver can also use it. A response with http_response_set_header () does not send it.
+
+	Args:
+		response: The HttpResponse.
+		urgency: The urgency, from 0, the most urgent one, to 7.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
+
+	Returns:
+		0 on success, 1 for a NULL response or an urgency out of its range.
 	"""
 )
 
@@ -473,7 +636,7 @@ http_response_compile = lib_function (
 		response: The HttpResponse.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 on error: a response whose header could not be allocated is not compiled with only its body.
 	"""
 )
 

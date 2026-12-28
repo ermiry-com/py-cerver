@@ -1,4 +1,4 @@
-"""The limiters: how many requests a client can do, and how many can be handled at the same time (since cerver 2.0.2)."""
+"""The limiters: how many requests a client can do, and how many can be handled at the same time (since cerver 2.1b-40)."""
 
 import hashlib
 
@@ -34,8 +34,10 @@ http_cerver_limiter_create = lib_function (
 
 	It is set in the cerver, in a group, in an endpoint or in a route before the cerver starts; the ones that share a
 	limiter also share its counters. A client over the rate is answered with 429 before it is authenticated, and a
-	request without a place with 503 before its body is received, both with a Retry-After. The admin routes and the
-	OPTIONS requests have no limits, and each process has its own counters.
+	request without a place with 503 before its body is received, both with a Retry-After; a route that authenticates
+	with the body takes its place after it. The admin, the health and the ready routes of cerver and the OPTIONS
+	requests have no limits, and each process has its own counters. Each stream of HTTP/2 is a request, and a rejected
+	one does not end its connection; a WebSocket only has a place during its upgrade.
 
 	Args:
 		http_cerver: The HttpCerver.
@@ -65,7 +67,11 @@ http_limiter_set_max_concurrent = lib_function (
 	"http_limiter_set_max_concurrent", [c_void_p, c_uint], None,
 	"""Sets how many requests of all the clients can be handled at the same time.
 
-	The place of a request is taken before its body, so slow uploads keep their places.
+	The place of a request of HTTP/1.1 is taken before its body, so slow uploads keep their places. The one of a request
+	of HTTP/2 is taken when its body is complete, or with its headers when they are authenticated or when its handler
+	reads the body by pieces.
+	It is free after its response was sent, so the next request of a client that just got its response can still find the
+	limiter full.
 
 	Args:
 		limiter: The HttpLimiter.

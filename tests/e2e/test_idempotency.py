@@ -5,6 +5,7 @@ that is too big to be kept.
 The Redis is of these tests, started here in its own port; without its binary they fail, they are not skipped.
 """
 
+import asyncio
 import functools
 import hashlib
 import http.client
@@ -21,6 +22,7 @@ from pathlib import Path
 
 import redis
 
+from cerver import cerver_set_handler_type
 from cerver.callbacks import callback_wrap
 from cerver.http import HTTP_CONTENT_TYPE_TXT
 from cerver.http import HTTP_IDEMPOTENCY_KEY_REQUIRED
@@ -62,10 +64,11 @@ from cerver.http import http_cerver_set_uploads_path
 from cerver.http import http_group
 from cerver.http import http_group_set_auth
 from cerver.http import http_group_set_authentication_handler
-from cerver.http import http_limiter_set_key
 from cerver.http import http_limiter_key
+from cerver.http import http_limiter_set_key
 from cerver.http import http_limiter_set_rate
 from cerver.http import http_query
+from cerver.http import http_request_body_stream
 from cerver.http import http_request_get_custom_header_string
 from cerver.http import http_response_json_send
 from cerver.http import http_response_stream_send
@@ -78,6 +81,7 @@ from conftest import output
 from conftest import start
 from conftest import stop
 from conftest import wait_listening
+from handler import handler_type
 
 pytestmark = [pytest.mark.e2e]
 
@@ -100,9 +104,16 @@ SMALL_BODY = 64
 RATE_HEADER = "X-Rate"
 RATE_MILLISECONDS = 3600 * 1000
 
+# how long the end of a request that already has its response is waited for
+FREE_SECONDS = 4
+POLL_SECONDS = 0.01
+
 SIGNATURES = SignatureKeys ({"2026-12": b"s" * 32})
 
 SHORT_RESERVE_SECONDS = 0.3
+
+# the largest body of the handler that reads it by pieces
+PIECES_MAX_SIZE = 1 << 10
 SLOW_SECONDS = 0.4
 
 BIG_SIZE = HTTP_IDEMPOTENCY_MAX_SIZE + 1
@@ -192,16 +203,8 @@ def ran (name: str) -> int:
 		runs.append (name)
 		return len (runs)
 
-def post_ended (client, path: str, sent: dict):
-	"""Repeats a request whose handler sent its own response: its client has it before the handler ends, and until then it is a 409."""
-	deadline = time.monotonic () + REDIS_READY_SECONDS
-
-	response = client.post (path, json={}, headers=sent)
-	while ((response.status == HTTP_STATUS_CONFLICT) and (time.monotonic () < deadline)):
-		time.sleep (0.05)
-		response = client.post (path, json={}, headers=sent)
-
-	return response
+async def answered_later () -> dict:
+	return {"answered": True}
 
 def create (http_cerver, prefix: str, store, **options) -> None:
 	"""Adds the routes of the tests with the protection of a store."""
@@ -375,6 +378,38 @@ def create (http_cerver, prefix: str, store, **options) -> None:
 	def upload (http_receive, request):
 		return {"run": ran ("upload")}
 
+	@api.post ("/pieces/parts", modifier=HTTP_ROUTE_MODIFIER_MULTI_PART, body_streaming=True)
+	@once
+	def pieces_parts (http_receive, request):
+		return {"run": ran ("parts"), "length": sum (len (piece) for piece in http_request_body_stream (request))}
+
+	@api.post ("/adapter")
+	@once
+	@functools.wraps (answered_later)
+	def adapter (http_receive, request):
+		ran ("adapter")
+
+		return asyncio.run (answered_later ())
+
+	@api.post ("/coroutine/result")
+	@HttpJson (once=once.once, encode=str)
+	def coroutine_result (http_receive, request):
+		ran ("coroutine")
+
+		return HttpResult (answered_later ())
+
+	@api.post ("/coroutine")
+	@HttpJson (once=once.once, encode=str)
+	def coroutine (http_receive, request):
+		ran ("coroutine")
+
+		return answered_later ()
+
+	@api.post ("/pieces", body_streaming=True, max_body_size=PIECES_MAX_SIZE)
+	@once
+	def pieces (http_receive, request):
+		return {"run": ran ("pieces"), "length": sum (len (piece) for piece in http_request_body_stream (request))}
+
 @pytest.fixture (scope="module")
 def redis_server (tmp_path_factory):
 	binary = shutil.which ("redis-server")
@@ -417,6 +452,8 @@ def client (redis_server, tmp_path_factory):
 
 	def create_service (port: int) -> int:
 		service = http_cerver_configuration ("idempotency", port=port, n_threads=8)
+		cerver_set_handler_type (service, handler_type ())
+
 		http_cerver = http_cerver_get (service)
 		http_cerver_set_uploads_path (http_cerver, str (uploads).encode ("utf-8"))
 
@@ -459,6 +496,29 @@ def same (first, second) -> bool:
 		(first.status == second.status) and (first.body == second.body) and
 		all (first.headers.get_all (name) == second.headers.get_all (name) for name in names)
 	)
+
+def post_ended (client, path: str, **request):
+	"""Sends a request whose key was used by one that sent its own response, just before what happened to its key is kept."""
+	deadline = time.monotonic () + FREE_SECONDS
+
+	response = client.post (path, **request)
+	while ((response.status == HTTP_STATUS_CONFLICT) and (time.monotonic () < deadline)):
+		time.sleep (POLL_SECONDS)
+		response = client.post (path, **request)
+
+	return response
+
+def chunked (port: int, path: str, body: bytes, sent: dict) -> int:
+	"""Returns the status of a POST whose body goes in one chunk, without its length."""
+	connection = http.client.HTTPConnection (ADDRESS, port, timeout=REDIS_READY_SECONDS)
+
+	try:
+		connection.request ("POST", path, body=iter ([body]), headers=sent)
+
+		return connection.getresponse ().status
+
+	finally:
+		connection.close ()
 
 STORES = ["memory", "redis"]
 
@@ -593,7 +653,7 @@ class TestOnce:
 		sent = headers ()
 
 		first = client.post (f"/{prefix}/stream", json={}, headers=sent)
-		second = post_ended (client, f"/{prefix}/stream", sent)
+		second = post_ended (client, f"/{prefix}/stream", json={}, headers=sent)
 
 		assert (first.status, first.body) == (HTTP_STATUS_OK, b"onetwo")
 		assert (second.status, second.body) == (HTTP_STATUS_ALREADY_REPORTED, b"")
@@ -603,7 +663,7 @@ class TestOnce:
 		sent = headers ()
 
 		first = client.post (f"/{prefix}/stream-error", json={}, headers=sent)
-		second = post_ended (client, f"/{prefix}/stream-error", sent)
+		second = post_ended (client, f"/{prefix}/stream-error", json={}, headers=sent)
 
 		assert (first.status, first.body) == (HTTP_STATUS_OK, b"onetwo")
 		assert (second.status, second.body) == (HTTP_STATUS_ALREADY_REPORTED, b"")
@@ -661,7 +721,7 @@ class TestOnce:
 
 		# of a response that was sent by itself only that it ended is kept
 		again = HTTP_STATUS_ALREADY_REPORTED if (route == "signed") else status
-		assert post_ended (client, f"/{prefix}/batch/{route}", sent).status == again
+		assert post_ended (client, f"/{prefix}/batch/{route}", json={}, headers=sent).status == again
 		assert runs == ["batch"]
 
 	@pytest.mark.parametrize ("route", ["versions", "fallback"])
@@ -685,7 +745,7 @@ class TestOnce:
 		# the client signs it again, with the same key: it is the first one that runs
 		sent.update (signed_request_headers (SIGNATURES, "POST", path, body=b"{}"))
 
-		first = client.post (path, body=b"{}", headers=sent)
+		first = post_ended (client, path, body=b"{}", headers=sent)
 		second = client.post (path, body=b"{}", headers=sent)
 
 		assert (first.status, first.json ()) == (HTTP_STATUS_OK, {"run": 1})
@@ -735,6 +795,51 @@ class TestOnce:
 
 		assert runs == ["upload"]
 
+	def test_a_body_by_pieces_is_told_by_its_length (self, client, prefix):
+		sent = headers ()
+		path = f"/{prefix}/pieces"
+
+		first = client.post (path, body=b"one", headers=sent)
+		again = client.post (path, body=b"one", headers=sent)
+
+		assert (first.status, first.json ()) == (HTTP_STATUS_OK, {"run": 1, "length": 3})
+		assert same (first, again)
+		assert client.post (path, body=b"other", headers=sent).status == HTTP_STATUS_UNPROCESSABLE_ENTITY
+		assert runs == ["pieces"]
+
+	def test_the_parts_that_are_read_by_pieces_are_told_by_their_length (self, client, prefix):
+		runs.clear ()
+		sent = {**headers (), "Content-Type": "multipart/form-data; boundary=limit"}
+
+		statuses = []
+		for value in ("one", "one", "another"):
+			body = f'--limit\r\nContent-Disposition: form-data; name="a"\r\n\r\n{value}\r\n--limit--\r\n'
+			statuses.append (client.post (f"/{prefix}/pieces/parts", body=body, headers=sent).status)
+
+		assert statuses == [HTTP_STATUS_OK, HTTP_STATUS_OK, HTTP_STATUS_UNPROCESSABLE_ENTITY]
+		assert runs == ["parts"]
+
+	@pytest.mark.parametrize ("path", ["coroutine", "coroutine/result"])
+	def test_what_has_to_be_awaited_is_not_kept (self, client, prefix, path):
+		runs.clear ()
+		sent = headers ()
+
+		statuses = [client.post (f"/{prefix}/{path}", json={}, headers=sent).status for _ in range (2)]
+
+		assert statuses == [HTTP_STATUS_INTERNAL_SERVER_ERROR] * 2
+		assert runs == ["coroutine"] * 2
+
+	def test_a_body_by_pieces_that_cerver_answers_leaves_its_key_free (self, client, prefix):
+		sent = headers ()
+		path = f"/{prefix}/pieces"
+		size = PIECES_MAX_SIZE + 1
+
+		# by chunks, its size is only known while it is read
+		for _ in range (2):
+			assert chunked (client.port, path, b"x" * size, sent) == HTTP_STATUS_PAYLOAD_TOO_LARGE
+
+		assert runs == ["pieces", "pieces"]
+
 class TestTimes:
 	def test_a_reservation_that_ends_while_its_handler_runs_does_not_break_the_response (self, client):
 		sent = headers ()
@@ -775,6 +880,26 @@ class TestTimes:
 		found = [key for key in redis_server.scan_iter (match="cerver:once:*", count=1000)]
 		assert found
 		assert all (0 < redis_server.pttl (key) <= 86400 * 1000 for key in found)
+
+class TestAsync:
+	def test_an_async_handler_is_rejected_when_it_is_decorated (self):
+		once = HttpJson (once=HttpIdempotency (HttpIdempotencyMemoryStore (), scope=scope))
+
+		async def item_create (http_receive, request):
+			return None
+
+		for function in (item_create, functools.partial (item_create)):
+			with pytest.raises (TypeError):
+				once (function)
+
+	def test_a_handler_that_waits_for_its_coroutine_is_not_async (self, client):
+		runs.clear ()
+		sent = headers ()
+
+		responses = [client.post ("/memory/adapter", json={}, headers=sent) for _ in range (2)]
+
+		assert [response.json () for response in responses] == [{"answered": True}] * 2
+		assert runs == ["adapter"]
 
 class TestOptional:
 	def test_without_a_key_it_runs_without_protection (self, client):

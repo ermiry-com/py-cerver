@@ -40,8 +40,8 @@ game_type_create = lib_function (
 		name: Its name, as bytes, required.
 		data: Its data.
 		delete_data: A kept Action that deletes the data, an empty Action () uses free (): only for memory of malloc ().
-		start: A kept GameTypeWork that starts a game, or None.
-		end: A kept GameTypeWork that ends a game, or None.
+		start: A kept GameTypeWork that starts a game, or an empty GameTypeWork ().
+		end: A kept GameTypeWork that ends a game, or an empty GameTypeWork ().
 
 	Returns:
 		The GameType, None on error.
@@ -64,7 +64,7 @@ game_type_add_lobby_config = lib_function (
 	Args:
 		game_type: The GameType.
 		use_default_handler: True to handle the packets of the lobbies with the default handler.
-		custom_handler: A kept Action used when use_default_handler is False, or None.
+		custom_handler: A kept Action used when use_default_handler is False, an empty Action () keeps the default one.
 		max_players: The players of a lobby, 0 takes LOBBY_DEFAULT_MAX_PLAYERS.
 
 	Returns:
@@ -76,6 +76,8 @@ game_type_set_on_lobby_join = lib_function (
 	"game_type_set_on_lobby_join", [c_void_p, Action], None,
 	"""Sets the action that runs when a player joins a lobby, it gets a LobbyPlayer.
 
+	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
+
 	Args:
 		game_type: The GameType.
 		on_lobby_join: A kept Action.
@@ -86,6 +88,10 @@ game_type_set_on_lobby_leave = lib_function (
 	"game_type_set_on_lobby_leave", [c_void_p, Action], None,
 	"""Sets the action that runs when a player leaves a lobby, it gets a LobbyPlayer.
 
+	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
+	The player is still in its lobby, so its client can not join another one here: the action of
+	CERVER_EVENT_LOBBY_LEAVE can do it, except when the client is ending.
+
 	Args:
 		game_type: The GameType.
 		on_lobby_leave: A kept Action.
@@ -95,6 +101,8 @@ game_type_set_on_lobby_leave = lib_function (
 game_type_set_init = lib_function (
 	"game_type_set_init", [c_void_p, Action], None,
 	"""Sets the action that runs when the owner of a lobby requests GAME_INIT, it gets a LobbyPlayer.
+
+	It runs with the lock of the game cerver. After a lobby_teardown () in it the player and the game data are not valid.
 
 	Args:
 		game_type: The GameType.

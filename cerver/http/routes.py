@@ -2,12 +2,13 @@
 
 from ctypes import CFUNCTYPE, POINTER
 from ctypes import c_void_p, c_int, c_uint, c_char_p, c_bool, c_double, c_size_t
-from typing import TypeAlias
+from typing import Any, TypeAlias
 
 from ..callbacks import callback_authentication, callback_failures, callback_own_type, callback_pointer
 from ..lib import lib_function
 
-from .requests.methods import RequestMethod
+from .remote import HTTP_AUTHENTICATION_PENDING
+from .requests.methods import HttpRequestMethod
 
 __all__ = [
 	"HTTP_ROUTE_STATS_DURATION_BUCKETS", "HTTP_ROUTE_METHODS_STRING_SIZE",
@@ -15,6 +16,7 @@ __all__ = [
 	"HTTP_ROUTE_MODIFIER_NONE", "HTTP_ROUTE_MODIFIER_MULTI_PART", "HTTP_ROUTE_MODIFIER_WEB_SOCKET",
 	"HttpRouteAuthType",
 	"HTTP_ROUTE_AUTH_TYPE_NONE", "HTTP_ROUTE_AUTH_TYPE_BEARER", "HTTP_ROUTE_AUTH_TYPE_CUSTOM",
+	"HTTP_ROUTE_AUTH_TYPE_CERTIFICATE",
 	"HttpHandler", "HttpAuthenticationHandler",
 	"HttpDecodeData", "HttpDeleteDecoded", "RouteDeleteCustom",
 	"http_route_modifier_to_string", "http_route_modifier_description",
@@ -24,6 +26,7 @@ __all__ = [
 	"http_route_child_add", "http_route_set_modifier", "http_route_set_auth",
 	"http_route_set_decode_data", "http_route_set_decode_data_into_json",
 	"http_route_set_authentication_handler", "http_route_set_authentication_with_body",
+	"http_route_set_pool",
 	"http_route_get_custom_data", "http_route_set_custom_data", "http_route_set_delete_custom_data",
 	"http_route_set_limiter",
 	"http_route_print", "http_route_methods_string",
@@ -33,7 +36,8 @@ __all__ = [
 # the buckets of the histogram of the durations of a route, in seconds
 HTTP_ROUTE_STATS_DURATION_BUCKETS = 11
 
-HTTP_ROUTE_METHODS_STRING_SIZE = 128
+# fits every method of REQUEST_METHOD_MAP with its separator
+HTTP_ROUTE_METHODS_STRING_SIZE = 512
 
 HttpRouteModifier: TypeAlias = c_int # type: ignore
 
@@ -46,6 +50,8 @@ HttpRouteAuthType: TypeAlias = c_int # type: ignore
 HTTP_ROUTE_AUTH_TYPE_NONE = 0
 HTTP_ROUTE_AUTH_TYPE_BEARER = 1
 HTTP_ROUTE_AUTH_TYPE_CUSTOM = 2
+# the client presents a certificate of TLS that verifies (mTLS), since cerver 2.1b-22
+HTTP_ROUTE_AUTH_TYPE_CERTIFICATE = 3
 
 # void (*) (const HttpReceive *, const HttpRequest *), the handler of a route
 HttpHandler: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore
@@ -54,7 +60,11 @@ HttpHandler: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore
 # callback_wrap () creates one that rejects the request when its function fails or returns False
 HttpAuthenticationHandler: TypeAlias = CFUNCTYPE (c_uint, c_void_p, c_void_p) # type: ignore
 
-callback_failures[HttpAuthenticationHandler] = (1, callback_authentication)
+def http_authentication_status (result: Any) -> int:
+	"""Returns the result of an authentication for C, one that waits for another service is not decided yet."""
+	return HTTP_AUTHENTICATION_PENDING if (result == HTTP_AUTHENTICATION_PENDING) else callback_authentication (result)
+
+callback_failures[HttpAuthenticationHandler] = (1, http_authentication_status)
 
 # void *(*) (void *), creates the decoded data of a JWT from its values. With callback_wrap (), a function that fails gives
 # None: the token is good and its request goes on without data, so its handler checks it
@@ -142,8 +152,10 @@ http_route_delete = lib_function (
 )
 
 http_route_create = lib_function (
-	"http_route_create", [RequestMethod, c_char_p, c_void_p], c_void_p,
+	"http_route_create", [HttpRequestMethod, c_char_p, c_void_p], c_void_p,
 	"""Creates a route of the first routes API.
+
+	Deprecated since cerver 2.1b-29: the routes go in groups (HttpGroup, http_group_route_add ()).
 
 	Args:
 		method: A REQUEST_METHOD_* value.
@@ -156,7 +168,7 @@ http_route_create = lib_function (
 )
 
 http_route_set_handler = lib_function (
-	"http_route_set_handler", [c_void_p, RequestMethod, c_void_p], None,
+	"http_route_set_handler", [c_void_p, HttpRequestMethod, c_void_p], None,
 	"""Sets the handler of another method of a route.
 
 	Args:
@@ -178,11 +190,14 @@ http_route_child_add = lib_function (
 
 http_route_set_modifier = lib_function (
 	"http_route_set_modifier", [c_void_p, HttpRouteModifier], None,
-	"""Sets the modifier of a route.
+	"""Sets the modifier of a route, its children do not take it.
+
+	A multi-part request to a route without HTTP_ROUTE_MODIFIER_MULTI_PART is answered with 415, also
+	a form that only has values, and its handler does not run (cerver 2.1b-37).
 
 	Args:
 		route: The HttpRoute.
-		modifier: HTTP_ROUTE_MODIFIER_MULTI_PART to receive uploads.
+		modifier: HTTP_ROUTE_MODIFIER_MULTI_PART to receive uploads and multi-part forms.
 	"""
 )
 
@@ -199,6 +214,8 @@ http_route_set_auth = lib_function (
 http_route_set_decode_data = lib_function (
 	"http_route_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how a bearer route creates the decoded data of the JWT.
+
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
 
 	Args:
 		route: The HttpRoute.
@@ -236,6 +253,19 @@ http_route_set_authentication_with_body = lib_function (
 	"""
 )
 
+http_route_set_pool = lib_function (
+	"http_route_set_pool", [c_void_p, c_char_p], None,
+	"""Sets the pool of threads that handles the requests of a route (http_cerver_pool_create ()), with
+	CERVER_HANDLER_TYPE_EVENTS; its children do not inherit it.
+
+	A name that no pool of the cerver has is an error of the routes and the cerver does not start.
+
+	Args:
+		route: The HttpRoute.
+		name: The name of the pool as bytes; None or b"default" for the thpool of the cerver.
+	"""
+)
+
 http_route_get_custom_data = lib_function (
 	"http_route_get_custom_data", [c_void_p], c_void_p,
 	"""Returns the custom data of a route.
@@ -270,7 +300,7 @@ http_route_set_delete_custom_data = lib_function (
 
 http_route_set_limiter = lib_function (
 	"http_route_set_limiter", [c_void_p, c_void_p], None,
-	"""Sets the limiter of a route (since cerver 2.0.2), it is checked after the one of the cerver.
+	"""Sets the limiter of a route (since cerver 2.1b-40), it is checked after the one of the cerver.
 
 	Args:
 		route: The HttpRoute.

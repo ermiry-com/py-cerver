@@ -239,7 +239,7 @@ http_multi_part_get_total_wrote = lib_function (
 
 http_multi_part_get_saved_size = lib_function (
 	"http_multi_part_get_saved_size", [c_void_p], c_uint64,
-	"""Returns the bytes of a file part that were written to its file, of any size (since cerver 2.0.1).
+	"""Returns the bytes of a file part that were written to its file, of any size (since cerver 2.1b-39).
 
 	Args:
 		multi_part: The MultiPart.

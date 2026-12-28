@@ -18,12 +18,15 @@ from cerver import CERVER_LISTENER_MAIN
 from cerver.http import HttpAfterMiddleware
 from cerver.http import HttpBeforeMiddleware
 from cerver.http import HttpHandler
+from cerver.http import HTTP2_PRIORITY_DEFAULT_URGENCY
+from cerver.http import HTTP2_PRIORITY_URGENCIES
 from cerver.http import REQUEST_METHOD_GET
 from cerver.http import decorators
 from cerver.http.decorators import HttpGroup
 from cerver.http.decorators import http_after_middleware
 from cerver.http.decorators import http_before_middleware
 from cerver.http.decorators import http_callbacks
+from cerver.http.decorators import http_endpoint_configure
 from cerver.http.decorators import http_group
 from cerver.http.decorators import http_group_root_check
 from cerver.http.decorators import http_handler
@@ -131,3 +134,38 @@ class TestGroupListener:
 		HttpGroup.create (None, "api").subgroup ("items")
 
 		assert calls == [("create", None, b"api"), ("subgroup", 1, b"items")]
+
+class TestEndpointPriority:
+
+	@pytest.fixture
+	def priorities (self):
+		"""The priorities that an endpoint got."""
+		with patch.object (decorators, "http_endpoint_set_priority") as setter:
+			yield setter
+
+	# the urgency 0 is the most urgent one, it is not the same as no urgency
+	@pytest.mark.parametrize ("settings, expected", [
+		({"urgency": 0}, (0, False)),
+		({"urgency": HTTP2_PRIORITY_URGENCIES - 1, "incremental": True}, (HTTP2_PRIORITY_URGENCIES - 1, True)),
+		({"incremental": True}, (HTTP2_PRIORITY_DEFAULT_URGENCY, True)),
+		({"incremental": False}, (HTTP2_PRIORITY_DEFAULT_URGENCY, False))
+	])
+	def test_priority_is_set (self, priorities, settings, expected):
+		http_endpoint_configure (1, **settings)
+
+		priorities.assert_called_once_with (1, *expected)
+
+	def test_endpoint_without_a_priority_inherits_it (self, priorities):
+		http_endpoint_configure (1)
+
+		priorities.assert_not_called ()
+
+	# cerver ignores them, and 256 would be 0 in its argument of one byte
+	@pytest.mark.parametrize ("urgency", [-1, HTTP2_PRIORITY_URGENCIES, 256])
+	def test_urgency_out_of_its_range_raises (self, priorities, urgency):
+		with patch.object (decorators, "http_endpoint_set_etag") as etag_set:
+			with pytest.raises (ValueError):
+				http_endpoint_configure (1, urgency=urgency, etag=True)
+
+		etag_set.assert_not_called ()
+		priorities.assert_not_called ()

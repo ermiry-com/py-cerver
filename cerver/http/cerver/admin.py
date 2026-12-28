@@ -29,11 +29,9 @@ HTTP_CERVER_DEFAULT_ENABLE_ADMIN_CORS = False
 
 http_cerver_enable_admin_routes = lib_function (
 	"http_cerver_enable_admin_routes", [c_void_p, c_bool], None,
-	"""Enables the admin routes (/cerver/info, /cerver/stats, /cerver/metrics...).
+	"""Enables the admin routes (cerver/info, cerver/stats, cerver/metrics...).
 
-	They are under the main route, by default the one of the first routes that were added or, with only groups, under
-	the first top level one, like /api/cerver/metrics. The route of http_openapi () is
-	of the first API, so it can be the main one.
+	They are below the first route of the cerver, or below its first group: with the group "api", /api/cerver/metrics.
 
 	Args:
 		http_cerver: The HttpCerver.
@@ -84,6 +82,8 @@ http_cerver_enable_admin_routes_authentication = lib_function (
 http_cerver_admin_routes_auth_set_decode_data = lib_function (
 	"http_cerver_admin_routes_auth_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how the bearer admin routes create the decoded data of the JWT.
+
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
 
 	Args:
 		http_cerver: The HttpCerver.

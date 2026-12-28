@@ -102,9 +102,11 @@ test "$(docker inspect --format '{{.State.ExitCode}}' notes-api-1-1)" = "0"
 
 To update the service, one copy at a time: create it again with the new image, wait until it is
 healthy, and tell nginx to look for it again, because a new container can have another address and
-nginx learned the ones of its copies when it started. Then the other copy, the same way. A request
-that the stopped copy did not get goes to the other one; nginx does not repeat a `POST` that it
-already sent.
+nginx learned the ones of its copies when it started. Then the other copy, the same way.
+
+A request that nginx could not send to the stopped copy goes to the other one. **A `POST` can still get
+a 502 in that moment:** nginx keeps connections open with each copy, and it does not repeat a `POST`
+that it wrote in one that was closing. Its client sends it again, with the key of the next section.
 
 <!-- guide: script deploy -->
 ```bash

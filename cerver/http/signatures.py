@@ -29,7 +29,7 @@ from ..types.string import string_bytes
 
 from .requests.body import http_request_get_body
 from .requests.getters import http_request_get_method
-from .requests.methods import http_request_method_str
+from .requests.methods import http_request_method_to_string
 from .requests.query import http_request_get_query
 from .requests.values import http_request_content_type_is_multi_part, http_request_get_custom_header_string
 from .requests.values import http_request_get_url_string
@@ -397,7 +397,7 @@ def signed_request_verify (
 
 def http_signed_method (request: int) -> str:
 	"""Returns the name of the method of a request."""
-	return lib_text (http_request_method_str (http_request_get_method (request))) or ""
+	return lib_text (http_request_method_to_string (http_request_get_method (request))) or ""
 
 def http_signed_query (request: int) -> str | None:
 	"""Returns the raw query of a request, empty when it has none and None when it is not text: it is never taken as

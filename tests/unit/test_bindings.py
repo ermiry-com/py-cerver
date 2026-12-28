@@ -29,7 +29,7 @@ PROTOTYPE = re.compile (r"CERVER_(EXPORT|PUBLIC|PRIVATE)\s+([^;{}]+?)\s*\b(\w+)\
 # the printf attribute after the arguments of the functions with a format, it is not part of the prototype
 PRINTF_FORMAT = re.compile (r"CERVER_PRINTF_FORMAT\s*\([^)]*\)")
 
-# a deprecated function is wrapped in DEPRECATED (...) since cerver 1.9b-2 / 2.0b-75, the wrapper is not part of it
+# a deprecated function is wrapped in DEPRECATED (...) since cerver 2.1b-18, the wrapper is not part of it
 DEPRECATED_PROTOTYPE = re.compile (r"DEPRECATED\s*\(\s*(CERVER_(?:EXPORT|PUBLIC|PRIVATE)[^;]*?\))\s*\)\s*;", re.DOTALL)
 
 TYPEDEF_ENUM = re.compile (r"typedef\s+enum\s*\w*\s*\{[^}]*\}\s*(\w+)\s*;", re.DOTALL)
@@ -40,8 +40,7 @@ TYPEDEF_INTEGER = re.compile (r"typedef\s+(u?int\d+_t|unsigned\s+char|u32|u64)\s
 INCLUDED_HEADERS = (
 	"auth/auth.h", "auth/hold.h",
 	"core/cerver.h", "core/end.h", "core/handler.h", "core/info.h", "core/listener.h",
-	"core/report.h",
-	"core/serialization.h", "core/start.h", "core/data.h", "core/types.h", "core/update.h",
+	"core/report.h", "core/serialization.h", "core/start.h", "core/data.h", "core/types.h", "core/update.h",
 	"client/client.h", "client/connect.h", "client/events.h", "client/handler.h",
 	"client/requests.h",
 	"connection/connection.h", "connection/data.h", "connection/end.h",
@@ -55,9 +54,10 @@ INCLUDED_HEADERS = (
 	"threads/bsem.h", "threads/jobs.h", "threads/manager.h", "threads/thpool.h",
 	"threads/thread.h", "threads/worker.h",
 	"utils/histogram.h", "utils/log.h",
+	"http/clients/client.h",
 	"http/core/admin.h", "http/core/handler.h", "http/core/health.h", "http/core/http.h",
 	"http/core/limiter.h", "http/core/limits.h", "http/core/metric.h",
-	"http/core/metrics.h", "http/core/pairs.h", "http/core/public.h", "http/core/routes.h",
+	"http/core/metrics.h", "http/core/pairs.h", "http/core/pool.h", "http/core/public.h", "http/core/routes.h",
 	"http/core/settings.h", "http/core/stats.h", "http/core/uploads.h", "http/core/utils.h",
 	"http/headers/buffer.h", "http/headers/header.h", "http/headers/types.h",
 	"http/requests/content.h", "http/requests/method.h", "http/requests/multipart.h",
@@ -67,8 +67,14 @@ INCLUDED_HEADERS = (
 	"http/routes/middleware.h", "http/routes/route.h", "http/routes/tree.h",
 	"http/routes/validator.h",
 	"http/security/auth.h", "http/security/origin.h", "http/security/proxy.h",
-	"http/jwt/alg.h",
-	"game/game.h", "game/lobby.h", "game/player.h", "game/score.h", "game/types.h"
+	"http/jwt/alg.h", "http/parser/parser.h",
+	"http/http2/frame.h", "http/http2/headers.h", "http/http2/hpack.h",
+	"http/http2/http2.h", "http/http2/huffman.h", "http/http2/priority.h", "http/http2/scheduler.h",
+	"http/http2/stream.h",
+	"http/websockets/client.h", "http/websockets/registry.h", "http/websockets/settings.h",
+	"http/websockets/websocket.h",
+	"game/game.h", "game/lobby.h", "game/player.h", "game/score.h", "game/types.h",
+	"tls/cerver.h", "tls/client.h", "tls/tls.h"
 )
 
 # the functions of the included headers that are not bound, with their reason
@@ -79,7 +85,21 @@ EXCLUDED = {
 	"file_open_as_fd": "takes a struct stat, use os.open () of Python",
 	"http_parse_query_into_pairs": "returns a DoubleList that is released with the collections",
 	"http_route_stats_snapshot": "copies an HttpRouteStats, a struct that is not mirrored",
-	"http_route_file_stats_snapshot": "copies an HttpRouteFileStats, a struct that is not mirrored"
+	"http_route_file_stats_snapshot": "copies an HttpRouteFileStats, a struct that is not mirrored",
+	"http2_frame_parser_init": "the parser of the frames of a connection, that cerver runs in its connections",
+	"http2_frame_parser_end": "the parser of the frames of a connection, that cerver runs in its connections",
+	"http2_frame_parser_execute": "the parser of the frames of a connection, that cerver runs in its connections",
+	"http2_response_head_encode": "takes the HttpHeaders of a response, a struct that is not mirrored",
+	"http2_response_trailers_encode": "takes the HttpHeaders of a response, a struct that is not mirrored",
+	"http2_priority_init": "the value of a priority header, that cerver reads and writes",
+	"http2_priority_parse": "the value of a priority header, that cerver reads and writes",
+	"http2_priority_write": "the value of a priority header, that cerver reads and writes",
+	"http2_scheduler_init": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_add": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_remove": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_update": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_next": "the order of the streams of a connection, that cerver keeps",
+	"http2_scheduler_served": "the order of the streams of a connection, that cerver keeps"
 }
 
 # a C type of 1, 2, 4 or 8 bytes by its name, after the qualifiers are removed

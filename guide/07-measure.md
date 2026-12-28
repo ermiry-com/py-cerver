@@ -120,8 +120,11 @@ of the processes of the machine, for anyone in it to read.
 
 <!-- guide: serve -->
 ```bash
-METRICS_KEY=$(cat metrics.key) python3 app.py > service.log 2>&1
+METRICS_KEY=$(cat metrics.key) PYTHONUNBUFFERED=1 python3 app.py > service.log 2>&1
 ```
+
+Without `PYTHONUNBUFFERED=1`, a log that goes to a file or to a pipe is written by blocks, and its last
+lines are missing while the service runs. The image of the complete service has it too.
 
 Create a note, with the header that a proxy that traces its requests sends:
 
@@ -189,8 +192,8 @@ Three numbers of cerver are worth an alert before any of your own:
 | Metric | What it tells |
 |---|---|
 | `cerver_http_responses_total{code="500"}` | The handlers that failed |
-| `cerver_thpool_threads_working` next to `cerver_thpool_threads` | Every thread busy: the next request waits |
-| `cerver_http_limiter_limited_total{limiter="accounts"}` | The requests that the limiter `accounts` of the complete service answered with 429 |
+| `cerver_thpool_threads_working` next to `cerver_thpool_threads` | Every thread busy: the next request waits, 32 seconds by default, and then gets a 503 |
+| `cerver_http_limiter_limited_total{limiter="accounts"}` | The requests that the limiter `accounts` answered with 429 |
 
 ## Who can read them
 

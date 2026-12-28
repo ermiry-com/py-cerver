@@ -16,13 +16,16 @@ import time
 from pathlib import Path
 
 SERVER_PORT = 8090
-SERVER_INTERNAL_PORT = 8190
 SERVER_ADDRESS = "127.0.0.1"
 
 SERVER_SCRIPT = Path (__file__).parent / "server.py"
 
 READY_SECONDS = 16
 STOP_SECONDS = 16
+
+# the servers of legacy/ call cerver_start () in the main thread, a signal only stops them when it interrupts their accept ()
+LEGACY_STOP_SIGNALS = 3
+
 POLL_SECONDS = 0.1
 REQUEST_SECONDS = 16
 
@@ -40,17 +43,29 @@ def wait_listening (process, port: int) -> bool:
 
 	return port_is_open (port)
 
-def stop (process, number: int = signal.SIGINT) -> int | None:
-	"""Stops the server like the orchestrator does, returns its exit code, None if it hung."""
+def stop (process, signals: int = 1, number: int = signal.SIGINT) -> int | None:
+	"""Stops the server like the orchestrator does, returns its exit code, None if it hung.
+
+	Args:
+		process: The process of the server.
+		signals: The most signals that are sent, the next one only if the server did not stop with the one before.
+		number: The signal.
+	"""
 	code = None
 
-	if (process.poll () is None):
-		process.send_signal (number)
+	while ((code is None) and (signals > 0)):
+		if (process.poll () is None):
+			process.send_signal (number)
 
-	try:
-		code = process.wait (timeout=STOP_SECONDS)
+		signals -= 1
 
-	except subprocess.TimeoutExpired:
+		try:
+			code = process.wait (timeout=STOP_SECONDS)
+
+		except subprocess.TimeoutExpired:
+			pass
+
+	if (code is None):
 		process.kill ()
 		process.wait ()
 
@@ -71,9 +86,25 @@ def output (process) -> str:
 
 	return process.log_file.read ().decode ("utf-8", "replace")[-4000:]
 
+def certificate_create (directory: Path) -> tuple:
+	"""Writes a new self signed certificate of localhost and its key in a directory."""
+	chain, key = directory / "chain.pem", directory / "key.pem"
+
+	subprocess.run ([
+		"openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+		"-days", "1", "-subj", "/CN=localhost", "-addext", "subjectAltName=DNS:localhost,IP:127.0.0.1",
+		"-keyout", str (key), "-out", str (chain)
+	], check=True, capture_output=True)
+
+	return chain, key
+
+@pytest.fixture (scope="session")
+def certificate (tmp_path_factory) -> tuple:
+	return certificate_create (tmp_path_factory.mktemp ("certificate"))
+
 @pytest.fixture (scope="session")
 def server ():
-	process = start (["python3", "-u", str (SERVER_SCRIPT), str (SERVER_PORT), str (SERVER_INTERNAL_PORT)])
+	process = start (["python3", "-u", str (SERVER_SCRIPT), str (SERVER_PORT)])
 
 	if (not wait_listening (process, SERVER_PORT)):
 		stop (process)
@@ -92,10 +123,8 @@ class E2EResponse:
 		self.headers = headers
 		self.body = body
 
-def e2e_request (
-	method: str, path: str, body: bytes | None = None, headers: dict | None = None, port: int = SERVER_PORT
-) -> E2EResponse:
-	connection = http.client.HTTPConnection (SERVER_ADDRESS, port, timeout=REQUEST_SECONDS)
+def e2e_request (method: str, path: str, body: bytes | None = None, headers: dict | None = None) -> E2EResponse:
+	connection = http.client.HTTPConnection (SERVER_ADDRESS, SERVER_PORT, timeout=REQUEST_SECONDS)
 	connection.request (method, path, body=body, headers=headers or dict ())
 
 	response = connection.getresponse ()

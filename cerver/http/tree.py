@@ -8,11 +8,11 @@ from ..lib import lib_function, lib_c_string, lib_text
 
 from ..types.string import StringPointer
 
-from .requests.methods import RequestMethod
+from .requests.methods import HttpRequestMethod
 from .routes import HttpRouteModifier, HttpRouteAuthType
 
 __all__ = [
-	"HTTP_TREE_DEFAULT_MAX_PARAMS", "HTTP_TREE_ERROR_SIZE",
+	"HTTP_TREE_DEFAULT_MAX_PARAMS", "HTTP_TREE_ERROR_SIZE", "HTTP_POOL_NAME_SIZE",
 	"HttpTrailingSlash",
 	"HTTP_TRAILING_SLASH_NONE", "HTTP_TRAILING_SLASH_TOLERANT",
 	"HTTP_TRAILING_SLASH_STRICT", "HTTP_TRAILING_SLASH_REDIRECT",
@@ -23,22 +23,36 @@ __all__ = [
 	"http_group_set_modifier", "http_group_set_auth", "http_group_set_decode_data",
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
-	"http_group_set_max_body_size", "http_group_set_cors", "http_group_set_etag",
-	"http_group_set_compression", "http_group_set_listener", "http_group_set_limiter",
+	"http_group_set_max_body_size", "http_group_set_body_streaming", "http_group_set_cors", "http_group_set_etag",
+	"http_group_set_priority",
+	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener", "http_group_set_limiter",
 	"http_group_add_before", "http_group_add_after",
 	"http_endpoint_get_path", "http_endpoint_get_method",
 	"http_endpoint_set_modifier", "http_endpoint_set_auth", "http_endpoint_set_decode_data",
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
 	"http_endpoint_set_authentication_with_body", "http_endpoint_set_custom_data",
-	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_cors",
-	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_limiter",
+	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_body_streaming",
+	"http_endpoint_set_priority",
+	"http_endpoint_set_cors",
+	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool", "http_endpoint_set_limiter",
 	"http_endpoint_add_before", "http_endpoint_add_after",
 	"http_tree_path_validate", "http_tree_print", "http_tree_get_n_endpoints",
-	"http_tree_path_error"
+	"http_tree_path_error",
+	"HttpClientCertificate", "HTTP_CLIENT_CERTIFICATE_NONE", "HTTP_CLIENT_CERTIFICATE_REQUIRED",
+	"http_group_set_client_certificate", "http_endpoint_set_client_certificate"
 ]
 
 HTTP_TREE_DEFAULT_MAX_PARAMS = 16
 HTTP_TREE_ERROR_SIZE = 256
+
+# what an endpoint asks of the certificate of the client (mTLS), since cerver 2.1b-22
+HttpClientCertificate: TypeAlias = c_int # type: ignore
+
+HTTP_CLIENT_CERTIFICATE_NONE = 0
+HTTP_CLIENT_CERTIFICATE_REQUIRED = 1
+
+# the size of the name of a pool of threads, with its end
+HTTP_POOL_NAME_SIZE = 32
 
 HttpTrailingSlash: TypeAlias = c_int # type: ignore
 
@@ -111,7 +125,7 @@ http_group_get_prefix = lib_function (
 )
 
 http_group_route_add = lib_function (
-	"http_group_route_add", [c_void_p, RequestMethod, c_char_p, c_void_p], c_void_p,
+	"http_group_route_add", [c_void_p, HttpRequestMethod, c_char_p, c_void_p], c_void_p,
 	"""Adds an endpoint to a group.
 
 	The path is relative to the group: ":name" is a param, ":name<validator>" a param with a
@@ -129,7 +143,7 @@ http_group_route_add = lib_function (
 )
 
 http_group_root_add = lib_function (
-	"http_group_root_add", [c_void_p, RequestMethod, c_void_p], c_void_p,
+	"http_group_root_add", [c_void_p, HttpRequestMethod, c_void_p], c_void_p,
 	"""Adds the endpoint of a method in the path of the group itself, like GET /api/users.
 
 	Args:
@@ -236,6 +250,8 @@ http_group_set_decode_data = lib_function (
 	"http_group_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how the bearer endpoints of a group create the decoded data of the JWT.
 
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
+
 	Args:
 		group: The HttpGroup.
 		decode_data: An HttpDecodeData kept by the caller.
@@ -277,7 +293,7 @@ http_group_set_custom_data = lib_function (
 	"http_group_set_custom_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets the custom data that the endpoints of a group inherit, the group owns it.
 
-	A different custom data releases the one that the group had (cerver 2.0b-75).
+	A different custom data releases the one that the group had (cerver 2.1b-18).
 
 	Args:
 		group: The HttpGroup.
@@ -294,6 +310,42 @@ http_group_set_max_body_size = lib_function (
 	Args:
 		group: The HttpGroup.
 		max_body_size: The size in bytes.
+	"""
+)
+
+http_group_set_body_streaming = lib_function (
+	"http_group_set_body_streaming", [c_void_p, c_bool], None,
+	"""Sets whether the handlers of the endpoints of a group read the body of their requests by pieces.
+
+	The handler runs when the headers are complete and reads the body with http_request_body_stream () while it
+	arrives, up to the max body size. An event loop also does it for the requests of HTTP/1.1 since cerver 2.1b-34,
+	the versions before it gave them their body whole.
+
+	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
+	multi-parts are not parsed. A multi-part request needs HTTP_ROUTE_MODIFIER_MULTI_PART also here, without it it is
+	answered with 415. The timeout is the one of each read, not of the whole body: a client that is slow keeps
+	a thread while it sends, a handler that needs a total time measures it between the pieces. With event loops, the
+	endpoints with slow uploads go in a pool of their own (http_cerver_pool_create ()).
+
+	The authentication runs before the body arrives, also when it asks for the body. A connection of HTTP/1.1 is closed
+	after the response of a handler that did not read the body to its end.
+
+	Args:
+		group: The HttpGroup.
+		streaming: True to read the body by pieces.
+	"""
+)
+
+http_group_set_priority = lib_function (
+	"http_group_set_priority", [c_void_p, c_uint8, c_bool], None,
+	"""Sets the priority that the endpoints of a group inherit, like http_endpoint_set_priority ().
+
+	It is used in the connections of HTTP/2 (RFC 9218, cerver 2.1b-33).
+
+	Args:
+		group: The HttpGroup.
+		urgency: The urgency, from 0, the most urgent one, to 7; another value is not set.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
 	"""
 )
 
@@ -327,14 +379,29 @@ http_group_set_compression = lib_function (
 	"""
 )
 
+http_group_set_pool = lib_function (
+	"http_group_set_pool", [c_void_p, c_char_p], None,
+	"""Sets the pool of threads that handles the requests of the endpoints of a group (http_cerver_pool_create ()),
+	with CERVER_HANDLER_TYPE_EVENTS.
+
+	A name that no pool of the cerver has is an error of the routes and the cerver does not start.
+
+	Args:
+		group: The HttpGroup.
+		name: The name of the pool as bytes; None or b"default" for the thpool of the cerver.
+	"""
+)
+
 http_group_set_listener = lib_function (
 	"http_group_set_listener", [c_void_p, c_uint32], None,
 	"""Serves the endpoints of a group and of its subgroups only in one listener of the cerver.
 
 	In any other listener the routes do not exist: a param or a wildcard that also matches the path is used,
-	and without one the request is answered with 404. A path that has other methods in that listener is answered
-	like any method that is missing (see http_cerver_set_method_not_allowed ()). The cerver does not start if the
-	listener does not exist.
+	and without one the request is answered with 404 (405 with http_cerver_set_method_not_allowed () when the listener
+	serves other methods of the path). The cerver does not start if the listener does not exist.
+
+	The static paths and the routes of the first routes API are served in every listener. The admin routes are served
+	in the listener of the first top level group, but in every one when there are routes of the first routes API.
 
 	Args:
 		group: The HttpGroup.
@@ -344,7 +411,9 @@ http_group_set_listener = lib_function (
 
 http_group_set_limiter = lib_function (
 	"http_group_set_limiter", [c_void_p, c_void_p], None,
-	"""Sets the limiter of the endpoints of a group and of its subgroups (since cerver 2.0.2), it is checked after the one of the cerver.
+	"""Sets the limiter of the endpoints of a group and of its subgroups (since cerver 2.1b-40), it is checked after the one of the cerver.
+
+	A subgroup or an endpoint with its own limiter uses that one instead of this one.
 
 	Args:
 		group: The HttpGroup.
@@ -392,7 +461,7 @@ http_endpoint_get_path = lib_function (
 )
 
 http_endpoint_get_method = lib_function (
-	"http_endpoint_get_method", [c_void_p], RequestMethod,
+	"http_endpoint_get_method", [c_void_p], HttpRequestMethod,
 	"""Returns the method of an endpoint.
 
 	Args:
@@ -406,6 +475,9 @@ http_endpoint_get_method = lib_function (
 http_endpoint_set_modifier = lib_function (
 	"http_endpoint_set_modifier", [c_void_p, HttpRouteModifier], None,
 	"""Sets the modifier of an endpoint.
+
+	A multi-part request to an endpoint without HTTP_ROUTE_MODIFIER_MULTI_PART is answered with 415, also
+	a form that only has values, and its handler does not run (cerver 2.1b-37).
 
 	Args:
 		endpoint: The HttpEndpoint.
@@ -426,6 +498,8 @@ http_endpoint_set_auth = lib_function (
 http_endpoint_set_decode_data = lib_function (
 	"http_endpoint_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets how a bearer endpoint creates the decoded data of the JWT.
+
+	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
 
 	Args:
 		endpoint: The HttpEndpoint.
@@ -468,7 +542,7 @@ http_endpoint_set_custom_data = lib_function (
 	"http_endpoint_set_custom_data", [c_void_p, c_void_p, c_void_p], None,
 	"""Sets the custom data of an endpoint, the endpoint owns it.
 
-	A different custom data releases the one that the endpoint had (cerver 2.0b-75).
+	A different custom data releases the one that the endpoint had (cerver 2.1b-18).
 
 	Args:
 		endpoint: The HttpEndpoint.
@@ -497,6 +571,43 @@ http_endpoint_set_max_body_size = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		max_body_size: The size in bytes.
+	"""
+)
+
+http_endpoint_set_body_streaming = lib_function (
+	"http_endpoint_set_body_streaming", [c_void_p, c_bool], None,
+	"""Sets whether the handler of an endpoint reads the body of its requests by pieces.
+
+	The handler runs when the headers are complete and reads the body with http_request_body_stream () while it
+	arrives, up to the max body size. An event loop also does it for the requests of HTTP/1.1 since cerver 2.1b-34,
+	the versions before it gave them their body whole.
+
+	The request does not have a body in memory: http_request_get_body () returns NULL, and its JSON, its form and its
+	multi-parts are not parsed. A multi-part request needs HTTP_ROUTE_MODIFIER_MULTI_PART also here, without it it is
+	answered with 415. The timeout is the one of each read, not of the whole body: a client that is slow keeps
+	a thread while it sends, a handler that needs a total time measures it between the pieces. With event loops, the
+	endpoints with slow uploads go in a pool of their own (http_cerver_pool_create ()).
+
+	The authentication runs before the body arrives, also when it asks for the body. A connection of HTTP/1.1 is closed
+	after the response of a handler that did not read the body to its end.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		streaming: True to read the body by pieces.
+	"""
+)
+
+http_endpoint_set_priority = lib_function (
+	"http_endpoint_set_priority", [c_void_p, c_uint8, c_bool], None,
+	"""Sets the priority of the responses of an endpoint in a connection of HTTP/2 (RFC 9218, cerver 2.1b-33).
+
+	It is used instead of the one that the client asked for, and http_response_set_priority () changes it in one
+	response.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		urgency: The urgency, from 0, the most urgent one, to 7; another value is not set.
+		incremental: True when the client uses the response as it arrives, like a video or an image.
 	"""
 )
 
@@ -530,9 +641,45 @@ http_endpoint_set_compression = lib_function (
 	"""
 )
 
+http_endpoint_set_client_certificate = lib_function (
+	"http_endpoint_set_client_certificate", [c_void_p, HttpClientCertificate], None,
+	"""Sets what an endpoint asks of the certificate of the client: HTTP_CLIENT_CERTIFICATE_REQUIRED answers
+	403 without one that verified (the cerver asks for it with TLS_CLIENT_VERIFY_OPTIONAL).
+
+	Args:
+		endpoint: The HttpEndpoint.
+		certificate: An HTTP_CLIENT_CERTIFICATE_* value.
+	"""
+)
+
+http_group_set_client_certificate = lib_function (
+	"http_group_set_client_certificate", [c_void_p, HttpClientCertificate], None,
+	"""Sets what the endpoints of a group ask of the certificate of the client.
+
+	Args:
+		group: The HttpGroup.
+		certificate: An HTTP_CLIENT_CERTIFICATE_* value.
+	"""
+)
+
+http_endpoint_set_pool = lib_function (
+	"http_endpoint_set_pool", [c_void_p, c_char_p], None,
+	"""Sets the pool of threads that handles the requests of an endpoint (http_cerver_pool_create ()), with
+	CERVER_HANDLER_TYPE_EVENTS: its handler, its middlewares and its custom authentication run there.
+
+	A name that no pool of the cerver has is an error of the routes and the cerver does not start.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		name: The name of the pool as bytes; None or b"default" for the thpool of the cerver.
+	"""
+)
+
 http_endpoint_set_limiter = lib_function (
 	"http_endpoint_set_limiter", [c_void_p, c_void_p], None,
-	"""Sets the limiter of an endpoint (since cerver 2.0.2), it is checked after the one of the cerver.
+	"""Sets the limiter of an endpoint (since cerver 2.1b-40), it is checked after the one of the cerver.
+
+	It replaces the one that the endpoint would inherit from its groups, also its rate.
 
 	Args:
 		endpoint: The HttpEndpoint.

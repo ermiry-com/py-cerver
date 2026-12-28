@@ -96,7 +96,7 @@ def service_create () -> int:
 	return service
 
 def main () -> int:
-	# the service does not start without its key
+	# an empty key would accept every request
 	if (not API_KEY):
 		print ("API_KEY is missing", file=sys.stderr)
 

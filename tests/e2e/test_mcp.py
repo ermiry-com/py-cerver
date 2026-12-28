@@ -8,12 +8,14 @@ import os
 import pytest
 import sys
 
+from cerver import cerver_set_handler_type
 from cerver.http import HTTP_HEADER_AUTHORIZATION
 from cerver.http import HttpGroup
 from cerver.http import HttpSchema
 from cerver.http import field
 from cerver.http import http_cerver_configuration
 from cerver.http import http_cerver_get
+from cerver.http import http_group_set_body_streaming
 from cerver.http import http_group_set_max_body_size
 from cerver.http import http_request_get_header_string
 from cerver.http.mcp import MCP_VERSION
@@ -21,9 +23,14 @@ from cerver.http.mcp import HttpMcp
 from cerver.http.mcp import McpRejection
 from cerver.testing import HttpTestClient
 
+from handler import handler_type
+
 pytestmark = [pytest.mark.e2e]
 
 PATH = "/api/mcp"
+
+# the same server in a group that reads its bodies by pieces
+PIECES_PATH = "/pieces/mcp"
 
 TOKEN = "Bearer good"
 
@@ -64,6 +71,7 @@ def authenticate (request: int):
 
 def create_service (port: int) -> int:
 	service = http_cerver_configuration ("mcp", port=port)
+	cerver_set_handler_type (service, handler_type ())
 
 	api = HttpGroup.create (http_cerver_get (service), "api")
 
@@ -74,6 +82,11 @@ def create_service (port: int) -> int:
 		return {"caller": caller, "sum": values["first"] + values["second"], "text": "ñandú"}
 
 	mcp.mount (api, "/mcp", authenticate=authenticate, origins=["app.example.com"])
+
+	pieces = HttpGroup.create (http_cerver_get (service), "pieces")
+	http_group_set_body_streaming (pieces.group, True)
+
+	mcp.mount (pieces, "/mcp", authenticate=authenticate)
 
 	mcp.mount (api, "/small", authenticate=authenticate, max_body_size=128)
 
@@ -104,6 +117,23 @@ def test_a_call_of_the_current_revision (client):
 	assert (response.status, response.headers["Content-Type"], response.headers["Cache-Control"]) == (200, "application/json", "no-store")
 	assert "Mcp-Session-Id" not in response.headers
 	assert response.json ()["result"]["structuredContent"] == {"caller": "ana", "sum": 5, "text": "ñandú"}
+
+def test_the_body_is_whole_in_a_group_that_reads_by_pieces (client):
+	response = client.post (PIECES_PATH, json={"jsonrpc": "2.0", "id": 1, "method": "ping"}, headers={"Authorization": TOKEN, "MCP-Protocol-Version": "2025-11-25"})
+
+	assert (response.status, response.json ()) == (200, {"jsonrpc": "2.0", "id": 1, "result": {}})
+
+@pytest.mark.parametrize ("method", ["GET", "DELETE"])
+def test_only_a_post_is_answered_in_a_group_that_reads_by_pieces (client, method: str):
+	response = client.request (method, PIECES_PATH, headers={"Authorization": TOKEN})
+
+	assert (response.status, response.headers["Allow"], response.body) == (405, "POST", b"")
+
+def test_a_body_by_pieces_is_not_a_setting_of_it ():
+	mcp = HttpMcp ("sums", version="1.0")
+
+	with pytest.raises (ValueError, match="by pieces"):
+		mcp.mount (HttpGroup (1), "/mcp", authenticate=authenticate, body_streaming=True)
 
 def test_the_headers_of_the_request_are_read (client):
 	response = modern (client, "tools/call", {"name": "sum", "arguments": {"first": 2}}, {"Mcp-Name": "other"})

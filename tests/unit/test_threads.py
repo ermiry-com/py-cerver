@@ -13,11 +13,12 @@ import threading
 import time
 import pytest
 
-from cerver.network import Timespec, socket_deadline_create
+from cerver.network import Timespec
+from cerver.network import socket_deadline_create
 from cerver.threads import ThpoolWork, thpool_create, thpool_init, thpool_add_work, thpool_wait
 from cerver.threads import thpool_destroy, thpool_stats, thpool_get_queue_size, thpool_set_queue_size
-from cerver.threads import thpool_drain_until
 from cerver.threads import thpool_histogram_bucket, THPOOL_HISTOGRAM_BUCKETS, thpool_has_queued
+from cerver.threads import thpool_drain_until
 from cerver.threads import JobMethod, Job, job_create, job_delete
 from cerver.threads import job_queue_create_with_priorities, job_queue_delete, job_queue_push_job_priority
 from cerver.threads import job_queue_pull, job_queue_pull_timeout, job_queue_size, job_queue_stats
@@ -34,7 +35,6 @@ JOBS = 8
 QUEUE_SIZE = 16
 
 WAIT_SECONDS = 8
-WORK_SECONDS = 0.2
 SHORT_TIMEOUT_MILLISECONDS = 16
 SCRIPT_TIMEOUT_SECONDS = 32
 
@@ -117,56 +117,35 @@ class TestThpool:
 		finally:
 			thpool_destroy (thpool)
 
-	# a deadline that has already passed does not wait, it says if the threads are working
-	def test_drain_until_a_time_that_has_passed (self):
+	def test_drain_until_a_deadline (self):
 		started = threading.Event ()
-		release = threading.Event ()
+		released = threading.Event ()
 
 		def work (args):
 			started.set ()
-			release.wait (WAIT_SECONDS)
+			released.wait (WAIT_SECONDS)
 
 		callback = ThpoolWork (work)
 
 		thpool = thpool_create (THREADS)
 		assert thpool_init (thpool) == 0
 
-		# the start of the clock
-		deadline = ctypes.byref (Timespec ())
 		try:
 			assert thpool_add_work (thpool, callback, None) == 0
 			assert started.wait (WAIT_SECONDS)
-			assert thpool_drain_until (thpool, True, deadline) == 1
 
-			release.set ()
+			# a deadline that already passed only checks
+			now = Timespec (int (time.monotonic ()), 0)
+			assert thpool_drain_until (thpool, True, ctypes.byref (now)) == 1
+
+			released.set ()
+			deadline = Timespec ()
+			socket_deadline_create (ctypes.byref (deadline), WAIT_SECONDS)
+			assert thpool_drain_until (thpool, True, ctypes.byref (deadline)) == 0
 			assert thpool_drain_until (thpool, True, None) == 0
 
 		finally:
-			release.set ()
-			thpool_destroy (thpool)
-
-	# the clock of the deadline is the one of socket_deadline_create ()
-	def test_drain_until_a_time_that_waits_for_the_job (self):
-		started = threading.Event ()
-
-		def work (args):
-			started.set ()
-			time.sleep (WORK_SECONDS)
-
-		callback = ThpoolWork (work)
-
-		thpool = thpool_create (THREADS)
-		assert thpool_init (thpool) == 0
-
-		deadline = Timespec ()
-		try:
-			assert thpool_add_work (thpool, callback, None) == 0
-			assert started.wait (WAIT_SECONDS)
-
-			socket_deadline_create (ctypes.byref (deadline), WAIT_SECONDS)
-			assert thpool_drain_until (thpool, True, ctypes.byref (deadline)) == 0
-
-		finally:
+			released.set ()
 			thpool_destroy (thpool)
 
 	def test_histogram_bucket (self):

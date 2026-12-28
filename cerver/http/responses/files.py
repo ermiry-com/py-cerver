@@ -26,13 +26,19 @@ http_response_send_file = lib_function (
 	"http_response_send_file", [c_void_p, HttpStatus, c_char_p], c_uint8,
 	"""Sends a file with its content type, with sendfile ().
 
+	With HTTP_STATUS_OK, a GET that asks for a Range gets a 206 with those bytes, or a 416 when the file does not have
+	them. Several ranges, or an If-Range of another version, get the whole file.
+
 	Args:
 		http_receive: The HttpReceive of the request.
 		status: An HTTP_STATUS_* value.
 		filename: The path, as bytes.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 if the path is not a regular file, it can not be opened or it was not sent. For the first two
+		nothing was sent, and the request is answered with 500 when the handler returns. They can not be told apart from
+		a send that failed after its header: a handler that wants its own answer checks the file before the call, and
+		sends nothing after a 1.
 	"""
 )
 
@@ -84,7 +90,7 @@ http_response_render_text = lib_function (
 http_cerver_set_video_chunk_size = lib_function (
 	"http_cerver_set_video_chunk_size", [c_void_p, c_size_t], None,
 	"""Sets the most bytes that http_response_handle_video () sends for a range without an end
-	(bytes=N-), cerver 2.0b-82 (#376).
+	(bytes=N-), cerver 2.1b-29 (#376).
 
 	Args:
 		http_cerver: The HttpCerver.
@@ -97,14 +103,18 @@ http_response_handle_video = lib_function (
 	"""Sends a video with the Range of the request, as RFC 9110 says (cerver 2.0b-75).
 
 	Without a valid Range the whole video goes with 200, a range inside the video
-	with 206 (bytes=N-M includes M), and one that starts after its end gets 416.
+	with 206 (bytes=N-M includes M), and one that starts after its end gets 416. A HEAD
+	request only gets the header of the whole video.
 
 	Args:
 		http_receive: The HttpReceive of the request.
 		filename: The path of the video, as bytes.
 
 	Returns:
-		0 on success, 1 on error.
+		0 on success, 1 if the path is not a regular file, it can not be opened or it was not sent. For the first two
+		nothing was sent, and the request is answered with 500 when the handler returns. They can not be told apart from
+		a send that failed after its header: a handler that wants its own answer checks the file before the call, and
+		sends nothing after a 1.
 	"""
 )
 

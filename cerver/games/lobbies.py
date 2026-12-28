@@ -353,12 +353,15 @@ lobby_teardown = lib_function (
 	"lobby_teardown", [c_void_p, c_void_p], c_int,
 	"""Destroys the game data of a lobby and releases the reference of the game cerver.
 
+	The players are released with the lobby. In an action of the game type, that has the lock of the game cerver, it
+	returns before the end when a thread of the lobby still runs: that thread ends the lobby.
+
 	Args:
 		game_cerver: The GameCerver.
 		lobby: The Lobby.
 
 	Returns:
-		0 on success, 1 on error.
+		0 if the lobby ended or its last thread ends it, 1 on error.
 	"""
 )
 
@@ -379,11 +382,12 @@ lobby_create = lib_function (
 		cerver: The Cerver.
 		client: The Client.
 		use_default_handler: True to handle its packets with the default handler.
-		custom_handler: A kept Action used when use_default_handler is False, or None.
+		custom_handler: A kept Action used when use_default_handler is False, an empty Action () keeps the default one.
 		max_players: The players, 0 takes LOBBY_DEFAULT_MAX_PLAYERS.
 
 	Returns:
-		The Lobby, None on error.
+		The Lobby, None on error, for a client that is in a lobby or for one that is ending. A client without
+		connections is not checked.
 	"""
 )
 
@@ -391,7 +395,7 @@ lobby_join = lib_function (
 	"lobby_join", [c_void_p, c_void_p, c_void_p], c_uint8,
 	"""Creates a player of a client in a lobby.
 
-	A full lobby, a lobby in game, a lobby that ended, or a client that already is in it fail.
+	A full lobby, a lobby in game, a lobby that ended, a client that already is in a lobby, or one that is ending fail.
 
 	Args:
 		cerver: The Cerver.

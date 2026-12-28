@@ -9,14 +9,14 @@ libjwt
 
 Copyright (C) 2015-2018 Ben Collins
 
-The code of libjwt, jwt.h in include/cerver/http/jwt/ and jwt.c in src/cerver/http/jwt/ of the sources of
-cerver, is under the Mozilla Public License 2.0, with the changes that cerver made to it. Its text is in MPL-2.0.txt, next to
+The code of libjwt, in include/cerver/http/jwt/ and src/cerver/http/jwt/ of the sources of cerver, is under
+the Mozilla Public License 2.0, with the changes that cerver made to it. Its text is in MPL-2.0.txt, next to
 this file, and the source code of those files is in the tag of cerver that is named above.
 
-http_parser, Jansson and multipart-parser-c
--------------------------------------------
+llhttp, Jansson and multipart-parser-c
+--------------------------------------
 
-Copyright Joyent, Inc. and other Node contributors.
+Copyright Fedor Indutny, 2018.
 Copyright (c) 2009-2016 Petri Lehtinen
 Copyright (c) 2012 Igor Afonov
 

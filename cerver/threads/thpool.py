@@ -316,14 +316,17 @@ thpool_drain = lib_function (
 
 thpool_drain_until = lib_function (
 	"thpool_drain_until", [c_void_p, c_bool, c_void_p], c_uint,
-	"""Works like thpool_drain (), but waits until a deadline.
+	"""Works like thpool_drain (), but waits until a deadline, since cerver 2.1b-30.
+
+	With a deadline that has already passed, or that is not a valid time, it does not wait: it rejects the queued
+	jobs and returns whether the thpool was idle.
 
 	Args:
 		thpool: The thpool.
 		run_queued: False rejects the queued jobs right away, True still runs them until the deadline.
-		deadline: The Timespec of CLOCK_MONOTONIC when the wait ends (socket_deadline_create_milliseconds ()),
-			None waits for every job. With one that has passed it does not wait. The one of timer_get_timespec ()
-			does not work: it is of CLOCK_MONOTONIC_RAW, that can be seconds away.
+		deadline: A pointer to the Timespec of CLOCK_MONOTONIC when the wait ends (cerver.network
+			socket_deadline_create_milliseconds ()), None waits for every job. The one of timer_get_timespec () does
+			not work: it is of CLOCK_MONOTONIC_RAW, that can be seconds away.
 
 	Returns:
 		0 if every job finished, 1 if some were queued or running at the deadline.

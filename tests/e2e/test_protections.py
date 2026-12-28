@@ -7,6 +7,7 @@ import threading
 import time
 from contextlib import closing
 
+from cerver import cerver_set_handler_type
 from cerver import cerver_set_thpool_n_threads
 from cerver import cerver_set_thpool_queue_size
 from cerver.http import HTTP_ROUTE_MODIFIER_MULTI_PART
@@ -42,6 +43,8 @@ from cerver.http import http_route_set_limiter
 from cerver.http import http_static_path_set_hidden_files
 from cerver.testing import HttpTestClient
 
+from handler import handler_type
+
 pytestmark = [pytest.mark.e2e]
 
 ADDRESS = "127.0.0.1"
@@ -62,7 +65,7 @@ KEY_NAME = "X-Api-Key"
 LONG_KEY = "k" * 200
 
 # what a wrong function of a key does, none of them can join its clients in one
-BAD_KEYS = ("raises", "exits", "integer", "bytearray")
+BAD_KEYS = ("raises", "exits", "surrogate", "unprintable", "integer", "bytearray")
 
 UPLOAD_SIZE = 5000
 
@@ -71,8 +74,16 @@ OTHER_CLIENTS = 32
 
 POLL_SECONDS = 0.05
 
+class UnprintableError (Exception):
+
+	def __repr__ (self) -> str:
+		raise RuntimeError ("the repr () failed")
+
+	__str__ = __repr__
+
 def service_create (port: int) -> tuple:
 	service = http_cerver_configuration ("protections", port=port, n_threads=THREADS)
+	cerver_set_handler_type (service, handler_type ())
 
 	return service, http_cerver_get (service)
 
@@ -170,6 +181,8 @@ class TestLimiter:
 
 			assert client.get ("/api/", headers={KEY_NAME: "first"}).status == status
 
+	# an exception that leaves the key is only a warning
+	@pytest.mark.filterwarnings ("error::pytest.PytestUnraisableExceptionWarning")
 	def test_the_clients_of_a_key (self):
 		def key_get (http_receive: int, request: int) -> str | None:
 			value = http_request_get_custom_header_string (request, KEY_NAME)
@@ -178,6 +191,12 @@ class TestLimiter:
 
 			if (value == "exits"):
 				raise SystemExit (1)
+
+			if (value == "surrogate"):
+				raise ValueError ("the key \udcff failed")
+
+			if (value == "unprintable"):
+				raise UnprintableError ()
 
 			return {"integer": 1001, "bytearray": bytearray (b"key")}.get (value, value)
 

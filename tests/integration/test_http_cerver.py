@@ -3,16 +3,19 @@ part, the metrics, the HEAD and OPTIONS decorators and the routes of the first A
 """
 
 import pytest
+from unittest.mock import patch
 
 from cerver import cerver_create_web, cerver_teardown, cerver_set_bind_address, cerver_set_ipv6_only
 from cerver import cerver_set_overload_policy, cerver_set_drain_policy, cerver_set_drain_timeout
 from cerver import CERVER_OVERLOAD_POLICY_REJECT, CERVER_DRAIN_POLICY_REJECT
+from cerver import CERVER_HANDLER_TYPE_EVENTS
+from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver.http import http_cerver_get, http_cerver_configuration
 from cerver.http import http_cerver_set_max_body_size, http_cerver_set_headers_timeout
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_request_timeout_milliseconds
 from cerver.http import http_cerver_set_idle_timeout_milliseconds, http_cerver_set_half_close_is_gone
 from cerver.http import http_cerver_set_send_timeout_milliseconds
-from cerver.http import http_stage_label, http_abort_reason_label, http_client_state_string
+from cerver.http import http_stage_label, http_abort_reason_label, http_client_state_to_string
 from cerver.http import HTTP_STAGES, HTTP_STAGE_UPLOAD, HTTP_ABORT_REASON_RESET, HTTP_CLIENT_STATE_CLOSED
 from cerver.http import http_cerver_set_request_id, http_cerver_set_date_header
 from cerver.http import http_cerver_set_trusted_proxies, http_cerver_add_trusted_proxy
@@ -25,6 +28,24 @@ from cerver.http import http_create_route, http_create_child_route, REQUEST_METH
 from cerver.http import http_handler, HttpGroup, http_group
 from cerver.http import HttpOpenApi
 from cerver.http import http_openapi
+from cerver.http import REQUEST_METHOD_QUERY, REQUEST_METHOD_PROPFIND, REQUEST_METHOD_MSEARCH
+from cerver.http import http_cerver_set_parser_lenient, http_parser_lenient_to_string, http_parser_lenient_description
+from cerver.http import http_cerver_get_parser_lenient
+from cerver.http import HTTP_PARSER_LENIENT_VERSION, HTTP_PARSER_LENIENT_HEADERS, HTTP_PARSER_LENIENT_NONE
+from cerver.http import http_cerver_set_max_header_size, http_cerver_set_max_url_size
+from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_idle_timeout_milliseconds
+from cerver.http import http_cerver_set_half_close_is_gone
+from cerver.http import http_stage_to_string, http_stage_label, HTTP_STAGE_REQUEST_LINE
+from cerver.http import http_abort_reason_label, HTTP_ABORT_REASON_RESET
+from cerver.http import http_client_state_to_string, HTTP_CLIENT_STATE_CONNECTED
+from cerver.http import http_cerver_set_keep_alive, http_cerver_set_keep_alive_timeout
+from cerver.http import http_cerver_set_keep_alive_timeout_milliseconds, http_cerver_set_keep_alive_requests
+from cerver.http import HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT, HTTP_CERVER_DEFAULT_KEEP_ALIVE_REQUESTS
+from cerver.http import HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT_MILLISECONDS, HTTP_MILLISECONDS_PER_SECOND
+from cerver.http import http_cerver_set_keep_alive_follow
+from cerver.http import HTTP_CERVER_DEFAULT_KEEP_ALIVE_FOLLOW, HTTP_CERVER_KEEP_ALIVE_FOLLOW_SHORT
+from cerver.http import http_cerver_set_keep_alive_pool_read, HTTP_CERVER_DEFAULT_KEEP_ALIVE_POOL_READ
+from cerver.http.cerver import server
 
 pytestmark = [pytest.mark.integration]
 
@@ -43,6 +64,11 @@ SEND_TIMEOUT_MILLISECONDS = 750
 COMPRESSION_LEVEL = 4
 COMPRESSION_MIN_SIZE = 1 << 9
 DRAIN_TIMEOUT = 2
+
+# secs, more than the 60 that a proxy keeps its connections
+KEEP_ALIVE_TIMEOUT = 75
+KEEP_ALIVE_TIMEOUT_MILLISECONDS = 2500
+KEEP_ALIVE_REQUESTS = 2048
 
 def _handler (http_receive, request):
 	return None
@@ -102,6 +128,40 @@ class TestConfiguration:
 		http_cerver_set_send_timeout_milliseconds (http_cerver, SEND_TIMEOUT_MILLISECONDS)
 		http_cerver_set_half_close_is_gone (http_cerver, False)
 
+	def test_keep_alive (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+
+		assert HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT == 128
+		assert HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT_MILLISECONDS == 128 * HTTP_MILLISECONDS_PER_SECOND
+		assert HTTP_CERVER_DEFAULT_KEEP_ALIVE_REQUESTS == 1024
+
+		http_cerver_set_keep_alive (http_cerver, True)
+		http_cerver_set_keep_alive (http_cerver, False)
+		http_cerver_set_keep_alive_timeout (http_cerver, KEEP_ALIVE_TIMEOUT)
+		http_cerver_set_keep_alive_timeout_milliseconds (http_cerver, KEEP_ALIVE_TIMEOUT_MILLISECONDS)
+		http_cerver_set_keep_alive_requests (http_cerver, KEEP_ALIVE_REQUESTS)
+
+		# a thread does not look for the next request of its connection until the cerver asks for it
+		assert HTTP_CERVER_DEFAULT_KEEP_ALIVE_FOLLOW == 0
+		assert HTTP_CERVER_KEEP_ALIVE_FOLLOW_SHORT == 64
+
+		http_cerver_set_keep_alive_follow (http_cerver, HTTP_CERVER_KEEP_ALIVE_FOLLOW_SHORT)
+		http_cerver_set_keep_alive_follow (http_cerver, HTTP_CERVER_DEFAULT_KEEP_ALIVE_FOLLOW)
+		http_cerver_set_keep_alive_follow (None, HTTP_CERVER_KEEP_ALIVE_FOLLOW_SHORT)
+
+		# the threads of the pools read the next request of an idle connection unless the cerver says no
+		assert HTTP_CERVER_DEFAULT_KEEP_ALIVE_POOL_READ is True
+
+		http_cerver_set_keep_alive_pool_read (http_cerver, False)
+		http_cerver_set_keep_alive_pool_read (http_cerver, HTTP_CERVER_DEFAULT_KEEP_ALIVE_POOL_READ)
+		http_cerver_set_keep_alive_pool_read (None, False)
+
+		# nothing is done without a cerver
+		http_cerver_set_keep_alive (None, True)
+		http_cerver_set_keep_alive_timeout (None, KEEP_ALIVE_TIMEOUT)
+		http_cerver_set_keep_alive_timeout_milliseconds (None, KEEP_ALIVE_TIMEOUT_MILLISECONDS)
+		http_cerver_set_keep_alive_requests (None, KEEP_ALIVE_REQUESTS)
+
 	def test_metrics (self, cerver):
 		metrics = http_cerver_metrics (http_cerver_get (cerver))
 		assert "cerver_info{version=" in metrics
@@ -117,12 +177,46 @@ class TestConfiguration:
 		assert HTTP_STAGES == 7
 		assert http_stage_label (HTTP_STAGE_UPLOAD) == b"upload"
 		assert http_abort_reason_label (HTTP_ABORT_REASON_RESET) == b"reset"
-		assert http_client_state_string (HTTP_CLIENT_STATE_CLOSED) == b"Closed"
+		assert http_client_state_to_string (HTTP_CLIENT_STATE_CLOSED) == b"Closed"
 
 	def test_service_configuration (self):
 		service = http_cerver_configuration ("configuration", port=CERVER_PORT + 1)
 		assert service
 		cerver_teardown (service)
+
+	@pytest.mark.parametrize ("options, expected", [
+		({}, CERVER_HANDLER_TYPE_EVENTS),
+		({"handler_type": CERVER_HANDLER_TYPE_THREADS}, CERVER_HANDLER_TYPE_THREADS)
+	])
+	def test_service_handler_type (self, options, expected):
+		with patch.object (server, "cerver_set_handler_type") as handler_type_set:
+			service = http_cerver_configuration ("configuration", port=CERVER_PORT + 1, **options)
+
+		handler_type_set.assert_called_once_with (service, expected)
+		cerver_teardown (service)
+
+	def test_parser_and_clients (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+
+		# the lenient flags of llhttp, the limits that are always active and the clients that leave
+		http_cerver_set_parser_lenient (http_cerver, HTTP_PARSER_LENIENT_VERSION | HTTP_PARSER_LENIENT_HEADERS)
+		assert http_cerver_get_parser_lenient (http_cerver) == (HTTP_PARSER_LENIENT_VERSION | HTTP_PARSER_LENIENT_HEADERS)
+		http_cerver_set_parser_lenient (http_cerver, HTTP_PARSER_LENIENT_NONE)
+		assert http_cerver_get_parser_lenient (http_cerver) == HTTP_PARSER_LENIENT_NONE
+		http_cerver_set_max_header_size (http_cerver, 0)
+		http_cerver_set_max_url_size (http_cerver, 0)
+		http_cerver_set_headers_timeout_milliseconds (http_cerver, HEADERS_TIMEOUT)
+		http_cerver_set_idle_timeout_milliseconds (http_cerver, HEADERS_TIMEOUT)
+		http_cerver_set_half_close_is_gone (http_cerver, False)
+
+	def test_names (self):
+		assert http_parser_lenient_to_string (HTTP_PARSER_LENIENT_VERSION) == b"version"
+		assert http_parser_lenient_description (HTTP_PARSER_LENIENT_VERSION) == b"any HTTP version"
+		assert http_parser_lenient_to_string (HTTP_PARSER_LENIENT_NONE) == b"none"
+		assert http_stage_to_string (HTTP_STAGE_REQUEST_LINE) == b"Request Line"
+		assert http_stage_label (HTTP_STAGE_REQUEST_LINE) == b"request_line"
+		assert http_abort_reason_label (HTTP_ABORT_REASON_RESET) == b"reset"
+		assert http_client_state_to_string (HTTP_CLIENT_STATE_CONNECTED) == b"Connected"
 
 class TestRoutes:
 
@@ -164,3 +258,14 @@ class TestRoutes:
 	def test_group_class_root (self, cerver):
 		api = HttpGroup.create (http_cerver_get (cerver), "api/root")
 		assert api.root (REQUEST_METHOD_GET, _handler)
+
+	def test_methods_of_llhttp (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+		api = http_group (http_cerver, "api/dav", REQUEST_METHOD_GET, _handler)
+		api.route (REQUEST_METHOD_PROPFIND, "files") (_handler)
+		api.route (REQUEST_METHOD_QUERY, "search") (_handler)
+		api.route (REQUEST_METHOD_MSEARCH, "devices") (_handler)
+
+		assert {
+			("PROPFIND", "/api/dav/files"), ("QUERY", "/api/dav/search"), ("M-SEARCH", "/api/dav/devices")
+		} <= _endpoints (http_cerver)

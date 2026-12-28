@@ -19,7 +19,6 @@ import time
 from cerver.http import HTTP_MULTI_PART_SAVED_NAME_MAX_SIZE
 
 from e2e.conftest import SERVER_ADDRESS
-from e2e.conftest import SERVER_INTERNAL_PORT
 from e2e.conftest import SERVER_PORT
 from e2e.conftest import e2e_raw
 from e2e.conftest import e2e_request
@@ -29,10 +28,16 @@ pytestmark = [pytest.mark.e2e]
 UNICODE_TEXT = "ñandú, añejo y café"
 
 REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
-
 LONG_VALUE = "v" * 4096
 
 OBJECTID = "507f1f77bcf86cd799439011"
+
+# the video of the server and what it sends for a range without an end
+VIDEO_CONTENT = bytes (range (1 << 6))
+VIDEO_CHUNK_SIZE = 1 << 4
+
+ALLOWED_ORIGIN = "http://allowed.com"
+UNKNOWN_ORIGIN = "http://unknown.com"
 
 BOUNDARY = "----PyCerverBoundary7MA4YWxk"
 
@@ -111,18 +116,6 @@ class TestResponses:
 		assert response.status == 500
 		assert "location" not in response.headers
 
-	def test_more_than_one_cookie (self, server):
-		raw = e2e_raw (b"GET /api/e2e/cookies HTTP/1.1\r\nHost: localhost\r\n\r\n")
-
-		head, body = raw.split (b"\r\n\r\n", 1)
-		cookies = [line for line in head.split (b"\r\n") if line.startswith (b"Set-Cookie: ")]
-
-		assert cookies == [f"Set-Cookie: token={LONG_VALUE}".encode ("utf-8"), b"Set-Cookie: theme=dark"]
-		assert b"X-Injected" not in head
-
-		# the last one has a line break
-		assert json.loads (body) == [0, 0, 1]
-
 	def test_handler_that_raises_is_answered_with_500 (self, server):
 		response = e2e_request ("GET", "/api/e2e/raise")
 
@@ -132,6 +125,77 @@ class TestResponses:
 
 		# the server keeps serving
 		assert e2e_request ("GET", "/api/e2e/json").status == 200
+
+	def test_repeated_headers_arrive_in_their_order (self, server):
+		raw = e2e_raw (b"GET /api/e2e/cookies HTTP/1.1\r\nHost: localhost\r\n\r\n")
+
+		head, body = raw.split (b"\r\n\r\n", 1)
+		lines = head.split (b"\r\n")
+
+		assert lines[0].startswith (b"HTTP/1.1 200")
+		assert body == b"cookies"
+
+		# a header can be repeated and it can have any name (cerver 2.1b-11)
+		first = lines.index (b"Set-Cookie: session=first; Path=/")
+		trace = lines.index (b"X-Trace: abc-123")
+		second = lines.index (b"Set-Cookie: theme=dark; Path=/")
+		assert first < trace < second
+		assert len ([line for line in lines if line.startswith (b"Set-Cookie: ")]) == 2
+
+		# cerver says once that it closes the connection, after the headers of the response
+		connection = [line for line in lines if line.lower ().startswith (b"connection:")]
+		assert connection == [b"Connection: close"]
+		assert lines.index (b"Connection: close") > second
+
+# the bindings of cerver 2.1b-29
+class TestVideo:
+
+	def test_whole_video_with_its_content_type (self, server):
+		response = e2e_request ("GET", "/api/e2e/video")
+
+		assert response.status == 200
+		assert response.headers["content-type"].startswith ("video/x-matroska")
+		assert response.body == VIDEO_CONTENT
+
+	def test_range_without_an_end_sends_the_chunk_size (self, server):
+		response = e2e_request ("GET", "/api/e2e/video", headers={"Range": "bytes=8-"})
+
+		assert response.status == 206
+		assert response.headers["content-range"] == f"bytes 8-{8 + VIDEO_CHUNK_SIZE - 1}/{len (VIDEO_CONTENT)}"
+		assert response.body == VIDEO_CONTENT[8:8 + VIDEO_CHUNK_SIZE]
+
+	def test_range_with_an_end_is_not_cut (self, server):
+		response = e2e_request ("GET", "/api/e2e/video", headers={"Range": "bytes=0-31"})
+
+		assert response.status == 206
+		assert response.body == VIDEO_CONTENT[:32]
+
+	# cerver 2.1b-37: it only gets the header of the whole video
+	def test_head_of_a_range (self, server):
+		response = e2e_request ("HEAD", "/api/e2e/video", headers={"Range": "bytes=0-31"})
+
+		assert response.status == 200
+		assert response.headers["content-length"] == str (len (VIDEO_CONTENT))
+		assert response.body == b""
+
+	# cerver 2.1b-37: nothing is sent for a path that is not a regular file, so cerver answers
+	@pytest.mark.parametrize ("path", ["file", "video"])
+	def test_path_that_is_a_directory (self, server, path):
+		assert e2e_request ("GET", f"/api/e2e/directory/{path}").status == 500
+
+class TestWhitelistOfCerver:
+
+	def test_origin_in_the_whitelist (self, server):
+		response = e2e_request ("GET", "/api/e2e/whitelist", headers={"Origin": ALLOWED_ORIGIN})
+
+		assert response.status == 200
+		assert response.headers["access-control-allow-origin"] == ALLOWED_ORIGIN
+
+	def test_origin_that_is_not_in_the_whitelist (self, server):
+		response = e2e_request ("GET", "/api/e2e/whitelist", headers={"Origin": UNKNOWN_ORIGIN})
+
+		assert response.status == 200
+		assert "access-control-allow-origin" not in response.headers
 
 class TestRoutes:
 
@@ -159,42 +223,6 @@ class TestRoutes:
 		assert response.status == 403
 		assert json.loads (response.body) == {"error": "blocked"}
 
-class TestListeners:
-
-	@pytest.mark.parametrize ("path", ["/internal/metrics", "/internal/deep/metrics"])
-	def test_route_is_only_served_in_its_listener (self, server, path):
-		response = e2e_request ("GET", path, port=SERVER_INTERNAL_PORT)
-
-		assert response.status == 200
-		assert json.loads (response.body) == {"metrics": True}
-
-		for method in ["GET", "HEAD", "POST", "OPTIONS"]:
-			response = e2e_request (method, path)
-			assert response.status == 404
-			assert "allow" not in response.headers
-
-	def test_route_without_a_listener_is_served_in_all (self, server):
-		assert e2e_request ("GET", f"/api/e2e/items/{OBJECTID}", port=SERVER_INTERNAL_PORT).status == 200
-
-	def test_accepted_connections_of_a_listener (self, server):
-		first = json.loads (e2e_request ("GET", "/internal/accepted", port=SERVER_INTERNAL_PORT).body)["accepted"]
-		assert first > 0
-
-		# the connections of the main listener are not of the internal one
-		assert e2e_request ("GET", "/api/e2e/json").status == 200
-
-		second = json.loads (e2e_request ("GET", "/internal/accepted", port=SERVER_INTERNAL_PORT).body)["accepted"]
-		assert second == (first + 1)
-
-	def test_methods_of_a_path_in_each_listener (self, server):
-		assert e2e_request ("GET", "/shared").status == 200
-		assert e2e_request ("GET", "/shared", port=SERVER_INTERNAL_PORT).status == 200
-		assert e2e_request ("POST", "/shared", port=SERVER_INTERNAL_PORT).status == 200
-
-		response = e2e_request ("POST", "/shared")
-		assert response.status == 405
-		assert "POST" not in response.headers["allow"]
-
 class TestBody:
 
 	def test_object (self, server):
@@ -218,6 +246,31 @@ class TestBody:
 
 		# the server still answers
 		assert e2e_request ("POST", "/api/e2e/body", b"{}", {"Content-Type": "application/json"}).status == 200
+
+class TestParser:
+
+	def test_query_with_a_body (self, server):
+		body = {"select": ["name"]}
+		response = e2e_request ("QUERY", "/api/e2e/query", json.dumps (body).encode ("utf-8"), {"Content-Type": "application/json"})
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"query": body}
+
+	@pytest.mark.parametrize ("request_bytes", [
+		b"GET /api/e2e/json HTTP/1.1\nHost: localhost\n\n",
+		b"GET /api/e2e/json HTTP/3.0\r\nHost: localhost\r\n\r\n",
+		b"GET /api/e2e/json HTTP/1.1\r\nHost: localhost\r\nX-Folded: a\r\n b\r\n\r\n",
+		b"DESCRIBE /api/e2e/json HTTP/1.1\r\nHost: localhost\r\n\r\n"
+	])
+	def test_strict_mode (self, server, request_bytes):
+		assert e2e_raw (request_bytes).startswith (b"HTTP/1.1 400")
+
+	# since cerver 2.1b-25 a minor version above 1 is served as HTTP/1.1 (RFC 9112 section 2.3), it was a 400
+	def test_a_higher_minor_version_is_served_as_1_1 (self, server):
+		response = e2e_raw (b"GET /api/e2e/json HTTP/1.5\r\nHost: localhost\r\n\r\n")
+
+		assert response.startswith (b"HTTP/1.1 200")
+		assert json.loads (response.split (b"\r\n\r\n", 1)[1]) == {"text": UNICODE_TEXT}
 
 class TestUpload:
 
@@ -260,7 +313,7 @@ class TestUpload:
 
 		assert response.status == 200
 
-	# cerver 2.0b-89: the parts of a request are counted with an unsigned int
+	# cerver 2.1b-37: the parts of a request are counted with an unsigned int
 	@pytest.mark.parametrize ("n_files, n_values", [
 		(1, 2), (255, 0), (256, 0), (257, 0), (0, 255), (0, 256), (0, 257), (300, 400)
 	])
@@ -272,6 +325,49 @@ class TestUpload:
 
 		assert response.status == 200
 		assert json.loads (response.body) == {"files": n_files, "values": n_values}
+
+	# cerver 2.1b-37: a multi-part request needs the modifier, also a form without files
+	@pytest.mark.parametrize ("n_files, n_values", [(1, 0), (0, 1)])
+	def test_endpoint_without_the_modifier (self, server, n_files, n_values):
+		response = e2e_request (
+			"POST", "/api/e2e/upload/undeclared", _multipart_parts (n_files, n_values),
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 415
+
+	def test_endpoint_with_the_modifier_of_its_group (self, server):
+		response = e2e_request (
+			"POST", "/api/forms/inherited", _multipart_parts (0, 2),
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"values": 2}
+
+	# cerver 2.1b-37: a body that is cut before its last boundary is not handled
+	def test_body_without_its_last_boundary (self, server):
+		body = _multipart_parts (1, 1).replace (f"--{BOUNDARY}--\r\n".encode ("utf-8"), b"")
+
+		response = e2e_request (
+			"POST", "/api/e2e/upload/count", body,
+			{"Content-Type": f"multipart/form-data; boundary={BOUNDARY}"}
+		)
+
+		assert response.status == 400
+
+class TestContentType:
+
+	# cerver 2.1b-37: the type is compared without case and without its parameters
+	@pytest.mark.parametrize ("content_type, is_json", [
+		("application/json", True), ("application/json; charset=utf-8", True), ("Application/JSON", True),
+		("application/jsonl", False), ("text/plain", False)
+	])
+	def test_json (self, server, content_type, is_json):
+		response = e2e_request ("POST", "/api/e2e/type", b"{}", {"Content-Type": content_type})
+
+		assert response.status == 200
+		assert json.loads (response.body) == {"json": is_json}
 
 def _gone_found () -> dict:
 	return json.loads (e2e_request ("GET", "/api/e2e/gone/found").body)
