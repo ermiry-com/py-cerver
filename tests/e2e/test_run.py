@@ -5,6 +5,8 @@ Bugs these tests fixed:
   handler only after cerver_start () returned, and it never returned
 - cerver_start () set its running flag without a condition, so a cerver_shutdown () from
   another thread before it was lost too and the cerver kept accepting (cerver 2.0b-60)
+- the handler of the signal set an Event, whose lock is not reentrant: a signal that arrived while the
+  main thread had it, or right after another one, hung the process
 """
 
 import pytest
@@ -29,6 +31,7 @@ RUN_SCRIPT = Path (__file__).parent / "run.py"
 SERVE_PORT = 8091
 RACE_PORT = 8200
 FAILED_PORT = 8092
+LINES_PORT = 8110
 
 FAILED_NAME = b"pycerver-run-failed"
 FAILED_CONNECTION_QUEUE = 4
@@ -67,8 +70,7 @@ class TestRun:
 		process = start (["python3", "-u", str (RUN_SCRIPT), "serve", str (SERVE_PORT)])
 
 		listening = wait_listening (process, SERVE_PORT)
-		process.send_signal (signal.SIGTERM)
-		code = stop (process)
+		code = stop (process, number=signal.SIGTERM)
 
 		assert listening, output (process)
 		assert code == 0, output (process)
@@ -85,6 +87,19 @@ class TestRun:
 			code = None
 
 		assert code == 0, f"the race exited {code}:\n{output (process)}"
+
+	def test_a_signal_in_any_line_of_the_wait_stops_it (self):
+		process = start (["python3", "-u", str (RUN_SCRIPT), "lines", str (LINES_PORT)])
+
+		try:
+			code = process.wait (timeout=RACE_SECONDS)
+
+		except subprocess.TimeoutExpired:
+			process.kill ()
+			process.wait ()
+			code = None
+
+		assert code == 0, f"the cerver exited {code}:\n{output (process)}"
 
 	def test_a_cerver_that_fails_to_start_returns_without_a_signal (self):
 		# without a handler type cerver_start () fails at once, in this process
