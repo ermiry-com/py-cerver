@@ -186,6 +186,71 @@ class HttpApp (HttpGroup):
 		self.owner: Thread | None = None
 		self.left = False
 
+	def start (self) -> None:
+		"""Starts the application and returns when it takes connections; stop () ends it.
+
+		One that was already asked to stop does not stay started, and it is not an error.
+
+		Raises:
+			HttpAppError: If it already started once, or it could not: the log of cerver tells why.
+		"""
+		with self.lifecycle:
+			self.check_open ()
+			self.frozen = True
+			self.owner = current_thread ()
+
+			library_start ()
+			live_applications.append (self)
+
+			try:
+				self.create ()
+				self.start_threads ()
+				self.started.wait ()
+
+			except BaseException:
+				self.finish ()
+				raise
+
+			finally:
+				self.owner = None
+
+			if ((self.start_failed) or (self.stopping)):
+				self.finish ()
+
+		self.check_started ()
+
+	def check_started (self) -> None:
+		"""Raises an HttpAppError when the cerver failed, also after it told that it started."""
+		if (self.start_failed):
+			raise HttpAppError (f"cerver could not start in the port {self.port}, its log has the reason")
+
+	def start_threads (self) -> None:
+		"""Starts the threads of the requests, and the one of the cerver. Each one is kept before it exists."""
+		for index in range (self.threads):
+			worker = AppThread (
+				target=worker_run, args=(self.queue, self.routes, self.retained),
+				name=f"{self.name}-{index}", daemon=True
+			)
+			self.workers.append (worker)
+			worker.start ()
+
+		self.starter = AppThread (target=self.serve, name=f"{self.name}-cerver", daemon=True)
+		self.starter.start ()
+
+	def serve (self) -> None:
+		"""The thread of the cerver. The signals of the process are for the main thread, not for the ones of cerver."""
+		signal.pthread_sigmask (signal.SIG_BLOCK, signal.valid_signals ())
+
+		if (not self.abandoned):
+			self.start_failed = bool (bindings.cerver_start (self.cerver))
+
+		self.started.set ()
+
+	def handle_started (self, data: int) -> None:
+		"""The event of a cerver that already listens, it runs in the thread of the cerver."""
+		bindings.cerver_event_data_delete (data)
+		self.started.set ()
+
 	def create (self) -> None:
 		"""Creates the cerver with its settings, its queue and its routes."""
 		self.cerver = bindings.cerver_create_web (lib_c_string (self.name), self.port, CONNECTION_QUEUE)
