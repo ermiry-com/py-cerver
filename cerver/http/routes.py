@@ -1,318 +1,169 @@
-"""The routes of the first routes API, and the types of the handlers of every route."""
+"""The routes of an application: its groups, and what runs for each request."""
 
-from ctypes import CFUNCTYPE, POINTER
-from ctypes import c_void_p, c_int, c_uint, c_char_p, c_bool, c_double, c_size_t
-from typing import TypeAlias
+from inspect import isasyncgenfunction
+from inspect import iscoroutinefunction
+from inspect import isgeneratorfunction
+from typing import Any
+from typing import Callable
 
-from ..lib import lib_function
+from ..native import Context as HttpContext
 
-from .requests.methods import HttpRequestMethod
+from .errors import HttpAppError
 
-__all__ = [
-	"HTTP_ROUTE_STATS_DURATION_BUCKETS", "HTTP_ROUTE_METHODS_STRING_SIZE",
-	"HttpRouteModifier",
-	"HTTP_ROUTE_MODIFIER_NONE", "HTTP_ROUTE_MODIFIER_MULTI_PART", "HTTP_ROUTE_MODIFIER_WEB_SOCKET",
-	"HttpRouteAuthType",
-	"HTTP_ROUTE_AUTH_TYPE_NONE", "HTTP_ROUTE_AUTH_TYPE_BEARER", "HTTP_ROUTE_AUTH_TYPE_CUSTOM",
-	"HTTP_ROUTE_AUTH_TYPE_CERTIFICATE",
-	"HttpHandler", "HttpAuthenticationHandler",
-	"HttpDecodeData", "HttpDeleteDecoded", "RouteDeleteCustom",
-	"http_route_modifier_to_string", "http_route_modifier_description",
-	"http_route_auth_type_to_string", "http_route_auth_type_description",
-	"http_route_stats_duration_buckets",
-	"http_route_new", "http_route_delete", "http_route_create", "http_route_set_handler",
-	"http_route_child_add", "http_route_set_modifier", "http_route_set_auth",
-	"http_route_set_decode_data", "http_route_set_decode_data_into_json",
-	"http_route_set_authentication_handler", "http_route_set_authentication_with_body",
-	"http_route_set_pool",
-	"http_route_get_custom_data", "http_route_set_custom_data", "http_route_set_delete_custom_data",
-	"http_route_print", "http_route_methods_string",
-	"http_route_duration_buckets"
-]
+__all__ = ["HttpGroup", "HttpRoute"]
 
-# the buckets of the histogram of the durations of a route, in seconds
-HTTP_ROUTE_STATS_DURATION_BUCKETS = 11
+Handler = Callable[[HttpContext], Any]
 
-# fits every method of REQUEST_METHOD_MAP with its separator
-HTTP_ROUTE_METHODS_STRING_SIZE = 512
+# the values of CerverHttpMethod
+METHODS = {"DELETE": 0, "GET": 1, "POST": 3, "PUT": 4, "PATCH": 28}
 
-HttpRouteModifier: TypeAlias = c_int # type: ignore
-
-HTTP_ROUTE_MODIFIER_NONE = 0
-HTTP_ROUTE_MODIFIER_MULTI_PART = 1
-HTTP_ROUTE_MODIFIER_WEB_SOCKET = 2
-
-HttpRouteAuthType: TypeAlias = c_int # type: ignore
-
-HTTP_ROUTE_AUTH_TYPE_NONE = 0
-HTTP_ROUTE_AUTH_TYPE_BEARER = 1
-HTTP_ROUTE_AUTH_TYPE_CUSTOM = 2
-# the client presents a certificate of TLS that verifies (mTLS), since cerver 2.1b-22
-HTTP_ROUTE_AUTH_TYPE_CERTIFICATE = 3
-
-# void (*) (const HttpReceive *, const HttpRequest *), the handler of a route
-HttpHandler: TypeAlias = CFUNCTYPE (None, c_void_p, c_void_p) # type: ignore
-
-# unsigned int (*) (const HttpReceive *, const HttpRequest *), returns 0 when the request is authenticated
-HttpAuthenticationHandler: TypeAlias = CFUNCTYPE (c_uint, c_void_p, c_void_p) # type: ignore
-
-# void *(*) (void *), creates the decoded data of a JWT from its values
-HttpDecodeData: TypeAlias = CFUNCTYPE (c_void_p, c_void_p) # type: ignore
-HttpDeleteDecoded: TypeAlias = CFUNCTYPE (None, c_void_p) # type: ignore
-
-# void (*) (void *), releases the custom data of a route
-RouteDeleteCustom: TypeAlias = CFUNCTYPE (None, c_void_p) # type: ignore
-
-http_route_modifier_to_string = lib_function (
-	"http_route_modifier_to_string", [HttpRouteModifier], c_char_p,
-	"""Returns the name of a route modifier.
+def path_join (prefix: str, path: str) -> str:
+	"""Joins a prefix and a path, with one / between them and none at the end.
 
 	Args:
-		modifier: An HTTP_ROUTE_MODIFIER_* value.
-
-	Returns:
-		The name, as bytes.
+		prefix: The prefix of the group, "" for the root.
+		path: The path inside of it, with or without its first /.
 	"""
-)
+	parts = [part for part in (prefix.strip ("/"), path.strip ("/")) if (part)]
 
-http_route_modifier_description = lib_function (
-	"http_route_modifier_description", [HttpRouteModifier], c_char_p,
-	"""Returns the description of a route modifier.
+	return "/" + "/".join (parts)
 
-	Args:
-		modifier: An HTTP_ROUTE_MODIFIER_* value.
+def is_deferred (method: Any) -> bool:
+	"""Returns whether a call of a method does not run it: it returns a coroutine or a generator."""
+	return iscoroutinefunction (method) or isasyncgenfunction (method) or isgeneratorfunction (method)
 
-	Returns:
-		The description, as bytes.
+def handler_check (method: Any) -> Any:
+	"""Returns a method that an application can call for a request.
+
+	Raises:
+		HttpAppError: If it can not be called, or it is a coroutine or a generator: its result would be taken as a user
+			or a response.
 	"""
-)
+	if ((not callable (method)) or (is_deferred (method)) or (is_deferred (type (method).__call__))):
+		raise HttpAppError (f"a request needs a method that is not a coroutine or a generator: {method!r}")
 
-http_route_auth_type_to_string = lib_function (
-	"http_route_auth_type_to_string", [HttpRouteAuthType], c_char_p,
-	"""Returns the name of a route auth type.
+	return method
 
-	Args:
-		type: An HTTP_ROUTE_AUTH_TYPE_* value.
+class HttpRoute:
+	"""A handler with its method, its path, and what runs before it."""
 
-	Returns:
-		The name, as bytes.
-	"""
-)
+	def __init__ (self, group: "HttpGroup", method: str, path: str, handler: Handler, auth: Handler | None) -> None:
+		self.group = group
+		self.method = method
+		self.path = path
+		self.handler = handler
+		self.own_auth = auth
 
-http_route_auth_type_description = lib_function (
-	"http_route_auth_type_description", [HttpRouteAuthType], c_char_p,
-	"""Returns the description of a route auth type.
+		# set when the application starts
+		self.auth: Handler | None = None
+		self.middlewares: tuple = ()
 
-	Args:
-		type: An HTTP_ROUTE_AUTH_TYPE_* value.
+	def compile (self) -> None:
+		"""Takes what the route inherits from its groups, the outer ones first."""
+		self.auth = self.own_auth if (self.own_auth is not None) else self.group.find_auth ()
+		self.middlewares = tuple (self.group.find_middlewares ())
 
-	Returns:
-		The description, as bytes.
-	"""
-)
+class HttpGroup:
+	"""A prefix, with the authentication and the middlewares of its routes and of its groups."""
 
-http_route_stats_duration_buckets = lib_function (
-	"http_route_stats_duration_buckets", [], POINTER (c_double),
-	"""Returns the upper bounds of the buckets of the durations of the routes, use http_route_duration_buckets ().
+	def __init__ (self, prefix: str = "", parent: "HttpGroup | None" = None, auth: Handler | None = None) -> None:
+		"""Creates a group, an application does it with its group ().
 
-	Returns:
-		A pointer to HTTP_ROUTE_STATS_DURATION_BUCKETS doubles, in seconds.
-	"""
-)
+		Args:
+			prefix: The complete prefix.
+			parent: The group that has it.
+			auth: The authentication of its routes, the one of the parent without it.
+		"""
+		self.prefix = prefix
+		self.parent = parent
+		self.auth = handler_check (auth) if (auth is not None) else None
 
-http_route_new = lib_function (
-	"http_route_new", [], c_void_p,
-	"""Allocates an empty route.
+		self.middlewares: list = []
+		self.root: HttpGroup = parent.root if (parent) else self
+		self.routes: list = parent.routes if (parent) else []
+		self.frozen = False
 
-	Returns:
-		The HttpRoute, released with http_route_delete ().
-	"""
-)
+	def check_open (self) -> None:
+		"""Raises an HttpAppError when the application already started."""
+		if (self.root.frozen):
+			raise HttpAppError ("the routes are added before the application starts")
 
-http_route_delete = lib_function (
-	"http_route_delete", [c_void_p], None,
-	"""Releases a route that was never registered.
+	def group (self, prefix: str, auth: Handler | None = None) -> "HttpGroup":
+		"""Creates a group inside of this one.
 
-	Args:
-		route_ptr: The HttpRoute.
-	"""
-)
+		Args:
+			prefix: Its prefix, like "/items", after the one of this group.
+			auth: The authentication of its routes, the one of this group without it.
+		"""
+		self.check_open ()
 
-http_route_create = lib_function (
-	"http_route_create", [HttpRequestMethod, c_char_p, c_void_p], c_void_p,
-	"""Creates a route of the first routes API.
+		return HttpGroup (path_join (self.prefix, prefix), self, auth)
 
-	Deprecated since cerver 2.1b-29: the routes go in groups (HttpGroup, http_group_route_add ()).
+	def before (self, middleware: Handler) -> Handler:
+		"""Adds a middleware, that runs after the authentication and before the handlers.
 
-	Args:
-		method: A REQUEST_METHOD_* value.
-		actual_route: The path, as bytes, like b"api/users/:id".
-		handler: An HttpHandler kept by the caller.
+		The next ones and the handler do not run when it answers the request, or when it returns a value: that is the
+		response then. It is used as a decorator.
+		"""
+		self.check_open ()
 
-	Returns:
-		The HttpRoute, owned by the cerver once it is registered.
-	"""
-)
+		self.middlewares.append (handler_check (middleware))
 
-http_route_set_handler = lib_function (
-	"http_route_set_handler", [c_void_p, HttpRequestMethod, c_void_p], None,
-	"""Sets the handler of another method of a route.
+		return middleware
 
-	Args:
-		route: The HttpRoute.
-		method: A REQUEST_METHOD_* value.
-		handler: An HttpHandler kept by the caller.
-	"""
-)
+	def route (self, method: str, path: str = "", auth: Handler | None = None) -> Callable[[Handler], Handler]:
+		"""Returns the decorator that adds a handler.
 
-http_route_child_add = lib_function (
-	"http_route_child_add", [c_void_p, c_void_p], None,
-	"""Adds a child to a route, its path is relative to the parent.
+		Args:
+			method: DELETE, GET, PATCH, POST or PUT; a GET also answers HEAD.
+			path: Its path in the group, with its params: "/:id", or "/:id<objectid>" to validate it.
+			auth: Its authentication, the one of its group without it. It returns the user, that is left in
+				context.user, or None or False to answer with 401.
+		"""
+		if (method not in METHODS):
+			raise HttpAppError (f"unknown method: {method}")
 
-	Args:
-		parent: The HttpRoute.
-		child: The child HttpRoute.
-	"""
-)
+		if (auth is not None):
+			handler_check (auth)
 
-http_route_set_modifier = lib_function (
-	"http_route_set_modifier", [c_void_p, HttpRouteModifier], None,
-	"""Sets the modifier of a route, its children do not take it.
+		def add (handler: Handler) -> Handler:
+			self.check_open ()
 
-	A multi-part request to a route without HTTP_ROUTE_MODIFIER_MULTI_PART is answered with 415, also
-	a form that only has values, and its handler does not run (cerver 2.1b-37).
+			handler_check (handler)
+			self.routes.append (HttpRoute (self, method, path_join (self.prefix, path), handler, auth))
 
-	Args:
-		route: The HttpRoute.
-		modifier: HTTP_ROUTE_MODIFIER_MULTI_PART to receive uploads and multi-part forms.
-	"""
-)
+			return handler
 
-http_route_set_auth = lib_function (
-	"http_route_set_auth", [c_void_p, HttpRouteAuthType], None,
-	"""Sets how a route authenticates its requests.
+		return add
 
-	Args:
-		route: The HttpRoute.
-		auth_type: HTTP_ROUTE_AUTH_TYPE_BEARER (a JWT) or HTTP_ROUTE_AUTH_TYPE_CUSTOM.
-	"""
-)
+	def delete (self, path: str = "", auth: Handler | None = None) -> Callable[[Handler], Handler]:
+		"""Adds the handler of a DELETE, like route ()."""
+		return self.route ("DELETE", path, auth)
 
-http_route_set_decode_data = lib_function (
-	"http_route_set_decode_data", [c_void_p, c_void_p, c_void_p], None,
-	"""Sets how a bearer route creates the decoded data of the JWT.
+	def get (self, path: str = "", auth: Handler | None = None) -> Callable[[Handler], Handler]:
+		"""Adds the handler of a GET, like route ()."""
+		return self.route ("GET", path, auth)
 
-	With event loops it can run in an I/O thread, that reads no other connection until it returns: it must not wait.
+	def patch (self, path: str = "", auth: Handler | None = None) -> Callable[[Handler], Handler]:
+		"""Adds the handler of a PATCH, like route ()."""
+		return self.route ("PATCH", path, auth)
 
-	Args:
-		route: The HttpRoute.
-		decode_data: An HttpDecodeData kept by the caller.
-		delete_decoded_data: An HttpDeleteDecoded kept by the caller, or None.
-	"""
-)
+	def post (self, path: str = "", auth: Handler | None = None) -> Callable[[Handler], Handler]:
+		"""Adds the handler of a POST, like route ()."""
+		return self.route ("POST", path, auth)
 
-http_route_set_decode_data_into_json = lib_function (
-	"http_route_set_decode_data_into_json", [c_void_p], None,
-	"""Makes a bearer route decode the values of the JWT into a JSON string.
+	def put (self, path: str = "", auth: Handler | None = None) -> Callable[[Handler], Handler]:
+		"""Adds the handler of a PUT, like route ()."""
+		return self.route ("PUT", path, auth)
 
-	Args:
-		route: The HttpRoute.
-	"""
-)
+	def find_auth (self) -> Handler | None:
+		"""Returns the authentication of the nearest group that has one."""
+		inherited = self.parent.find_auth () if (self.parent) else None
 
-http_route_set_authentication_handler = lib_function (
-	"http_route_set_authentication_handler", [c_void_p, c_void_p], None,
-	"""Sets the handler that authenticates the requests of a custom route.
+		return self.auth if (self.auth is not None) else inherited
 
-	Args:
-		route: The HttpRoute.
-		authentication_handler: An HttpAuthenticationHandler kept by the caller.
-	"""
-)
+	def find_middlewares (self) -> list:
+		"""Returns the middlewares of the group, after the ones that it inherits."""
+		inherited = self.parent.find_middlewares () if (self.parent) else []
 
-http_route_set_authentication_with_body = lib_function (
-	"http_route_set_authentication_with_body", [c_void_p, c_bool], None,
-	"""Authenticates the requests of a route after their body was received.
-
-	Args:
-		route: The HttpRoute.
-		authentication_with_body: True when the authentication handler needs the body.
-	"""
-)
-
-http_route_set_pool = lib_function (
-	"http_route_set_pool", [c_void_p, c_char_p], None,
-	"""Sets the pool of threads that handles the requests of a route (http_cerver_pool_create ()), with
-	CERVER_HANDLER_TYPE_EVENTS; its children do not inherit it.
-
-	A name that no pool of the cerver has is an error of the routes and the cerver does not start.
-
-	Args:
-		route: The HttpRoute.
-		name: The name of the pool as bytes; None or b"default" for the thpool of the cerver.
-	"""
-)
-
-http_route_get_custom_data = lib_function (
-	"http_route_get_custom_data", [c_void_p], c_void_p,
-	"""Returns the custom data of a route.
-
-	Args:
-		route: The HttpRoute.
-
-	Returns:
-		The data, None if it has none.
-	"""
-)
-
-http_route_set_custom_data = lib_function (
-	"http_route_set_custom_data", [c_void_p, c_void_p], None,
-	"""Sets the custom data of a route.
-
-	Args:
-		route: The HttpRoute.
-		custom_data: The data.
-	"""
-)
-
-http_route_set_delete_custom_data = lib_function (
-	"http_route_set_delete_custom_data", [c_void_p, c_void_p], None,
-	"""Sets how the custom data of a route is released.
-
-	Args:
-		route: The HttpRoute.
-		delete_custom_data: A RouteDeleteCustom kept by the caller, or the address of a C function.
-	"""
-)
-
-http_route_print = lib_function (
-	"http_route_print", [c_void_p], None,
-	"""Prints a route.
-
-	Args:
-		route: The HttpRoute.
-	"""
-)
-
-http_route_methods_string = lib_function (
-	"http_route_methods_string", [c_void_p, c_void_p, c_size_t], c_size_t,
-	"""Writes the methods that have a handler in an array of handlers, like the value of Allow.
-
-	Args:
-		handlers: The array of REQUEST_METHOD_SIZE handlers.
-		buffer: A writable buffer.
-		buffer_size: Its size, HTTP_ROUTE_METHODS_STRING_SIZE is enough.
-
-	Returns:
-		The length that was written.
-	"""
-)
-
-def http_route_duration_buckets () -> list:
-	"""Returns the upper bounds of the buckets of the durations of the routes.
-
-	Returns:
-		The bounds in seconds.
-	"""
-	buckets = http_route_stats_duration_buckets ()
-	return [buckets[index] for index in range (HTTP_ROUTE_STATS_DURATION_BUCKETS)]
+		return [*inherited, *self.middlewares]
