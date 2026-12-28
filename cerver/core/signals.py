@@ -28,6 +28,9 @@ SIGNALS_END = 0
 
 SIGNALS_NO_FD = -1
 
+# the handler of another signal can raise in any line of the end, that goes on where it was
+SIGNALS_CLOSE_TRIES = 64
+
 # more than a struct sigaction of linux and of macOS, that has its handler first
 SIGACTION_SIZE = 256
 
@@ -106,21 +109,19 @@ class CerverSignals:
 	def take (self, number: int) -> None:
 		"""Keeps the handler of a signal and handles it. Until the end nothing raises in the main thread: a handler that
 		does would skip a part of close ()."""
-		action = signals_action (number)
-		handler = signal.signal (number, self.receive)
-
-		if (signals_action_handler (action) == signals_action_handler (signals_action (number))):
-			self.handlers[number] = handler
-			self.actions[number] = action
+		self.actions[number] = signals_action (number)
+		self.handlers[number] = signal.getsignal (number)
+		signal.signal (number, self.receive)
 
 		# a library of C put its own on top of the one that python knows: it stays, and python is not told of the signal
-		else:
-			self.give (number, handler, action)
+		if (signals_action_handler (self.actions[number]) != signals_action_handler (signals_action (number))):
+			self.give (number)
 
-	def give (self, number: int, handler: Callable, action: ctypes.Array) -> None:
+	def give (self, number: int) -> None:
 		"""Gives back a signal with what it had, also its flags (signal.siginterrupt ())."""
-		signal.signal (number, handler)
-		libc.sigaction (number, action, None)
+		signal.signal (number, self.handlers[number])
+		libc.sigaction (number, self.actions[number], None)
+		del self.handlers[number]
 
 	def receive (self, number: int, frame: FrameType | None) -> None:
 		"""The handler of the signals in the meantime."""
@@ -149,42 +150,70 @@ class CerverSignals:
 			pass
 
 	def close (self) -> None:
-		"""Leaves the signals as they were, also after a part of open (). After it nothing uses the cerver."""
+		"""Leaves the signals as they were, also after a part of open (). After it nothing uses the cerver.
+
+		Raises:
+			BaseException: What the handler of another signal raised in the meantime, once everything is as it was.
+		"""
+		raised = None
+
+		for _ in range (SIGNALS_CLOSE_TRIES):
+			try:
+				self.restore ()
+				break
+
+			except BaseException as error:
+				raised = error
+
+		if (raised is not None):
+			raise raised
+
+	def restore (self) -> None:
+		"""Does each step of close () that is left, one that was interrupted is done again."""
 		if (self.mask is not None):
 			signal.pthread_sigmask (signal.SIG_SETMASK, self.mask)
 			self.mask = None
 
-		if (self.watches):
-			signal.set_wakeup_fd (self.previous)
-			self.watches = False
+		self.unwatch ()
 
 		if (self.thread is not None):
+			# with a full pipe it waits for the thread, that reads it
+			os.set_blocking (self.writer, True)
 			os.write (self.writer, bytes ((SIGNALS_END, )))
 			self.thread.join ()
 			self.thread = None
 
 		self.release ()
 
+	def unwatch (self) -> None:
+		"""Gives back the file descriptor of the signals."""
+		if (self.watches):
+			try:
+				signal.set_wakeup_fd (self.previous)
+
+			# its owner closed it
+			except (OSError, ValueError):
+				signal.set_wakeup_fd (SIGNALS_NO_FD)
+
+			self.watches = False
+
 	def release (self) -> None:
 		"""Gives back the handlers of the application and closes the pipe."""
-		for number, handler in self.handlers.items ():
-			self.give (number, handler, self.actions[number])
+		for number in list (self.handlers):
+			self.give (number)
 
-		self.handlers = {}
+		reader, self.reader = self.reader, SIGNALS_NO_FD
+		if (reader != SIGNALS_NO_FD):
+			os.close (reader)
 
-		for descriptor in (self.reader, self.writer):
-			if (descriptor != SIGNALS_NO_FD):
-				os.close (descriptor)
-
-		self.reader = self.writer = SIGNALS_NO_FD
+		writer, self.writer = self.writer, SIGNALS_NO_FD
+		if (writer != SIGNALS_NO_FD):
+			os.close (writer)
 
 	def forked (self) -> None:
 		"""Leaves a child process with the signals of the application: with the pipe of its parent, a SIGTERM to the child
 		would stop the cerver of the parent."""
-		if (self.watches):
-			signal.set_wakeup_fd (self.previous)
-			self.watches = False
-
+		self.unwatch ()
 		self.release ()
 
 	def deliver (self) -> None:
@@ -232,7 +261,9 @@ def cerver_signals_start (cerver: int, start: Callable, shutdown: Callable) -> i
 		return start (cerver)
 
 	finally:
-		signals.close ()
-		signals_active.clear ()
+		try:
+			signals.close ()
 
-		signals.deliver ()
+		finally:
+			signals_active.clear ()
+			signals.deliver ()
