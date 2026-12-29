@@ -19,10 +19,10 @@ __all__ = [
 	"pycerver_version_print_version_name"
 ]
 
-PYCERVER_VERSION = "1.2.2"
-PYCERVER_VERSION_NAME = "Release 1.2.2"
-PYCERVER_VERSION_DATE = "28/12/2026"
-PYCERVER_VERSION_TIME = "17:58 CST"
+PYCERVER_VERSION = "1.2.3"
+PYCERVER_VERSION_NAME = "Release 1.2.3"
+PYCERVER_VERSION_DATE = "29/12/2026"
+PYCERVER_VERSION_TIME = "04:17 CST"
 PYCERVER_VERSION_AUTHOR = "Erick Salas"
 
 # the version of cerver whose API this release binds
