@@ -5,7 +5,8 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 
 ## 1.3b-2 (from 1.3b-1)
 
-1.3b-2 takes the same cervers as 1.3b-1, from 2.1b-41. Nothing has to change in a service.
+1.3b-2 needs cerver 2.1.1 or a newer one of the 2.x line, 1.3b-1 also took the ones from 2.1b-41. It has everything that
+changed until 1.2.2, whose entries are below: the limit of the fields of a request is the one that a service can notice.
 
 - **A signal always stops a `cerver_start ()` of the main thread.** A SIGINT or a SIGTERM with a handler of
   `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before.
