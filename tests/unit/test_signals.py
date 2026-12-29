@@ -269,10 +269,14 @@ class TestStops:
 
 	def test_it_can_start_again (self, cerver):
 		before = state ()
+		senders = []
+
+		# from the start: one that comes before the signals are watched is of the application, and nothing would stop it
+		cerver.before = lambda: senders.append (later (send (signal.SIGTERM), 0.005))
+
 		for _ in range (32):
-			sender = later (send (signal.SIGTERM), 0.005)
 			cerver.run ()
-			sender.join ()
+			senders.pop ().join ()
 
 		assert cerver.stops == 32
 		assert state () == before
