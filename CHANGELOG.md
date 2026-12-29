@@ -1,22 +1,10 @@
 ## General
-- Released pycerver 1.1.29, for the cervers 2.0 from 2.0.4: a signal always stops a service that runs cerver_start () in its main thread
-
-## Core
-- A SIGINT or a SIGTERM stops the cerver at once, also with many clients that connect all the time: before, some signals were lost
-- The handlers of signal.signal () are called when cerver_start () returns, as before
-- cerver_start () is now a function of Python, & cerver_start_wait () is the one of ctypes
+- Released pycerver 1.1.30, for the cervers 2.0 from 2.0.4: its packages & its image have the limits to the fields of a request of cerver 2.0.12
 
 ## Packages
-- The compiled packages & the image have cerver 2.0.11, before it was 2.0.5
-- With it, when a service stops, the clients that do not read their response or that send their request slowly are cut in the end of its drain
-- With it a response with a status 1xx, 204 or 304 never has a body, & a strong ETag is sent as a weak one when its body is compressed
-- The image has the tags 1.1.29 & 1.1: the tag latest does not move, it stays in the 1.1.28
+- The compiled packages & the image have cerver 2.0.12, before it was 2.0.11
+- With it a request with more than 4096 fields in its query or in its form is answered with 400
+- The image has the tags 1.1.30 & 1.1: the tag latest does not move, it stays in the 1.1.28
 
 ## Docs
-- Added to the guide the processes that a handler creates, & what a signal does to them
-- Fixed the chapter that measures a service: the log was empty out of the image of the tests
-- Added the changes of the signals & the ones of cerver 2.0.11 to the incompatibilities
-
-## Tests
-- Added the tests of the signals that stop a busy cerver, & the ones of a Ctrl+C that is typed in a terminal
-- The blocks of the guide run without the variables that only the image of the tests has
+- Added the limits of the fields to the incompatibilities
