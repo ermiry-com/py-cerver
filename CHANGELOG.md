@@ -1,10 +1,13 @@
 ## General
-- Released pycerver 1.2.3: its packages & its image have cerver 2.1.3
+- Released pycerver 1.2.4: a response takes less CPU when many threads work at once
+
+## HTTP
+- The short C functions that every response uses keep the GIL, each release of it was a switch of threads
+- With 8 connections that are reused it answered from 28 to 40 % more requests than 1.2.2, & from 4 to 11 % more with new ones
 
 ## Packages
-- The compiled packages & the image have cerver 2.1.3, before it was 2.1.1
-- With it a multipart/form-data request with a part that has more than 16 params in its header is answered with 400
-- The image has the tags 1.2.3 & 1.2: the tag latest does not move, it stays in the 1.1.28
+- The compiled packages & the image have cerver 2.1.3, as in 1.2.3
+- The image has the tags 1.2.4 & 1.2: the tag latest does not move, it stays in the 1.1.28
 
 ## Tests
-- Fixed the test of many starts, that could send its signal before the signals were watched
+- Added the e2e tests of a process that stops while many threads create & release responses
