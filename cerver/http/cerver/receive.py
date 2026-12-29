@@ -252,7 +252,8 @@ http_receive_get_stage = lib_function (
 
 	Returns:
 		An HTTP_STAGE_* value.
-	"""
+	""",
+	keeps_gil=True
 )
 
 http_receive_get_client_state = lib_function (
