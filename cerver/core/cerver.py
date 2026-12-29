@@ -29,7 +29,7 @@ __all__ = [
 	"CERVER_DEFAULT_POOL_THREADS", "CERVER_DEFAULT_THPOOL_QUEUE_SIZE",
 	"CERVER_OVERLOAD_WAIT_TIMEOUT", "CERVER_DEFAULT_DRAIN_TIMEOUT", "CERVER_DRAIN_GRACE_TIMEOUT",
 	"CERVER_DEFAULT_SEND_TIMEOUT", "CERVER_DEFAULT_SOCKETS_INIT",
-	"CERVER_DEFAULT_POLL_FDS", "CERVER_DEFAULT_POLL_TIMEOUT",
+	"CERVER_DEFAULT_POLL_FDS", "CERVER_DEFAULT_POLL_TIMEOUT", "CERVER_DEFAULT_POLL_SEND_TIMEOUT",
 	"CERVER_DEFAULT_MAX_INACTIVE_TIME", "CERVER_DEFAULT_CHECK_INACTIVE_INTERVAL",
 	"CERVER_DEFAULT_AUTH_REQUIRED", "CERVER_DEFAULT_MAX_AUTH_TRIES",
 	"CERVER_DEFAULT_ON_HOLD_POLL_FDS", "CERVER_DEFAULT_ON_HOLD_TIMEOUT",
@@ -72,6 +72,7 @@ __all__ = [
 	"cerver_set_send_timeout", "cerver_set_sockets_pool_init",
 	"cerver_set_inactive_clients", "cerver_set_handler_type",
 	"cerver_set_handle_detachable_threads", "cerver_set_poll_time_out",
+	"cerver_set_poll_send_timeout_milliseconds",
 	"cerver_set_auth", "cerver_set_auth_max_tries", "cerver_set_auth_method",
 	"cerver_set_on_hold_poll_timeout", "cerver_set_on_hold_timeout",
 	"cerver_set_on_hold_max_bad_packets", "cerver_set_on_hold_check_packets",
@@ -128,6 +129,9 @@ CERVER_DEFAULT_SOCKETS_INIT = 10
 
 CERVER_DEFAULT_POLL_FDS = 128
 CERVER_DEFAULT_POLL_TIMEOUT = 2000
+
+# the milliseconds that a send of the main poll waits for a client
+CERVER_DEFAULT_POLL_SEND_TIMEOUT = 1000
 
 CERVER_DEFAULT_MAX_INACTIVE_TIME = 60
 CERVER_DEFAULT_CHECK_INACTIVE_INTERVAL = 30
@@ -686,6 +690,25 @@ cerver_set_poll_time_out = lib_function (
 	Args:
 		cerver: The cerver.
 		poll_timeout: The timeout in milliseconds.
+	"""
+)
+
+cerver_set_poll_send_timeout_milliseconds = lib_function (
+	"cerver_set_poll_send_timeout_milliseconds", [c_void_p, c_uint32], None,
+	"""Sets how long a send of the main poll waits for a client, since cerver 2.2.
+
+	With CERVER_HANDLER_TYPE_POLL a single thread receives from every client and runs the direct handlers, so one that asks
+	and does not read makes the others wait. If the whole packet does not fit in its socket in this time, its connection
+	is closed. The wait for another thread that is sending to the client and the one for the socket have this time each,
+	so a packet takes at most twice as long. The poll of the connections that wait to authenticate has it too, with any
+	handler type.
+
+	It can cut a client that is slow and not wrong: a cerver that sends big packets from its direct handlers sets a longer
+	limit. The responses of HTTP have their own timeouts and not this one.
+
+	Args:
+		cerver: The cerver, before cerver_start ().
+		timeout: The milliseconds, CERVER_DEFAULT_POLL_SEND_TIMEOUT by default; 0 only uses cerver_set_send_timeout ().
 	"""
 )
 

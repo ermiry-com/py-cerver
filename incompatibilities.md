@@ -17,6 +17,8 @@ changed until 1.2.2, whose entries are below: the limit of the fields of a reque
   A process that is forked from another thread in the meantime has the handlers of the application.
 - **`cerver_start ()` is a function of Python.** It does not have `argtypes` nor `restype`; the function of ctypes is
   `cerver_start_wait ()`, that does what `cerver_start ()` did.
+- **New:** `cerver_set_poll_send_timeout_milliseconds ()`, the time that a send of the main poll waits for a client. Since
+  cerver 2.2 it is one second by default, and the send timeout was the only limit before.
 
 This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
 and a process that a handler of a request creates, with `subprocess`, `multiprocessing` or `os.fork ()`, starts with both
