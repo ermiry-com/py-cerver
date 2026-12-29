@@ -3,6 +3,16 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.31 (from 1.1.30)
+
+1.1.31 takes the same cervers as 1.1.30.
+
+- **The compiled packages and the image bring cerver 2.0.14,** before it was the 2.0.12. Its other changes are in the
+  `incompatibilities.md` of cerver.
+- **The header of a part of a multipart/form-data request can have up to 16 params** (the name, the filename and the
+  others of its `Content-Disposition`), and so can the `Content-Type` of the request. A request that goes over it in any
+  of them is answered with 400 and its handler does not run.
+
 ## 1.1.30 (from 1.1.29)
 
 1.1.30 takes the same cervers as 1.1.29.
