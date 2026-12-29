@@ -5,8 +5,9 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 
 ## 1.3b-2 (from 1.3b-1)
 
-1.3b-2 needs cerver 2.1.1 or a newer one of the 2.x line, 1.3b-1 also took the ones from 2.1b-41. It has everything that
-changed until 1.2.2, whose entries are below: the limit of the fields of a request is the one that a service can notice.
+1.3b-2 needs cerver 2.2 or a newer one of the 2.x line, 1.3b-1 took the nightly ones from 2.1b-41: a stable 2.1 does not
+have the functions of the async handlers and the live events. It has everything that changed until 1.2.2, whose entries
+are below: the limit of the fields of a request is the one that a service can notice.
 
 - **A signal always stops a `cerver_start ()` of the main thread.** A SIGINT or a SIGTERM with a handler of
   `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before.
