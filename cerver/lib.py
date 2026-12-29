@@ -42,7 +42,7 @@ CERVER_LIBRARY_PACKAGED_PATH = os.path.join (
 CERVER_LIBRARY_OPENSSL_NAMES = ("libssl.so.3", "libcrypto.so.3")
 
 # the oldest cerver whose functions have the types that the package declares
-CERVER_MINIMUM_VERSION = "2.1.1"
+CERVER_MINIMUM_VERSION = "2.1b-41"
 
 # a release like 2.0 or 2.0.1, or a beta like 2.0b-89
 VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")

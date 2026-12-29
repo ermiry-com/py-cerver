@@ -51,7 +51,7 @@ Check that the package loads its library:
 python3 -c "from cerver import version; print (version)"
 ```
 
-It prints the version of pycerver, like `{'id': '1.2b-37', ..., 'cerver': '2.1.1'}`. Its `cerver` is
+It prints the version of pycerver, like `{'id': '1.2b-37', ..., 'cerver': '2.1b-41'}`. Its `cerver` is
 the oldest cerver that this pycerver works with; the one inside the package is in the file
 `cerver/bundled/version.txt` of where it was installed.
 
