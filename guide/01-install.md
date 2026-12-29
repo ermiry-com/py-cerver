@@ -91,7 +91,7 @@ the headers of OpenSSL:
 apt-get update
 apt-get install -y build-essential wget libssl-dev python3-venv
 
-CERVER=2.0.11
+CERVER=2.0.12
 wget -q -O cerver.tar.gz https://github.com/ermiry/cerver/archive/$CERVER.tar.gz
 tar xzf cerver.tar.gz
 make -C cerver-$CERVER -j4

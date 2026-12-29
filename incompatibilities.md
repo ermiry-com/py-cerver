@@ -3,6 +3,14 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.1.30 (from 1.1.29)
+
+1.1.30 takes the same cervers as 1.1.29.
+
+- **The compiled packages and the image bring cerver 2.0.12,** before it was the 2.0.11, and with it a request has a limit
+  of fields: one with more than 4096 in its query, or in its form (a body with the type
+  `application/x-www-form-urlencoded`), is answered with 400 and its handler does not run.
+
 ## 1.1.29 (from 1.1.28)
 
 1.1.29 takes the same cervers as 1.1.28. Nothing has to change in a service.
