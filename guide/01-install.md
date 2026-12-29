@@ -32,7 +32,7 @@ it is the file that was published before you install it:
 
 <!-- guide: script install -->
 ```bash
-VERSION=1.1.29
+VERSION=1.1.30
 RELEASE=https://github.com/ermiry-com/py-cerver/releases/download/$VERSION
 PACKAGE=pycerver-$VERSION-py3-none-manylinux_2_34_$(uname -m).whl
 
@@ -50,7 +50,7 @@ Check that the package loads its library:
 python3 -c "from cerver import version; print (version)"
 ```
 
-It prints the version of pycerver, like `{'id': '1.1.29', ..., 'cerver': '2.0.4'}`. Its `cerver` is
+It prints the version of pycerver, like `{'id': '1.1.30', ..., 'cerver': '2.0.4'}`. Its `cerver` is
 the oldest cerver that this pycerver works with; the newest ones are the 2.0, and cerver 2.1 needs a
 pycerver of the 1.2 line. The one inside the package is in the file `cerver/bundled/version.txt` of
 where it was installed.
@@ -91,7 +91,7 @@ the headers of OpenSSL:
 apt-get update
 apt-get install -y build-essential wget libssl-dev python3-venv
 
-CERVER=2.0.11
+CERVER=2.0.12
 wget -q -O cerver.tar.gz https://github.com/ermiry/cerver/archive/$CERVER.tar.gz
 tar xzf cerver.tar.gz
 make -C cerver-$CERVER -j4
@@ -108,7 +108,7 @@ tag of its version, that has no library inside:
 python3 -m venv venv
 . venv/bin/activate
 
-VERSION=1.1.29
+VERSION=1.1.30
 pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/$VERSION.tar.gz
 python3 -c "from cerver import version; print (version)"
 ```

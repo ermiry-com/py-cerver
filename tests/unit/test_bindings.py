@@ -78,6 +78,8 @@ EXCLUDED = {
 	"file_open_as_file": "takes a struct stat and returns a FILE *, use open () of Python",
 	"file_open_as_fd": "takes a struct stat, use os.open () of Python",
 	"http_parse_query_into_pairs": "returns a DoubleList that is released with the collections",
+	"http_pairs_set_max": "it needs cerver 2.0.12, and this line takes the ones from 2.0.4",
+	"http_pairs_get_max": "it needs cerver 2.0.12, and this line takes the ones from 2.0.4",
 	"http_route_stats_snapshot": "copies an HttpRouteStats, a struct that is not mirrored",
 	"http_route_file_stats_snapshot": "copies an HttpRouteFileStats, a struct that is not mirrored"
 }
