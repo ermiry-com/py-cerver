@@ -63,7 +63,8 @@ http_response_delete = lib_function (
 
 	Args:
 		response: The HttpResponse, it must not be used after this call.
-	"""
+	""",
+	keeps_gil=True
 )
 
 http_response_get = lib_function (
@@ -400,7 +401,8 @@ http_response_add_content_type_header = lib_function (
 
 	Returns:
 		0 on success, 1 on error.
-	"""
+	""",
+	keeps_gil=True
 )
 
 http_response_add_content_length_header = lib_function (
@@ -413,7 +415,8 @@ http_response_add_content_length_header = lib_function (
 
 	Returns:
 		0 on success, 1 on error.
-	"""
+	""",
+	keeps_gil=True
 )
 
 http_response_add_json_headers = lib_function (
@@ -616,7 +619,8 @@ http_response_create = lib_function (
 
 	Returns:
 		The HttpResponse, released with http_response_delete ().
-	"""
+	""",
+	keeps_gil=True
 )
 
 http_response_compile_header = lib_function (
