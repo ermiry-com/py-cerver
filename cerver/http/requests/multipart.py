@@ -220,6 +220,9 @@ http_request_multi_part_keep_files = lib_function (
 	"http_request_multi_part_keep_files", [c_void_p], None,
 	"""Keeps the files of the request when the cerver deletes the uploads after each request.
 
+	A middleware that stops a request and wants its files calls it before it returns HTTP_MIDDLEWARE_RESULT_STOP:
+	they are deleted if not, also without http_cerver_set_uploads_delete_when_done () (since cerver 2.1.5).
+
 	Args:
 		http_request: The request.
 	"""
