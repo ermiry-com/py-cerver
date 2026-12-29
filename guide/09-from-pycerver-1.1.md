@@ -2,7 +2,7 @@
 
 <!-- guide-needs: curl -->
 
-A service that runs with pycerver 1.1 needs four things to run with the 1.2: cerver 2.1, eleven names
+A service that runs with pycerver 1.1 needs four things to run with the 1.2: cerver 2.1.1, eleven names
 that changed, a look at the clients that read until the connection closes, and a look at three
 settings. This chapter does them with a small service of the 1.1.
 
@@ -11,14 +11,14 @@ the first ones is already there, and this chapter starts from it.
 
 ## cerver and pycerver together
 
-pycerver 1.2 needs cerver 2.1, and pycerver 1.1 needs cerver 2.0: **one does not load with the cerver
+pycerver 1.2 needs cerver 2.1.1, and pycerver 1.1 needs cerver 2.0: **one does not load with the cerver
 of the other,** and since pycerver 1.1.28 the error of `import cerver` says which one it needs. With the
 compiled package of [chapter 1](01-install.md) there is nothing else to do, because it has its cerver
 inside. If your image compiles cerver, change its version and the one of pycerver in the same commit:
 **updating only cerver stops every service that still has the 1.1.**
 
 A `libcerver.so` of the 2.0 that stays in `/usr/local/lib` is used before the one of the package: remove
-it, or install the 2.1 there.
+it, or install the 2.1.1 there.
 
 ## The names
 

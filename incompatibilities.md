@@ -3,6 +3,15 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2.2 (from 1.2.1)
+
+1.2.2 needs cerver 2.1.1 or a newer one of the 2.x line: update both together, the compiled packages and the image have it.
+
+- **A request has a limit of fields.** One with more than 4096 in its query, or in its form (a body with the type
+  `application/x-www-form-urlencoded`), is answered with 400 and its handler does not run. `http_pairs_set_max ()` changes
+  it for the whole process, 0 is no limit.
+- **A cerver 2.1 is rejected** by `import cerver`, with an error that says what to install.
+
 ## 1.2.1 (from 1.2)
 
 1.2.1 takes the same cervers as 1.2, from 2.1. Nothing has to change in a service.

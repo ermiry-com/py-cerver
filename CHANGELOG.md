@@ -1,19 +1,18 @@
 ## General
-- Released pycerver 1.2.1, for cerver 2.1 or newer: a signal always stops a service that runs cerver_start () in its main thread
+- Released pycerver 1.2.2: it needs cerver 2.1.1 or newer, that has limits to the fields of a request, & it does not load with cerver 2.1
 
 ## Core
-- Fixed the signals that cerver_start () lost in the main thread: while it started, &, with a thread for each connection, while clients connected all the time
-- A SIGINT or a SIGTERM stops the cerver at once
-- The handlers of signal.signal () are called when cerver_start () returns, as before
-- cerver_start () is now a function of Python, & cerver_start_wait () is the one of ctypes
+- The oldest cerver is the 2.1.1, an older one is rejected with an error that says what to install
+
+## HTTP
+- Added http_pairs_set_max () & http_pairs_get_max (), the limit of the fields of a query & of a form, HTTP_PAIRS_DEFAULT_MAX (4096) by default: a request with more is answered with 400
 
 ## Packages
-- The image has the tags 1.2.1 & 1.2: the tag latest does not move, it stays in the 1.1.28
+- The compiled packages & the image have cerver 2.1.1, before it was 2.1
+- The image has the tags 1.2.2 & 1.2: the tag latest does not move, it stays in the 1.1.28
 
 ## Docs
-- Added to the guide the processes that a handler creates, & what a signal does to them
-- Added the changes of the signals to the incompatibilities
+- Added the limits of the fields to the incompatibilities
 
 ## Tests
-- Added the tests of the signals that stop a busy cerver, with threads & with event loops, & the ones of a Ctrl+C that is typed in a terminal
-- The test of the names that went away finds the entry of the 1.2 by its name
+- Added the tests of the limits of the fields of a query & of a form
