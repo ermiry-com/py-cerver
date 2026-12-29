@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.2.4 | 2.1.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2.3 | 2.1.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2.2 | 2.1.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2.1 | 2.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
@@ -92,7 +93,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2.3.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2.4.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -102,7 +103,7 @@ pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.2.3.tar.
 The releases have compiled packages for Linux `x86_64` and `aarch64` (glibc 2.34 or newer) with their `libcerver.so` inside, so cerver does not need to be compiled. The name of the file has the version without its dash:
 
 ``` bash
-pip install pycerver-1.2.3-py3-none-manylinux_2_34_x86_64.whl
+pip install pycerver-1.2.4-py3-none-manylinux_2_34_x86_64.whl
 ```
 
 - The cerver inside is the one in `cerver/bundled/version.txt`, with its `NOTICE` and its licenses next to it

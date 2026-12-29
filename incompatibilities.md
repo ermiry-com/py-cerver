@@ -3,6 +3,11 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.2.4 (from 1.2.3)
+
+1.2.4 takes the same cervers as 1.2.3. Nothing has to change in a service: five short functions of C keep the GIL while they
+run, and nothing of what they do changes.
+
 ## 1.2.3 (from 1.2.2)
 
 1.2.3 takes the same cervers as 1.2.2.
