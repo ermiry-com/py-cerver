@@ -216,6 +216,49 @@ class TestStops:
 		assert len (found) > 5
 		assert found == [(1, 1)] * len (found)
 
+	def test_a_handler_that_raises_does_not_interrupt_the_open (self, cerver, monkeypatch):
+		signal.signal (signal.SIGINT, signal.default_int_handler)
+		before = state ()
+		set_wakeup_fd, sent = signal.set_wakeup_fd, []
+
+		def set_wakeup_fd_interrupted (*arguments, **named) -> int:
+			previous = set_wakeup_fd (*arguments, **named)
+			if (not sent):
+				sent.append (signal.SIGINT)
+				signal.raise_signal (signal.SIGINT)
+
+			return previous
+
+		monkeypatch.setattr (signals.signal, "set_wakeup_fd", set_wakeup_fd_interrupted)
+
+		with pytest.raises (KeyboardInterrupt):
+			cerver.run ()
+
+		# it was called after the cerver stopped
+		assert (cerver.stops, cerver.events) == (1, ["returned"])
+		assert state () == before
+
+	def test_a_handler_that_raises_before_the_open_leaves_everything_as_it_was (self, cerver, monkeypatch):
+		signal.signal (signal.SIGINT, signal.default_int_handler)
+		before = state ()
+		pthread_sigmask, sent = signal.pthread_sigmask, []
+
+		def pthread_sigmask_late (how: int, mask) -> set:
+			if (mask and (not sent)):
+				sent.append (signal.SIGINT)
+				signal.raise_signal (signal.SIGINT)
+
+			return pthread_sigmask (how, mask)
+
+		monkeypatch.setattr (signals.signal, "pthread_sigmask", pthread_sigmask_late)
+
+		# like a Ctrl+C before cerver_start ()
+		with pytest.raises (KeyboardInterrupt):
+			cerver.run ()
+
+		assert (cerver.stops, cerver.events) == (0, [])
+		assert state () == before
+
 	def test_a_start_that_returns_by_itself_calls_no_handler (self, cerver):
 		before = state ()
 		cerver.needs = 0

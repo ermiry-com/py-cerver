@@ -86,6 +86,12 @@ class CerverSignals:
 		numbers = [number for number in CERVER_STOP_SIGNALS if (callable (signal.getsignal (number)) and (number not in blocked))]
 
 		if (numbers):
+			# close () leaves it as it was, also when the handler of a signal that came just before raises here
+			self.mask = blocked
+
+			# they still have the handlers of the application, and one that raises in the middle would leave a part done
+			signal.pthread_sigmask (signal.SIG_BLOCK, numbers)
+
 			self.reader, self.writer = os.pipe ()
 			os.set_blocking (self.writer, False)
 
@@ -96,13 +102,16 @@ class CerverSignals:
 			for number in numbers:
 				self.take (number)
 
+			# the thread starts with this mask, and it is the one that takes them
+			signal.pthread_sigmask (signal.SIG_SETMASK, self.mask)
+
 			thread = threading.Thread (target=self.watch, name="cerver-signals", daemon=True)
 			thread.start ()
 			self.thread = thread
 
 			# the threads of cerver block them too. Without it, a signal that interrupts accept () would ask for the stop
 			# twice, and the second time ends the wait of a cerver that is leaving
-			self.mask = signal.pthread_sigmask (signal.SIG_BLOCK, list (self.handlers))
+			signal.pthread_sigmask (signal.SIG_BLOCK, list (self.handlers))
 
 	def take (self, number: int) -> None:
 		"""Keeps the handler of a signal and handles it. Until the end nothing raises in the main thread: a handler that
