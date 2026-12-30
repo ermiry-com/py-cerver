@@ -3,28 +3,31 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
-## 1.3b-2 (from 1.3b-1)
+## 1.3b-1 (from 1.2.4)
 
-1.3b-2 needs cerver 2.2 or a newer one of the 2.x line, 1.3b-1 took the nightly ones from 2.1b-41: a stable 2.1 does not
-have the functions of the async handlers and the live events. It has everything that changed until 1.2.2, whose entries
-are below: the limit of the fields of a request is the one that a service can notice.
+1.3b-1 needs cerver 2.2 or a newer one of the 2.x line: a 2.1 does not have the functions of the async handlers and the
+live events, and `import cerver` raises `CerverLibraryError` with it. Its compiled packages bring cerver 2.2 inside. It
+has everything of the stable 1.2, whose entries are below. The first three changes are of the new cerver; its other
+changes are in the `incompatibilities.md` of cerver.
 
-- **A signal always stops a `cerver_start ()` of the main thread.** A SIGINT or a SIGTERM with a handler of
-  `signal.signal ()` stops the cerver at once, and its handler is called when `cerver_start ()` returns, as before.
-  Some signals were lost before, and the process went on until it was killed: one that arrived while the cerver
-  started, and, with `CERVER_HANDLER_TYPE_THREADS`, one that arrived while clients connected all the time.
-- **While `cerver_start ()` runs in the main thread, `signal.getsignal ()` returns another handler** for those two
-  signals, the main thread blocks them, and `signal.set_wakeup_fd ()` is taken. All of it is as it was when it returns.
-  A process that is forked from another thread in the meantime has the handlers of the application.
-- **`cerver_start ()` is a function of Python.** It does not have `argtypes` nor `restype`; the function of ctypes is
-  `cerver_start_wait ()`, that does what `cerver_start ()` did.
-- **New:** `cerver_set_poll_send_timeout_milliseconds ()`, the time that a send of the main poll waits for a client. Since
-  cerver 2.2 it is one second by default, and the send timeout was the only limit before.
+- **The uploaded files of a request that a before middleware stops are deleted when the request ends,** also without
+  `http_cerver_set_uploads_delete_when_done ()`. A middleware that wants them calls
+  `http_request_multi_part_keep_files ()` before it returns `HTTP_MIDDLEWARE_RESULT_STOP`.
+- **With `http_web_socket_settings_set_loop_callbacks ()`, the messages of a WebSocket that arrived together run their
+  methods for about a millisecond** before the loop goes on with its other connections. The rest run after that, in
+  order.
+- **A send of the main poll waits for a client that does not read for one second,** and then its connection is closed: the
+  send timeout was the only limit before. The new `cerver_set_poll_send_timeout_milliseconds ()` changes it.
+- **New:** handlers that are coroutines (`async def`), `http_async ()` and `http_async_handler ()`: they wait without a
+  thread, in one loop of asyncio for the process. A request over the most that can wait is answered with 503.
+- **New:** `http_after ()`, a function that runs once the request ended; the live events with Server-Sent Events
+  (`http_event_stream_*`, `http_cerver_events_*`); and `http_receive_defer ()` with `http_receive_complete ()`, to answer
+  a request from another thread.
 
-This did not change, and a service that creates processes has to know it: the threads of cerver block SIGINT and SIGTERM,
-and a process that a handler of a request creates, with `subprocess`, `multiprocessing` or `os.fork ()`, starts with both
-blocked. `terminate ()` does not stop it, `kill ()` does. The chapter [Deploy](guide/06-deploy.md) of the guide has an
-executor whose processes stop.
+## 1.2.4 (from 1.2.3)
+
+1.2.4 takes the same cervers as 1.2.3. Nothing has to change in a service: five short functions of C keep the GIL while they
+run, and nothing of what they do changes.
 
 ## 1.2.3 (from 1.2.2)
 
