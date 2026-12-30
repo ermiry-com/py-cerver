@@ -18,6 +18,8 @@ from ..network.network import Protocol, PROTOCOL_TCP, MAX_UDP_PACKET_SIZE
 from ..utils.histograms import Histogram
 from ..utils.log import cerver_log_error
 
+from .signals import cerver_signals_start
+
 __all__ = [
 	"CERVER_DEFAULT_ALIAS", "CERVER_DEFAULT_PORT", "CERVER_DEFAULT_PROTOCOL",
 	"CERVER_DEFAULT_USE_IPV6", "CERVER_DEFAULT_IPV6_ONLY", "CERVER_DEFAULT_CONNECTION_QUEUE",
@@ -27,7 +29,7 @@ __all__ = [
 	"CERVER_DEFAULT_POOL_THREADS", "CERVER_DEFAULT_THPOOL_QUEUE_SIZE",
 	"CERVER_OVERLOAD_WAIT_TIMEOUT", "CERVER_DEFAULT_DRAIN_TIMEOUT", "CERVER_DRAIN_GRACE_TIMEOUT",
 	"CERVER_DEFAULT_SEND_TIMEOUT", "CERVER_DEFAULT_SOCKETS_INIT",
-	"CERVER_DEFAULT_POLL_FDS", "CERVER_DEFAULT_POLL_TIMEOUT",
+	"CERVER_DEFAULT_POLL_FDS", "CERVER_DEFAULT_POLL_TIMEOUT", "CERVER_DEFAULT_POLL_SEND_TIMEOUT",
 	"CERVER_DEFAULT_MAX_INACTIVE_TIME", "CERVER_DEFAULT_CHECK_INACTIVE_INTERVAL",
 	"CERVER_DEFAULT_AUTH_REQUIRED", "CERVER_DEFAULT_MAX_AUTH_TRIES",
 	"CERVER_DEFAULT_ON_HOLD_POLL_FDS", "CERVER_DEFAULT_ON_HOLD_TIMEOUT",
@@ -70,6 +72,7 @@ __all__ = [
 	"cerver_set_send_timeout", "cerver_set_sockets_pool_init",
 	"cerver_set_inactive_clients", "cerver_set_handler_type",
 	"cerver_set_handle_detachable_threads", "cerver_set_poll_time_out",
+	"cerver_set_poll_send_timeout_milliseconds",
 	"cerver_set_auth", "cerver_set_auth_max_tries", "cerver_set_auth_method",
 	"cerver_set_on_hold_poll_timeout", "cerver_set_on_hold_timeout",
 	"cerver_set_on_hold_max_bad_packets", "cerver_set_on_hold_check_packets",
@@ -84,7 +87,7 @@ __all__ = [
 	"cerver_handlers_print_info", "cerver_handlers_add",
 	"cerver_get_n_handlers", "cerver_get_n_handlers_alive", "cerver_get_n_handlers_working",
 	"cerver_create", "cerver_create_web",
-	"cerver_start", "cerver_shutdown", "cerver_teardown", "cerver_releases"
+	"cerver_start", "cerver_start_wait", "cerver_shutdown", "cerver_teardown", "cerver_releases"
 ]
 
 CERVER_DEFAULT_ALIAS = "my-cerver"
@@ -126,6 +129,9 @@ CERVER_DEFAULT_SOCKETS_INIT = 10
 
 CERVER_DEFAULT_POLL_FDS = 128
 CERVER_DEFAULT_POLL_TIMEOUT = 2000
+
+# the milliseconds that a send of the main poll waits for a client
+CERVER_DEFAULT_POLL_SEND_TIMEOUT = 1000
 
 CERVER_DEFAULT_MAX_INACTIVE_TIME = 60
 CERVER_DEFAULT_CHECK_INACTIVE_INTERVAL = 30
@@ -687,6 +693,25 @@ cerver_set_poll_time_out = lib_function (
 	"""
 )
 
+cerver_set_poll_send_timeout_milliseconds = lib_function (
+	"cerver_set_poll_send_timeout_milliseconds", [c_void_p, c_uint32], None,
+	"""Sets how long a send of the main poll waits for a client, since cerver 2.2.
+
+	With CERVER_HANDLER_TYPE_POLL a single thread receives from every client and runs the direct handlers, so one that asks
+	and does not read makes the others wait. If the whole packet does not fit in its socket in this time, its connection
+	is closed. The wait for another thread that is sending to the client and the one for the socket have this time each,
+	so a packet takes at most twice as long. The poll of the connections that wait to authenticate has it too, with any
+	handler type.
+
+	It can cut a client that is slow and not wrong: a cerver that sends big packets from its direct handlers sets a longer
+	limit. The responses of HTTP have their own timeouts and not this one.
+
+	Args:
+		cerver: The cerver, before cerver_start ().
+		timeout: The milliseconds, CERVER_DEFAULT_POLL_SEND_TIMEOUT by default; 0 only uses cerver_set_send_timeout ().
+	"""
+)
+
 cerver_set_auth = lib_function (
 	"cerver_set_auth", [c_void_p, c_uint8, c_void_p], c_uint8,
 	"""Requires the new connections to authenticate.
@@ -1046,12 +1071,11 @@ cerver_create_web = lib_function (
 )
 
 # start
-cerver_start = lib_function (
+cerver_start_wait = lib_function (
 	"cerver_start", [c_void_p], c_uint8,
-	"""Starts the cerver and blocks while it accepts connections.
+	"""Starts the cerver and blocks while it accepts connections: the function of cerver, see cerver_start ().
 
-	A cerver started in the main thread of Python only stops when a signal interrupts it;
-	cerver_run () starts it in a thread and stops it with SIGINT or SIGTERM.
+	In the main thread, a signal only stops the cerver when it interrupts its accept ().
 
 	Args:
 		cerver: The cerver.
@@ -1060,6 +1084,21 @@ cerver_start = lib_function (
 		0 when it started and was stopped, 1 on error.
 	"""
 )
+
+def cerver_start (cerver: int) -> int:
+	"""Starts the cerver and blocks while it accepts connections.
+
+	In the main thread, a SIGINT or a SIGTERM with a handler of Python (signal.signal ()) stops the cerver with
+	cerver_shutdown (), and the handler is called once it returns. A signal without one keeps what it does.
+	cerver_run () also ends the async handlers, and it releases the cerver.
+
+	Args:
+		cerver: The cerver.
+
+	Returns:
+		0 when it started and was stopped, 1 on error.
+	"""
+	return cerver_signals_start (cerver, cerver_start_wait, cerver_shutdown)
 
 # end
 cerver_shutdown = lib_function (

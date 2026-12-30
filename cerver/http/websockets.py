@@ -536,6 +536,9 @@ http_web_socket_settings_set_loop_callbacks = lib_function (
 	"http_web_socket_settings_set_loop_callbacks", [c_void_p, c_bool], None,
 	"""With CERVER_HANDLER_TYPE_EVENTS, runs the methods of the connections in the event loop, without a job of
 	the pool; only for methods that end at once (since cerver 2.1b-22).
+
+	The messages that arrived together run their methods for about a millisecond, then the loop goes on with its other
+	connections before the rest of them, in order (since cerver 2.1.5).
 	"""
 )
 

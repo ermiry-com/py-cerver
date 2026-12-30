@@ -15,6 +15,7 @@ from cerver import cerver_run
 from cerver import cerver_set_handler_type
 from cerver import cerver_set_reusable_address_flags
 from cerver import cerver_set_thpool_n_threads
+from cerver.http import HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE
 from cerver.http import HTTP_CONTENT_TYPE_TXT
 from cerver.http import HTTP_HEADER_CONTENT_TYPE
 from cerver.http import HTTP_MIDDLEWARE_RESULT_CONTINUE
@@ -120,6 +121,12 @@ VIDEO_CHUNK_SIZE = 1 << 4
 
 REDIRECT_LOCATION = "/api/e2e/next?a=1&b=<2>"
 
+# longer than the 255 bytes of a line and the 127 of a value with a format, the most of an older cerver
+LONG_VALUE = "v" * 4096
+
+# more than all the headers of a response
+HUGE_LOCATION = "/" + ("h" * HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE)
+
 # a header that is repeated and one with a name of the application
 COOKIES = [b"session=first; Path=/", b"theme=dark; Path=/"]
 TRACE_NAME = b"X-Trace"
@@ -175,6 +182,18 @@ def _routes (http_cerver: c_void_p):
 	@api.get ("redirect")
 	def redirect_handler (http_receive, request):
 		redirect (http_receive, HTTP_STATUS_SEE_OTHER, REDIRECT_LOCATION)
+
+	@api.get ("redirect/long")
+	def redirect_long_handler (http_receive, request):
+		redirect (http_receive, HTTP_STATUS_SEE_OTHER, f"/{LONG_VALUE}")
+
+	@api.get ("redirect/huge")
+	def redirect_huge_handler (http_receive, request):
+		redirect (http_receive, HTTP_STATUS_SEE_OTHER, HUGE_LOCATION)
+
+	@api.get ("redirect/nul")
+	def redirect_nul_handler (http_receive, request):
+		redirect (http_receive, HTTP_STATUS_SEE_OTHER, "/next\0other")
 
 	@api.get ("raise")
 	def raise_handler (http_receive, request):

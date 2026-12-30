@@ -20,7 +20,7 @@ python3 -m build --sdist
 ```
 
 3. The compiled packages are built by the `PyCerver Wheels` workflow, with the cerver of `wheels/cerver.txt` inside. It
-runs in every pull request, and the pre-release workflow attaches them to the GitHub Pre-Release with their `SHA256SUMS`, in a job after the one that creates it:
+runs in every pull request, and the workflow of the release (or of the pre-release) attaches them to it with their `SHA256SUMS`, in a job after the one that creates it:
 if that job fails, run it again, the release and its tag are already there.
 To build and check one by hand, in the machine of its architecture:
 

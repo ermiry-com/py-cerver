@@ -1,5 +1,7 @@
 """Groups of routes with decorators, and the callbacks of the handlers and the middlewares."""
 
+import inspect
+
 from typing import Any, Callable
 
 from ..callbacks import callbacks, callback_failed, callback_keep, callback_wrap
@@ -7,6 +9,8 @@ from ..core.cerver import cerver_releases
 from ..lib import lib_c_string
 
 from .cerver.server import http_cerver_get
+from .coroutines import HTTP_ASYNC_HANDLED
+from .coroutines import http_async, http_async_handler, http_async_is_declared
 from .middleware import HTTP_MIDDLEWARE_RESULT_STOP, http_middleware_result
 from .middleware import HttpBeforeMiddleware, HttpAfterMiddleware
 from .http2.priority import HTTP2_PRIORITY_DEFAULT_URGENCY
@@ -16,7 +20,7 @@ from .requests.methods import REQUEST_METHOD_PUT, REQUEST_METHOD_PATCH, REQUEST_
 from .requests.methods import REQUEST_METHOD_OPTIONS
 from .responses.json import http_response_json_send
 from .results import HTTP_JSON_SERVER_ERROR, http_json_is_responded
-from .routes import HttpHandler
+from .routes import HTTP_ROUTE_MODIFIER_WEB_SOCKET, HttpHandler
 from .status import HTTP_STATUS_INTERNAL_SERVER_ERROR
 from .tree import http_cerver_group_create, http_group_create, http_group_route_add
 from .tree import http_group_root_add
@@ -35,7 +39,7 @@ from .tree import http_endpoint_add_before, http_endpoint_add_after
 
 __all__ = [
 	"http_callbacks", "http_callback_keep", "http_callback_wrap",
-	"http_handler", "http_before_middleware", "http_after_middleware",
+	"http_handler", "http_async_is_plain", "http_async_is_certain", "http_async_check", "http_before_middleware", "http_after_middleware",
 	"http_urgency_check", "http_endpoint_configure", "http_group_root_check",
 	"HttpGroupRoute", "http_groups", "http_groups_remember", "http_groups_forget", "http_groups_release",
 	"http_group_function_check",
@@ -58,13 +62,50 @@ http_callback_wrap = callback_wrap
 def http_handler (function: Callable) -> HttpHandler:
 	"""Returns a function as a kept HttpHandler.
 
+	A function that says that it is async, and that is not already the handler of another decorator like http_json,
+	defers its request and runs as a coroutine in the loop of the process (HttpAsync); it sends its own response
+	before it returns. Any other function is kept as it is.
+
 	Args:
 		function: A Python function (http_receive, request), or an HttpHandler.
 
 	Returns:
 		The HttpHandler, kept for as long as the process lives.
 	"""
+	if ((not isinstance (function, HttpHandler)) and http_async_is_plain (function)):
+		function = http_async_handler (function)
+
 	return callback_wrap (function, HttpHandler)
+
+def http_async_is_plain (function: Callable) -> bool:
+	"""Returns if a function is async without a decorator that already takes care of its coroutine."""
+	return http_async_is_declared (function) and (not getattr (function, HTTP_ASYNC_HANDLED, False))
+
+def http_async_is_certain (function: Any) -> bool:
+	"""Returns if a function is async without a doubt: itself, or the function that the decorator of the JSON got."""
+	result = inspect.iscoroutinefunction (function)
+
+	if ((not result) and getattr (function, HTTP_ASYNC_HANDLED, False)):
+		result = inspect.iscoroutinefunction (getattr (function, "__wrapped__", None))
+
+	return result
+
+def http_async_check (function: Callable, settings: dict) -> None:
+	"""Checks that an async function can be the handler of an endpoint with these settings.
+
+	Only a function that is async itself, or the one that http_json got, is refused: a normal function that keeps the
+	name of an async one (functools.wraps) can await it by its own means. An async function below more decorators is
+	not seen here, and its request is answered with 500 when it can not be deferred.
+
+	Raises:
+		TypeError: If it is a WebSocket or it reads its body by pieces, whose requests can not be deferred.
+	"""
+	if (http_async_is_certain (function)):
+		if (settings.get ("modifier") == HTTP_ROUTE_MODIFIER_WEB_SOCKET):
+			raise TypeError ("The handler of a WebSocket can not be async")
+
+		if (settings.get ("body_streaming")):
+			raise TypeError ("A handler that reads its body by pieces can not be async")
 
 def http_before_middleware (function: Callable) -> HttpBeforeMiddleware:
 	"""Returns a function as a kept HttpBeforeMiddleware.
@@ -445,6 +486,7 @@ class HttpGroup:
 			The HttpEndpoint, None on error (the cerver will not start).
 		"""
 		http_group_function_check (handler)
+		http_async_check (handler, settings)
 
 		endpoint = http_group_root_add (self.group, method, http_handler (handler))
 
@@ -501,6 +543,7 @@ class HttpGroup:
 			The HttpEndpoint, None on error (the cerver will not start).
 		"""
 		http_group_function_check (function)
+		http_async_check (function, settings)
 
 		endpoint = http_group_route_add (self.group, method, lib_c_string (path), handler)
 
@@ -581,6 +624,30 @@ class HttpGroup:
 		middleware = http_after_middleware (function)
 		http_middleware_added (http_group_add_after (self.group, middleware))
 		return middleware
+
+	def on_startup (self, function: Callable) -> Callable:
+		"""Adds a function, async or not, that runs inside of the loop of the async handlers before its first coroutine,
+		like the one that opens a client that they await. The loop is one for the process, not one for each group.
+
+		Args:
+			function: The function, without arguments.
+
+		Returns:
+			The same function.
+		"""
+		return http_async.on_startup (function)
+
+	def on_shutdown (self, function: Callable) -> Callable:
+		"""Adds a function, async or not, that runs inside of the loop of the async handlers when it stops
+		(http_async_stop ()), after its last request.
+
+		Args:
+			function: The function, without arguments.
+
+		Returns:
+			The same function.
+		"""
+		return http_async.on_shutdown (function)
 
 	def pool (self, name: str | bytes | None) -> None:
 		"""Sets the pool of threads that handles the requests of the endpoints of the group.

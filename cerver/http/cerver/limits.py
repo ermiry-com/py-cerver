@@ -21,6 +21,7 @@ __all__ = [
 	"HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE", "HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE",
 	"http_cerver_set_max_response_headers_size",
 	"http_cerver_set_max_multipart_parts", "http_cerver_set_max_file_size",
+	"HTTP_PAIRS_DEFAULT_MAX", "http_pairs_set_max", "http_pairs_get_max",
 	"http_cerver_set_headers_timeout", "http_cerver_set_request_timeout",
 	"http_cerver_set_headers_timeout_milliseconds", "http_cerver_set_request_timeout_milliseconds",
 	"http_cerver_set_idle_timeout_milliseconds", "http_cerver_set_send_timeout_milliseconds",
@@ -53,6 +54,9 @@ HTTP_CERVER_DEFAULT_MAX_RESPONSE_HEADERS_SIZE = 16384
 HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE = 1 << 10
 HTTP_CERVER_DEFAULT_MAX_MULTIPART_PARTS = 1 << 10
 HTTP_CERVER_DEFAULT_MAX_FILE_SIZE = 1 << 29
+
+# the fields of a query and the ones of a form, a request with more in one of them is answered with 400
+HTTP_PAIRS_DEFAULT_MAX = 1 << 12
 
 # in secs, a slower request is answered with 408, 0 disables it
 HTTP_CERVER_DEFAULT_HEADERS_TIMEOUT = 1 << 4
@@ -233,6 +237,22 @@ http_cerver_set_max_file_size = lib_function (
 		http_cerver: The HttpCerver.
 		max_file_size: The size in bytes, 0 disables the limit.
 	"""
+)
+
+http_pairs_set_max = lib_function (
+	"http_pairs_set_max", [c_size_t], None,
+	"""Sets the most fields of the query of a request, and of its form (400 after them, without its handler).
+
+	It is of the whole process, for all of its cervers, and it can be changed while they run.
+
+	Args:
+		max: The number of fields, HTTP_PAIRS_DEFAULT_MAX by default, 0 disables the limit.
+	"""
+)
+
+http_pairs_get_max = lib_function (
+	"http_pairs_get_max", [], c_size_t,
+	"""Returns the most fields of a query and of a form, 0 without a limit."""
 )
 
 http_cerver_set_headers_timeout = lib_function (

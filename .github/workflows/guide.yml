@@ -1,7 +1,7 @@
 name: PyCerver Guide
 
-# the first chapter of the guide installs a release: its steps run after the workflow of the pre-release attaches its
-# packages, a pull request can not install the version that it is going to be
+# the first chapter of the guide installs a release: its steps run after the workflow of the release or the pre-release
+# attaches its packages, a pull request can not install the version that it is going to be
 on:
   workflow_call:
   workflow_dispatch:

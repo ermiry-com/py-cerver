@@ -19,7 +19,7 @@ __all__ = [
 	"CerverLibraryError",
 	"lib_version_key", "lib_check_version",
 	"lib", "libc", "libc_free",
-	"lib_functions", "lib_function",
+	"lib_functions", "lib_function", "lib_pointer",
 	"LibOwnedPointer",
 	"lib_take_c_string", "lib_c_string", "lib_text"
 ]
@@ -42,7 +42,7 @@ CERVER_LIBRARY_PACKAGED_PATH = os.path.join (
 CERVER_LIBRARY_OPENSSL_NAMES = ("libssl.so.3", "libcrypto.so.3")
 
 # the oldest cerver whose functions have the types that the package declares
-CERVER_MINIMUM_VERSION = "2.1b-41"
+CERVER_MINIMUM_VERSION = "2.2"
 
 # a release like 2.0 or 2.0.1, or a beta like 2.0b-89
 VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")
@@ -265,7 +265,10 @@ libc_free.restype = None
 # every function that the package declares, by its name in libcerver
 lib_functions: dict = {}
 
-def lib_function (name: str, argtypes: list | None, restype: Any, doc: str) -> Any:
+# the same library, for the functions that keep the GIL
+lib_held = ctypes.PyDLL (lib._name, handle=lib._handle, use_errno=True)
+
+def lib_function (name: str, argtypes: list | None, restype: Any, doc: str, keeps_gil: bool = False) -> Any:
 	"""Declares a function of libcerver with its types and its documentation.
 
 	Args:
@@ -274,11 +277,14 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str) -> A
 			whose arguments must be given already converted to ctypes values.
 		restype: The ctypes of its result, None when it returns nothing.
 		doc: Its docstring.
+		keeps_gil: True for a function that is called for each response and ends at once. With other threads that wait,
+			each time that the GIL is released is a switch of threads. Never for a function that sends, that waits, that
+			calls the application, or that takes a mutex whose owner can wait for the GIL: the process would stop.
 
 	Returns:
 		The function of the library, ready to be called.
 	"""
-	function = getattr (lib, name)
+	function = getattr (lib_held if (keeps_gil) else lib, name)
 
 	if (argtypes is not None):
 		function.argtypes = argtypes
@@ -308,6 +314,17 @@ class LibOwnedPointer (ctypes.c_void_p):
 			raise TypeError (f"cerver frees this argument, it takes an address and not {type (value).__name__}")
 
 		return ctypes.c_void_p.from_param (value)
+
+def lib_pointer (value: Any) -> ctypes.c_void_p:
+	"""Converts an address, or what works like one (_as_parameter_), into the argument of a variadic function.
+
+	Args:
+		value: An int, None, or an object with _as_parameter_ like the receive of an async handler.
+
+	Returns:
+		The c_void_p.
+	"""
+	return ctypes.c_void_p (getattr (value, "_as_parameter_", value))
 
 def lib_take_c_string (pointer: int | None) -> bytes | None:
 	"""Copies a C string that cerver allocated for the caller and frees it.

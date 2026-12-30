@@ -17,7 +17,7 @@ a clean container or a host with Docker:
 
 A script runs from its file, not through a pipe: one of its commands could read the rest of it as its input.
 
-The scripts of the guide are install and sources (a clean container, when a pre-release is published: the workflow of
+The scripts of the guide are install and sources (a clean container, when a release or a pre-release is published: the workflow of
 the guide), and mongo, image and deploy (a host with Docker, in the tests workflow).
 """
 

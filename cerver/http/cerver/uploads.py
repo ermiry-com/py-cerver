@@ -153,6 +153,8 @@ http_cerver_set_uploads_delete_when_done = lib_function (
 	"http_cerver_set_uploads_delete_when_done", [c_void_p, c_bool], None,
 	"""Deletes the uploaded files when their request ends, unless the handler keeps or moves them.
 
+	The files of a request that a before middleware stops are always deleted, unless the middleware keeps them.
+
 	Args:
 		http_cerver: The HttpCerver.
 		value: True to delete them.

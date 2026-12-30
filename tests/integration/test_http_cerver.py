@@ -5,6 +5,7 @@ part, the metrics, the HEAD and OPTIONS decorators and the routes of the first A
 import pytest
 from unittest.mock import patch
 
+from cerver import cerver_set_poll_send_timeout_milliseconds
 from cerver import cerver_create_web, cerver_teardown, cerver_set_bind_address, cerver_set_ipv6_only
 from cerver import cerver_set_overload_policy, cerver_set_drain_policy, cerver_set_drain_timeout
 from cerver import CERVER_OVERLOAD_POLICY_REJECT, CERVER_DRAIN_POLICY_REJECT
@@ -63,6 +64,7 @@ IDLE_TIMEOUT_MILLISECONDS = 250
 SEND_TIMEOUT_MILLISECONDS = 750
 COMPRESSION_LEVEL = 4
 COMPRESSION_MIN_SIZE = 1 << 9
+POLL_SEND_MILLISECONDS = 4000
 DRAIN_TIMEOUT = 2
 
 # secs, more than the 60 that a proxy keeps its connections
@@ -91,6 +93,7 @@ class TestConfiguration:
 		assert cerver_set_bind_address (cerver, b"::1") == 0
 		assert cerver_set_bind_address (cerver, b"not an ip") == 1
 		cerver_set_ipv6_only (cerver, True)
+		cerver_set_poll_send_timeout_milliseconds (cerver, POLL_SEND_MILLISECONDS)
 		cerver_set_overload_policy (cerver, CERVER_OVERLOAD_POLICY_REJECT)
 		cerver_set_drain_policy (cerver, CERVER_DRAIN_POLICY_REJECT)
 		cerver_set_drain_timeout (cerver, DRAIN_TIMEOUT)

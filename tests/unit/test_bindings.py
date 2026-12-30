@@ -54,8 +54,8 @@ INCLUDED_HEADERS = (
 	"threads/bsem.h", "threads/jobs.h", "threads/manager.h", "threads/thpool.h",
 	"threads/thread.h", "threads/worker.h",
 	"utils/histogram.h", "utils/log.h",
-	"http/clients/client.h",
-	"http/core/admin.h", "http/core/handler.h", "http/core/health.h", "http/core/http.h",
+	"http/clients/client.h", "http/events.h",
+	"http/core/admin.h", "http/core/after.h", "http/core/handler.h", "http/core/health.h", "http/core/http.h",
 	"http/core/limiter.h", "http/core/limits.h", "http/core/metric.h",
 	"http/core/metrics.h", "http/core/pairs.h", "http/core/pool.h", "http/core/public.h", "http/core/routes.h",
 	"http/core/settings.h", "http/core/stats.h", "http/core/uploads.h", "http/core/utils.h",
@@ -255,10 +255,22 @@ PUBLIC_INCLUDED = sorted (
 	if ((macro != "PRIVATE") and (header in INCLUDED_HEADERS))
 )
 
+# what each one does was read in cerver: no function of Python, no network, and no mutex whose owner can wait for the GIL
+KEEP_THE_GIL = {
+	"http_receive_get_stage", "http_response_create", "http_response_add_content_type_header",
+	"http_response_add_content_length_header", "http_response_delete"
+}
+
+# FUNCFLAG_PYTHONAPI of ctypes, the functions of a PyDLL
+KEEPS_THE_GIL_FLAG = 4
+
 class TestBindings:
 
 	def test_bindings_were_found (self):
 		assert len (lib_functions) > 700
+
+	def test_only_these_functions_keep_the_gil (self):
+		assert {name for name, function in lib_functions.items () if (type (function)._flags_ & KEEPS_THE_GIL_FLAG)} == KEEP_THE_GIL
 
 	def test_the_package_is_the_working_tree (self):
 		assert cerver.__file__.startswith ("/home/pycerver")

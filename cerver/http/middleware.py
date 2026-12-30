@@ -21,6 +21,7 @@ HTTP_MIDDLEWARE_RESULT_STOP = 2
 
 # runs before the route handler with (http_receive, request), a middleware that returns
 # HTTP_MIDDLEWARE_RESULT_STOP must send the response, any other value lets the request continue
+# the uploaded files of a request that it stops are deleted, unless it calls http_request_multi_part_keep_files ()
 HttpBeforeMiddleware: TypeAlias = callback_own_type ( # type: ignore
 	"HttpBeforeMiddleware", CFUNCTYPE (HttpMiddlewareResult, c_void_p, c_void_p)
 )
