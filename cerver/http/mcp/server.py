@@ -411,7 +411,7 @@ class HttpMcp:
 			raise RuntimeError ("The response could not be created")
 
 		try:
-			http_response_fields_add (response, fields)
+			http_response_fields_add (response, fields, is_new=True)
 			http_response_add_content_length_header (response, len (body))
 
 			if (http_response_compile (response)):

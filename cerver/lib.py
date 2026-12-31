@@ -303,6 +303,19 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str, keep
 
 	return function
 
+def lib_function_held (function: Any) -> Any:
+	"""Returns a function of lib_function () that keeps the GIL, for the calls that are known to end at once.
+
+	Args:
+		function: The function, that keeps being the one of the application.
+	"""
+	held = lib_held[function.__name__]
+	held.argtypes = function.argtypes
+	held.restype = function.restype
+	held.__doc__ = function.__doc__
+
+	return held
+
 class LibOwnedPointer (ctypes.c_void_p):
 	"""The type of an argument that cerver frees: it only takes an address, never the memory of a Python object."""
 

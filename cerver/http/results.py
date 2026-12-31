@@ -167,7 +167,7 @@ def http_json_response (status: int, fields: list, body: bytes) -> int:
 		raise RuntimeError ("The response could not be created")
 
 	try:
-		http_response_fields_add (response, fields)
+		http_response_fields_add (response, fields, is_new=True)
 
 		if ((not is_empty) and (not http_response_fields_have (fields, CONTENT_TYPE_NAME))):
 			http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_JSON)

@@ -194,7 +194,7 @@ def stream_begin (http_receive: int, status: int, content_type: int, fields: lis
 		if (not http_response_fields_have (fields, CONTENT_TYPE_NAME)):
 			http_response_add_content_type_header (response, content_type)
 
-		http_response_fields_add (response, fields)
+		http_response_fields_add (response, fields, is_new=True)
 
 		return http_response_stream_begin (http_receive, response) == 0
 
