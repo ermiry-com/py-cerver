@@ -5,7 +5,9 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 
 ## 1.4b-1 (from 1.3b-1)
 
-1.4b-1 needs cerver 2.3 (its list is in the `incompatibilities.md` of cerver, «2.3»).
+1.4b-1 needs cerver 2.3 or a newer one of the 2.x line, its compiled packages bring cerver 2.3 inside, and
+`import cerver` raises `CerverLibraryError` with an older one. The changes of cerver 2.2.1, 2.2.2, 2.2.3 and 2.3 are in the
+`incompatibilities.md` of cerver; these are the ones that a service can notice.
 
 - **With event loops, a service with admin routes has one thread more:** the pool `admin` (`HTTP_POOL_ADMIN_NAME`), that
   answers them and the metrics when the other threads are busy. An authentication handler of the admin routes runs in it.
@@ -15,6 +17,12 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 - **`cerver_run ()` returns as soon as a cerver that fails to start does;** it took up to a second more.
 - **A cerver that stops first accepts the connections that already wait in its port,** for up to 250 milliseconds, and
   answers them. They were reset. `cerver_set_stop_accept_timeout ()` changes it, with 0 it closes its port at once.
+- **The 503 of a request that the cerver can not run asks its client to come back in 1, 2 or 3 seconds,** in turns, with
+  event loops. Its `Retry-After` was always 1 in HTTP/1.1, and the one of HTTP/2 did not have it.
+- **The response of a handler that works while the cerver is asked to stop says `Connection: close`.** Its connection was
+  closed too, but without saying it.
+- **With event loops, the messages of a WebSocket with compression that wait for its methods have a limit:** the methods
+  get all of them, in the same order.
 - **New:** `cerver_set_stop_delay ()`; the `timeout` of a route and `HttpGroup.timeout ()`, with
   `http_receive_time_left ()` and `http_in_time ()` for async handlers; `http_cerver_set_queue_timeout ()`, and the
   `queue_timeout` and the `max_parked` of `http_cerver_pool ()`. They are off by default.
