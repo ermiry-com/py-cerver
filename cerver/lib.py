@@ -271,6 +271,9 @@ libc_free.restype = None
 # every function that the package declares, by its name in libcerver
 lib_functions: dict = {}
 
+# the ones of lib_function_held ()
+lib_functions_held: dict = {}
+
 # the same library, for the functions that keep the GIL
 lib_held = ctypes.PyDLL (lib._name, handle=lib._handle, use_errno=True)
 
@@ -313,6 +316,8 @@ def lib_function_held (function: Any) -> Any:
 	held.argtypes = function.argtypes
 	held.restype = function.restype
 	held.__doc__ = function.__doc__
+
+	lib_functions_held[function.__name__] = held
 
 	return held
 
