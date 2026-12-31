@@ -285,7 +285,8 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str, keep
 		doc: Its docstring.
 		keeps_gil: True for a function that is called for each response and ends at once. With other threads that wait,
 			each time that the GIL is released is a switch of threads. Never for a function that sends, that waits, that
-			calls the application, or that takes a mutex whose owner can wait for the GIL: the process would stop.
+			calls the application, or that takes a mutex whose owner can wait for the GIL: the process would stop. If
+			the log of cerver ever calls a function of Python, one that can write in it does not keep the GIL either.
 
 	Returns:
 		The function of the library, ready to be called.

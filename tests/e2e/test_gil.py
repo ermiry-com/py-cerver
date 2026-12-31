@@ -2,6 +2,9 @@
 
 A function that keeps the GIL and waits for a mutex whose owner waits for the GIL stops the whole process: the requests
 end without their responses, and the signal does nothing.
+
+The status 0 of the process is also the one of its end: the responses in cycles that nobody collected before are released
+by the interpreter when it ends, after the teardown of the cerver.
 """
 
 import http.client
