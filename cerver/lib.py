@@ -16,12 +16,14 @@ __all__ = [
 	"CERVER_LIBRARY_VARIABLE", "CERVER_LIBRARY_DEFAULT_PATH", "CERVER_LIBRARY_NAME",
 	"CERVER_LIBRARY_LINKER_NAME", "CERVER_LIBRARY_PACKAGED_PATH",
 	"CERVER_MINIMUM_VERSION",
+	"LIB_U32_MAX", "LIB_SIZE_MAX",
 	"CerverLibraryError",
 	"lib_version_key", "lib_check_version",
 	"lib", "libc", "libc_free",
 	"lib_functions", "lib_function", "lib_pointer",
 	"LibOwnedPointer",
-	"lib_take_c_string", "lib_c_string", "lib_text"
+	"lib_take_c_string", "lib_c_string", "lib_text",
+	"lib_unsigned_check"
 ]
 
 CERVER_LIBRARY_VARIABLE = "CERVER_LIBRARY"
@@ -48,6 +50,10 @@ CERVER_MINIMUM_VERSION = "2.2"
 VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")
 
 TEXT_ENCODING = "utf-8"
+
+# the biggest numbers of a u32 and of a size_t
+LIB_U32_MAX = (1 << 32) - 1
+LIB_SIZE_MAX = (1 << (8 * ctypes.sizeof (ctypes.c_size_t))) - 1
 
 class CerverLibraryError (ImportError):
 	"""Raised when libcerver can not be found or loaded, or when it is too old."""
@@ -375,3 +381,26 @@ def lib_text (value: bytes | None) -> str | None:
 			pass
 
 	return result
+
+def lib_unsigned_check (value: int, maximum: int, name: str) -> int:
+	"""Checks a number that C gets without a sign: ctypes keeps its last bits, and a -1 would be the biggest one.
+
+	Args:
+		value: The number.
+		maximum: The biggest one that fits.
+		name: What it is, for the error.
+
+	Returns:
+		The number.
+
+	Raises:
+		TypeError: It is not a whole number.
+		ValueError: It is out of its range.
+	"""
+	if ((not isinstance (value, int)) or isinstance (value, bool)):
+		raise TypeError (f"The {name} is a whole number, not {type (value).__name__}")
+
+	if (not (0 <= value <= maximum)):
+		raise ValueError (f"The {name} {value} is not one from 0 to {maximum}")
+
+	return value
