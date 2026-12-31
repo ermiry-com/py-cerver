@@ -172,6 +172,9 @@ cerver_set_stop_accept_timeout = lib_function (
 	connection can still arrive just before the close: only a stop delay (cerver_set_stop_delay ()) with a balancer that
 	takes the cerver out avoids it.
 
+	It does nothing in a cerver of another type than CERVER_HANDLER_TYPE_THREADS and CERVER_HANDLER_TYPE_EVENTS: it closes
+	its port as soon as it stops.
+
 	Args:
 		cerver: The cerver, before cerver_start ().
 		milliseconds: The milliseconds, CERVER_DEFAULT_STOP_ACCEPT_TIMEOUT by default; 0 closes the port at once.
