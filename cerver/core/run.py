@@ -26,9 +26,10 @@ cerver_run_stops: list = []
 # what cerver_run () calls before it starts its cerver, like what opens again the loop of the async handlers
 cerver_run_starts: list = []
 
-def cerver_run_start (cerver: int, result: list) -> None:
-	"""Runs cerver_start () and keeps its result."""
+def cerver_run_start (cerver: int, result: list, stops: SimpleQueue) -> None:
+	"""Runs cerver_start (), keeps its result and wakes up who waits for a signal."""
 	result.append (cerver_start (cerver))
+	stops.put (None)
 
 def cerver_run_wait (stops: SimpleQueue, thread: threading.Thread) -> None:
 	"""Waits for a stop signal, or for cerver_start () to return by itself (it failed to start)."""
@@ -40,12 +41,34 @@ def cerver_run_wait (stops: SimpleQueue, thread: threading.Thread) -> None:
 		except Empty:
 			pass
 
+def cerver_run_leave (cerver: int, stops: SimpleQueue, thread: threading.Thread, result: list) -> int:
+	"""Waits for cerver_start () to return after a request to stop. Another signal asks for the stop again: it ends the
+	wait of a cerver with a stop delay (cerver_set_stop_delay ()), and in one without it does nothing."""
+	errors = 0
+
+	while (thread.is_alive () and (not result)):
+		try:
+			# None is the end of cerver_start ()
+			if (stops.get (timeout=CERVER_RUN_POLL_SECONDS) is not None):
+				errors |= cerver_shutdown (cerver)
+
+		except Empty:
+			pass
+
+	thread.join ()
+
+	return errors
+
 def cerver_run (cerver: int) -> int:
 	"""Starts the cerver in a thread and waits in the calling thread for SIGINT or SIGTERM.
 
 	With cerver_start () in the main thread, Python calls the handlers of the application once the cerver stopped. Here
 	they are not called: Python handles the signal in the calling thread and stops the cerver with cerver_shutdown (),
 	that also cancels a start that has not happened yet, and then cerver_teardown ().
+
+	With a stop delay (cerver_set_stop_delay ()) the cerver still answers after the first signal, also its async handlers,
+	and a second signal ends that wait. What stops the process has to give it the delay, the stop_seconds of http_async
+	and the drain together.
 
 	It must be called from the main thread (signal.signal ()), and the previous handlers are
 	restored before it returns. The caller releases the rest after it (cerver_end ()).
@@ -67,13 +90,13 @@ def cerver_run (cerver: int) -> int:
 		start ()
 
 	result = []
-	thread = threading.Thread (target=cerver_run_start, args=(cerver, result), daemon=True)
+	thread = threading.Thread (target=cerver_run_start, args=(cerver, result, stops), daemon=True)
 	thread.start ()
 
 	cerver_run_wait (stops, thread)
 
 	shutdown = cerver_shutdown (cerver)
-	thread.join ()
+	shutdown |= cerver_run_leave (cerver, stops, thread, result)
 
 	# the exception of one does not skip the teardown
 	for stop in list (cerver_run_stops):
