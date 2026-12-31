@@ -152,8 +152,8 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/slow
 ```
 
 - **A second signal ends the wait,** so Ctrl+C twice stops the service at once.
-- **Use `cerver_run ()`.** With `cerver_start ()` in the main thread, Python does not run the
-  handler of a signal until `cerver_start ()` returns.
+- **Use `cerver_run ()`.** With `cerver_start ()` in the main thread the signals do the same, but
+  Python does not run their handlers until `cerver_start ()` returns, after the delay.
 - **The times add up:** the stop delay, the seconds that the async handlers have to end
   (`stop_seconds` of `http_async.configure ()`) and the drain of the connections. What stops the
   process, like the `stop_grace_period` of a compose, needs more than the three together.
