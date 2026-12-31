@@ -2,8 +2,8 @@
 
 run <port> <milliseconds>: cerver_run () starts the cerver in another thread and waits for the signals in the main one.
 
-main <port> <milliseconds>: cerver_start () runs in the main thread, where Python only calls the handler of a signal
-once cerver_start () returns.
+main <port> <milliseconds>: cerver_start () runs in the main thread. A thread of pycerver stops the cerver with each
+signal, Python calls the handler of the application once cerver_start () returns.
 
 With http2 at the end, the cerver also speaks HTTP/2.
 """

@@ -2,7 +2,7 @@
 
 What these tests pin:
 - after the first signal the ready route answers 503 and every other request is still answered, for the whole delay
-- a second signal ends the wait, cerver_run () gives it to the cerver
+- a second signal ends the wait, with cerver_run () and with a cerver_start () of the main thread
 - the async handlers still run in the delay: their loop is stopped after it
 - without a delay a cerver stops at once, also with a second signal
 """
@@ -30,7 +30,6 @@ LONG_DELAY_MILLISECONDS = 30000
 
 REQUEST_SECONDS = 4
 POLL_SECONDS = 0.05
-QUIET_SECONDS = 0.1
 
 # the requests start to see that the cerver is leaving a bit after the signal
 NOTICE_SECONDS = 0.5
@@ -42,13 +41,6 @@ READY_PATH = "/ready"
 PATHS = ("/api/plain", "/api/async")
 
 SIGNALS = (signal.SIGTERM, signal.SIGINT)
-
-def _signal (process, number: int) -> None:
-	"""Sends a signal with no connection around it: with a thread for each connection, one that arrives with the signal
-	takes the place of its interruption, and Python only calls its handler after cerver_start () returns."""
-	time.sleep (QUIET_SECONDS)
-	process.send_signal (number)
-	time.sleep (QUIET_SECONDS)
 
 def _status (path: str) -> int | None:
 	"""Returns the status of a request, None when the port is closed."""
@@ -97,8 +89,8 @@ class TestLeave:
 	def test_it_says_that_it_leaves_for_the_whole_delay (self, leaving, mode, number):
 		process = leaving (mode, DELAY_MILLISECONDS)
 
-		sent = time.monotonic () + QUIET_SECONDS
-		_signal (process, number)
+		sent = time.monotonic ()
+		process.send_signal (number)
 
 		seen = []
 		while ((process.poll () is None) and (time.monotonic () - sent < STOP_SECONDS)):
@@ -120,7 +112,7 @@ class TestLeave:
 	def test_a_second_signal_ends_the_wait (self, leaving, mode):
 		process = leaving (mode, LONG_DELAY_MILLISECONDS)
 
-		_signal (process, signal.SIGTERM)
+		process.send_signal (signal.SIGTERM)
 
 		limit = time.monotonic () + REQUEST_SECONDS
 		while ((_status (READY_PATH) != 503) and (time.monotonic () < limit)):
@@ -130,7 +122,7 @@ class TestLeave:
 		assert process.poll () is None, output (process)
 
 		sent = time.monotonic ()
-		_signal (process, signal.SIGTERM)
+		process.send_signal (signal.SIGTERM)
 
 		assert process.wait (timeout=LONG_DELAY_MILLISECONDS / 1000) == 0, output (process)
 		assert time.monotonic () - sent < STOP_AT_ONCE_SECONDS, output (process)
