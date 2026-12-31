@@ -9,8 +9,9 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 
 - **With event loops, a service with admin routes has one thread more:** the pool `admin` (`HTTP_POOL_ADMIN_NAME`), that
   answers them and the metrics when the other threads are busy. An authentication handler of the admin routes runs in it.
-- **A second SIGINT or SIGTERM during `cerver_run ()` asks for the stop again.** It was ignored. In a cerver with a stop
-  delay it ends the wait, and in one without it nothing changes.
+- **A second SIGINT or SIGTERM during `cerver_run ()` asks for the stop again,** as it does during a `cerver_start ()` of
+  the main thread. `cerver_run ()` ignored it. In a cerver with a stop delay it ends the wait, and in one without it
+  nothing changes.
 - **`cerver_run ()` returns as soon as a cerver that fails to start does;** it took up to a second more.
 - **A cerver that stops first accepts the connections that already wait in its port,** for up to 250 milliseconds, and
   answers them. They were reset. `cerver_set_stop_accept_timeout ()` changes it, with 0 it closes its port at once.
