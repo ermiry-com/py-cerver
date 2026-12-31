@@ -160,3 +160,6 @@ curl -s -o /dev/null -w "%{http_code}\n" http://localhost:8080/api/slow
 - **The delay has to be longer than what the balancer takes to notice:** the interval of its
   checks by the failures that it waits for. One that does not ask the ready route does not take
   the copy out, and the delay alone does not help it.
+- **What the service does by itself ends after its requests.** `cerver_run ()` returns when no
+  handler runs anymore, so that is where the workers end their queue: see
+  [`examples/workers/orderly.py`](../examples/workers/orderly.py).
