@@ -1,6 +1,6 @@
 """The HttpReceive of a request: the connection, the cerver and the endpoint that handle it."""
 
-from ctypes import c_void_p, c_char_p, c_int, c_bool
+from ctypes import c_void_p, c_char_p, c_int, c_bool, c_uint64
 from typing import TypeAlias
 
 from ...lib import lib_function
@@ -26,7 +26,8 @@ __all__ = [
 	"http_receive_get_cerver_receive", "http_receive_get_sock_fd", "http_receive_get_cerver",
 	"http_receive_get_endpoint", "http_receive_get_route_custom_data",
 	"http_receive_get_cerver_custom_data", "http_receive_is_head", "http_receive_get_allow",
-	"http_receive_get_stage", "http_receive_get_client_state", "http_receive_is_client_gone"
+	"http_receive_get_stage", "http_receive_get_client_state", "http_receive_is_client_gone",
+	"HTTP_NO_DEADLINE", "http_receive_get_time_left", "http_receive_time_left"
 ]
 
 HttpReceiveStatus: TypeAlias = c_int # type: ignore
@@ -285,3 +286,36 @@ http_receive_is_client_gone = lib_function (
 		True if the client is gone.
 	"""
 )
+
+# what http_receive_get_time_left () returns for a request without a time
+HTTP_NO_DEADLINE = (1 << 64) - 1
+
+MILLISECONDS_PER_SECOND = 1000
+
+http_receive_get_time_left = lib_function (
+	"http_receive_get_time_left", [c_void_p], c_uint64,
+	"""Returns the milliseconds that a request has left of the time of its endpoint (http_endpoint_set_timeout ()).
+
+	Args:
+		http_receive: The HttpReceive.
+
+	Returns:
+		The milliseconds, 0 once the time ended, HTTP_NO_DEADLINE for a request without a time.
+	"""
+)
+
+def http_receive_time_left (http_receive: int) -> float | None:
+	"""Returns the seconds that a request has left, to give only that time to what its handler asks.
+
+	Example:
+		images.request ("GET", "/api/images", timeout=http_receive_time_left (http_receive))
+
+	Args:
+		http_receive: What the handler got.
+
+	Returns:
+		The seconds, 0 once the time ended, None for a request without a time.
+	"""
+	milliseconds = http_receive_get_time_left (http_receive)
+
+	return None if (milliseconds == HTTP_NO_DEADLINE) else (milliseconds / MILLISECONDS_PER_SECOND)

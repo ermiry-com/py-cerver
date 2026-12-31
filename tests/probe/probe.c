@@ -20,6 +20,9 @@
 
 #define CONSTANT(name) printf ("constant %s %lld\n", #name, (long long) (name));
 
+// a value that does not fit in a signed number
+#define CONSTANT_UNSIGNED(name) printf ("constant %s %llu\n", #name, (unsigned long long) (name));
+
 #define SIZE(name, type) printf ("size %s %zu\n", #name, sizeof (type));
 
 #define OFFSET(name, type, field) printf ("offset %s.%s %zu\n", #name, #field, offsetof (type, field));
@@ -316,6 +319,7 @@ static void probe_constants_status (void) {
 	CONSTANT (HTTP_TRAILING_SLASH_NONE) CONSTANT (HTTP_TRAILING_SLASH_REDIRECT) CONSTANT (HTTP_TRAILING_SLASH_STRICT)
 	CONSTANT (HTTP_TRAILING_SLASH_TOLERANT) CONSTANT (HTTP_TREE_DEFAULT_MAX_PARAMS) CONSTANT (HTTP_TREE_ERROR_SIZE)
 	CONSTANT (HTTP_POOL_NAME_SIZE) CONSTANT (HTTP_CERVER_POOLS_SIZE)
+	CONSTANT_UNSIGNED (HTTP_NO_DEADLINE)
 	CONSTANT (HTTP_HTTPS_PORT) CONSTANT (HTTP_HSTS_PRELOAD_MAX_AGE)
 	CONSTANT (HTTP_TRUSTED_PROXIES_ALL) CONSTANT (HTTP_TRUSTED_PROXIES_LIST) CONSTANT (HTTP_TRUSTED_PROXIES_NONE)
 	CONSTANT (HTTP_TRUSTED_PROXIES_PRIVATE)
