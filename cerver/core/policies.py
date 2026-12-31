@@ -15,7 +15,8 @@ __all__ = [
 	"cerver_overload_policy_to_string", "cerver_overload_policy_description",
 	"cerver_drain_policy_to_string", "cerver_drain_policy_description",
 	"cerver_set_overload_policy", "cerver_set_overload_wait_timeout",
-	"cerver_set_drain_policy", "cerver_set_drain_timeout"
+	"cerver_set_drain_policy", "cerver_set_drain_timeout",
+	"cerver_set_stop_delay"
 ]
 
 # what happens with a new connection when the thpool queue is full
@@ -136,5 +137,23 @@ cerver_set_drain_timeout = lib_function (
 	Args:
 		cerver: The cerver.
 		drain_timeout: The seconds, 0 waits for every connection, CERVER_DEFAULT_DRAIN_TIMEOUT by default.
+	"""
+)
+
+cerver_set_stop_delay = lib_function (
+	"cerver_set_stop_delay", [c_void_p, c_uint32], None,
+	"""Sets the milliseconds that the cerver waits between a request to stop (cerver_shutdown ()) and the stop itself, so
+	a balancer takes it out before its port is closed.
+
+	In that time the cerver still accepts connections and handles their requests, but it tells that it is leaving: its
+	ready route (http_cerver_set_ready_route ()) answers 503, each connection of HTTP/1.1 is closed after its response
+	and each one of HTTP/2 gets its GOAWAY. A second request to stop ends the wait, and cerver_run () asks for it with a
+	second signal. The drain (cerver_set_drain_timeout ()) starts after it.
+
+	A stop requested before cerver_start () and a cerver that stops by itself after an error do not wait.
+
+	Args:
+		cerver: The cerver, before cerver_start ().
+		milliseconds: The milliseconds, 0 (the default) for none.
 	"""
 )
