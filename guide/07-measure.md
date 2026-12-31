@@ -199,6 +199,11 @@ Three numbers of cerver are worth an alert before any of your own:
 | `cerver_thpool_threads_working` next to `cerver_thpool_threads` | Every thread busy: the next request waits, 32 seconds by default, and then gets a 503 |
 | `cerver_http_limiter_limited_total{limiter="accounts"}` | The requests that the limiter `accounts` answered with 429 |
 
+**When every route is slow and the threads are free, look for a thread of your own that calculates
+without a pause.** Python runs one thread at a time and gives each turn up to 5 milliseconds, so a
+request waits for several of them: a service that answered thousands a second can answer a hundred.
+Give that work to another process.
+
 ## Who can read them
 
 **The metrics and the log are for who operates the service, not for its clients.** They tell its
