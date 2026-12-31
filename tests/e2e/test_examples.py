@@ -45,6 +45,7 @@ STATUS_NOT_FOUND = 404
 STATUS_METHOD_NOT_ALLOWED = 405
 STATUS_TOO_LARGE = 413
 STATUS_UPGRADE_REQUIRED = 426
+STATUS_SERVICE_UNAVAILABLE = 503
 
 READY_SECONDS = 16
 POLL_SECONDS = 0.1
@@ -96,6 +97,9 @@ WEB_EXAMPLES = [
 	("responses/downloads.py", "GET", "/api/examples.zip", None, STATUS_OK),
 	("workers/health.py", "GET", "/health", None, STATUS_OK),
 	("protection/limits.py", "GET", "/api/reports", None, STATUS_OK),
+	("protection/overload.py", "GET", "/api/reports", None, STATUS_OK),
+	("protection/overload.py", "GET", "/api/reports/async", None, STATUS_SERVICE_UNAVAILABLE),
+	("protection/overload.py", "GET", "/ready", None, STATUS_OK),
 	("protection/once.py", "POST", "/api/orders", {"product": "chair"}, STATUS_BAD_REQUEST),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
