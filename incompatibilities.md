@@ -3,6 +3,19 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.4b-1 (from 1.3b-1)
+
+1.4b-1 needs cerver 2.3 (its list is in the `incompatibilities.md` of cerver, «2.3»).
+
+- **With event loops, a service with admin routes has one thread more:** the pool `admin` (`HTTP_POOL_ADMIN_NAME`), that
+  answers them and the metrics when the other threads are busy. An authentication handler of the admin routes runs in it.
+- **A second SIGINT or SIGTERM during `cerver_run ()` asks for the stop again.** It was ignored. In a cerver with a stop
+  delay it ends the wait, and in one without it nothing changes.
+- **`cerver_run ()` returns as soon as a cerver that fails to start does;** it took up to a second more.
+- **New:** `cerver_set_stop_delay ()`; the `timeout` of a route and `HttpGroup.timeout ()`, with
+  `http_receive_time_left ()` and `http_in_time ()` for async handlers; `http_cerver_set_queue_timeout ()`, and the
+  `queue_timeout` and the `max_parked` of `http_cerver_pool ()`. All of them are off by default.
+
 ## 1.3b-1 (from 1.2.4)
 
 1.3b-1 needs cerver 2.2 or a newer one of the 2.x line: a 2.1 does not have the functions of the async handlers and the
