@@ -1,17 +1,19 @@
 """The named pools of threads of an HTTP cerver, and its health and ready routes."""
 
-from ctypes import c_void_p, c_uint, c_bool, c_char_p
+from ctypes import c_void_p, c_uint, c_uint32, c_size_t, c_bool, c_char_p
 from typing import TypeAlias
 
-from ...lib import lib_function, lib_c_string
+from ...lib import LIB_SIZE_MAX, LIB_U32_MAX
+from ...lib import lib_function, lib_c_string, lib_unsigned_check
 
 from ...core.policies import CerverOverloadPolicy
 
 __all__ = [
-	"HTTP_CERVER_POOLS_SIZE", "HTTP_POOL_DEFAULT_NAME",
+	"HTTP_CERVER_POOLS_SIZE", "HTTP_POOL_DEFAULT_NAME", "HTTP_POOL_ADMIN_NAME",
 	"HttpPool",
 	"http_cerver_pool_create", "http_cerver_pool_get_with_name", "http_pool_get_name",
 	"http_pool_set_queue_size", "http_pool_set_overload_policy", "http_pool_set_wait_timeout",
+	"http_pool_set_queue_timeout", "http_cerver_set_queue_timeout", "http_pool_set_max_parked",
 	"http_cerver_set_health_route", "http_cerver_set_ready_route", "http_cerver_is_ready",
 	"http_cerver_pool"
 ]
@@ -21,6 +23,10 @@ HTTP_CERVER_POOLS_SIZE = 1 << 4
 
 # the pool of the requests that did not choose one: the thpool of the cerver
 HTTP_POOL_DEFAULT_NAME = b"default"
+
+# the pool of the admin routes and the metrics, that cerver creates with one thread when it starts with event loops: they
+# are answered when the other threads are busy. A pool that the service creates with this name is used for them
+HTTP_POOL_ADMIN_NAME = b"admin"
 
 HttpPool: TypeAlias = c_void_p # type: ignore
 
@@ -109,6 +115,47 @@ http_pool_set_wait_timeout = lib_function (
 	"""
 )
 
+http_pool_set_queue_timeout = lib_function (
+	"http_pool_set_queue_timeout", [c_void_p, c_uint32], None,
+	"""Sets the milliseconds that a request can wait for a thread of a pool, from its last byte: one that waited more is
+	answered with 503 (with Retry-After) when a thread takes it, and its handler does not run.
+
+	A cerver with more requests than it can handle answers in time the ones that it can, instead of all of them late.
+	The time has what the request waited in its event loop for a place in the queue. A request with a time of its own
+	(http_endpoint_set_timeout ()) has the shortest one of both. Without this call a pool uses the time of its cerver
+	(http_cerver_set_queue_timeout ()).
+
+	It is checked when a thread takes the request: while every thread of the pool is busy, no request is answered.
+	Only with CERVER_HANDLER_TYPE_EVENTS.
+
+	Args:
+		pool: The HttpPool.
+		milliseconds: The milliseconds, 0 for no time.
+	"""
+)
+
+http_cerver_set_queue_timeout = lib_function (
+	"http_cerver_set_queue_timeout", [c_void_p, c_uint32], None,
+	"""Sets the milliseconds that a request can wait for a thread in the pools that did not set their own, like
+	http_pool_set_queue_timeout ().
+
+	Args:
+		http_cerver: The HttpCerver.
+		milliseconds: The milliseconds, 0 (the default) for no time.
+	"""
+)
+
+http_pool_set_max_parked = lib_function (
+	"http_pool_set_max_parked", [c_void_p, c_size_t], None,
+	"""Sets the requests that can wait in their event loops for a place in the queue of a pool, with
+	CERVER_OVERLOAD_POLICY_WAIT: with that many waiting, the next one is answered with 503 at once.
+
+	Args:
+		pool: The HttpPool.
+		max_parked: The requests, 0 (the default) for no limit.
+	"""
+)
+
 http_cerver_set_health_route = lib_function (
 	"http_cerver_set_health_route", [c_void_p, c_char_p], None,
 	"""Sets the path of the health route of an HTTP cerver: a GET or a HEAD of it is answered with 200 while
@@ -151,7 +198,8 @@ http_cerver_is_ready = lib_function (
 
 def http_cerver_pool (
 	http_cerver: int, name: str | bytes, n_threads: int,
-	queue_size: int | None = None, overload_policy: int | None = None, wait_timeout: int | None = None
+	queue_size: int | None = None, overload_policy: int | None = None, wait_timeout: int | None = None,
+	queue_timeout: int | None = None, max_parked: int | None = None
 ) -> int | None:
 	"""Creates a pool of threads in an HTTP cerver with its settings.
 
@@ -162,10 +210,22 @@ def http_cerver_pool (
 		queue_size: The jobs that can wait in its queue, None for the default of the thpool.
 		overload_policy: A CERVER_OVERLOAD_POLICY_* value, None for the policy of the cerver.
 		wait_timeout: The seconds that a request waits for a place, None for the wait of the cerver.
+		queue_timeout: The milliseconds that a request can wait for one of its threads, None for the ones of the cerver.
+		max_parked: The requests that can wait for a place in its queue, None for no limit.
 
 	Returns:
 		The HttpPool, None when it could not be created.
+
+	Raises:
+		ValueError: The queue timeout or the most requests that wait are out of their range.
 	"""
+	# before there is a pool: C keeps only the last bits of a number that does not fit
+	if (queue_timeout is not None):
+		lib_unsigned_check (queue_timeout, LIB_U32_MAX, "queue timeout")
+
+	if (max_parked is not None):
+		lib_unsigned_check (max_parked, LIB_SIZE_MAX, "limit of the requests that wait")
+
 	pool = http_cerver_pool_create (http_cerver, lib_c_string (name), n_threads)
 	if (pool):
 		if (queue_size is not None):
@@ -176,5 +236,11 @@ def http_cerver_pool (
 
 		if (wait_timeout is not None):
 			http_pool_set_wait_timeout (pool, wait_timeout)
+
+		if (queue_timeout is not None):
+			http_pool_set_queue_timeout (pool, queue_timeout)
+
+		if (max_parked is not None):
+			http_pool_set_max_parked (pool, max_parked)
 
 	return pool
