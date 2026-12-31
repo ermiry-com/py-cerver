@@ -18,7 +18,10 @@ import re
 from pathlib import Path
 
 import cerver
+from cerver.http import http_response_header_add_with_name
 from cerver.lib import lib_functions
+from cerver.lib import lib_functions_held
+from cerver.lib import lib_function_held
 
 pytestmark = [pytest.mark.unit]
 
@@ -271,6 +274,16 @@ class TestBindings:
 
 	def test_only_these_functions_keep_the_gil (self):
 		assert {name for name, function in lib_functions.items () if (type (function)._flags_ & KEEPS_THE_GIL_FLAG)} == KEEP_THE_GIL
+
+	def test_only_these_functions_have_one_that_keeps_the_gil (self):
+		assert set (lib_functions_held) == {"http_response_header_add_with_name"}
+
+	def test_the_function_of_the_application_does_not_keep_the_gil (self):
+		held = lib_function_held (http_response_header_add_with_name)
+
+		assert type (held)._flags_ & KEEPS_THE_GIL_FLAG
+		assert not (type (http_response_header_add_with_name)._flags_ & KEEPS_THE_GIL_FLAG)
+		assert (held.argtypes, held.restype) == (http_response_header_add_with_name.argtypes, http_response_header_add_with_name.restype)
 
 	def test_the_package_is_the_working_tree (self):
 		assert cerver.__file__.startswith ("/home/pycerver")

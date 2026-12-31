@@ -15,6 +15,7 @@ organizations, their permissions and MongoDB.
 | 7 | [Measure](07-measure.md) | A log in JSON with the trace of each request, and the metrics of the service |
 | 8 | [From FastAPI and Flask](08-from-fastapi-flask.md) | The same service written three times, and what changes |
 | 9 | [From pycerver 1.1](09-from-pycerver-1.1.md) | A service of the 1.1 that runs with the 1.2, and what its clients see |
+| 10 | [Stop and load](10-stop-and-load.md) | A service that says that it is leaving, and that answers 503 in time when it has too many requests |
 
 Every block of code of this guide is run by the workflows of pycerver: the comment above each one says
 how (see [`blocks.py`](blocks.py)). The ones of the first chapter install a release, so they run when

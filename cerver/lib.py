@@ -16,12 +16,14 @@ __all__ = [
 	"CERVER_LIBRARY_VARIABLE", "CERVER_LIBRARY_DEFAULT_PATH", "CERVER_LIBRARY_NAME",
 	"CERVER_LIBRARY_LINKER_NAME", "CERVER_LIBRARY_PACKAGED_PATH",
 	"CERVER_MINIMUM_VERSION",
+	"LIB_U32_MAX", "LIB_SIZE_MAX",
 	"CerverLibraryError",
 	"lib_version_key", "lib_check_version",
 	"lib", "libc", "libc_free",
 	"lib_functions", "lib_function", "lib_pointer",
 	"LibOwnedPointer",
-	"lib_take_c_string", "lib_c_string", "lib_text"
+	"lib_take_c_string", "lib_c_string", "lib_text",
+	"lib_unsigned_check"
 ]
 
 CERVER_LIBRARY_VARIABLE = "CERVER_LIBRARY"
@@ -42,12 +44,16 @@ CERVER_LIBRARY_PACKAGED_PATH = os.path.join (
 CERVER_LIBRARY_OPENSSL_NAMES = ("libssl.so.3", "libcrypto.so.3")
 
 # the oldest cerver whose functions have the types that the package declares
-CERVER_MINIMUM_VERSION = "2.2"
+CERVER_MINIMUM_VERSION = "2.3"
 
 # a release like 2.0 or 2.0.1, or a beta like 2.0b-89
 VERSION_PATTERN = re.compile (r"(\d+)\.(\d+)(?:\.(\d+))?(?:b-(\d+))?")
 
 TEXT_ENCODING = "utf-8"
+
+# the biggest numbers of a u32 and of a size_t
+LIB_U32_MAX = (1 << 32) - 1
+LIB_SIZE_MAX = (1 << (8 * ctypes.sizeof (ctypes.c_size_t))) - 1
 
 class CerverLibraryError (ImportError):
 	"""Raised when libcerver can not be found or loaded, or when it is too old."""
@@ -265,6 +271,9 @@ libc_free.restype = None
 # every function that the package declares, by its name in libcerver
 lib_functions: dict = {}
 
+# the ones of lib_function_held ()
+lib_functions_held: dict = {}
+
 # the same library, for the functions that keep the GIL
 lib_held = ctypes.PyDLL (lib._name, handle=lib._handle, use_errno=True)
 
@@ -279,7 +288,8 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str, keep
 		doc: Its docstring.
 		keeps_gil: True for a function that is called for each response and ends at once. With other threads that wait,
 			each time that the GIL is released is a switch of threads. Never for a function that sends, that waits, that
-			calls the application, or that takes a mutex whose owner can wait for the GIL: the process would stop.
+			calls the application, or that takes a mutex whose owner can wait for the GIL: the process would stop. If
+			the log of cerver ever calls a function of Python, one that can write in it does not keep the GIL either.
 
 	Returns:
 		The function of the library, ready to be called.
@@ -295,6 +305,21 @@ def lib_function (name: str, argtypes: list | None, restype: Any, doc: str, keep
 	lib_functions[name] = function
 
 	return function
+
+def lib_function_held (function: Any) -> Any:
+	"""Returns a function of lib_function () that keeps the GIL, for the calls that are known to end at once.
+
+	Args:
+		function: The function, that keeps being the one of the application.
+	"""
+	held = lib_held[function.__name__]
+	held.argtypes = function.argtypes
+	held.restype = function.restype
+	held.__doc__ = function.__doc__
+
+	lib_functions_held[function.__name__] = held
+
+	return held
 
 class LibOwnedPointer (ctypes.c_void_p):
 	"""The type of an argument that cerver frees: it only takes an address, never the memory of a Python object."""
@@ -375,3 +400,26 @@ def lib_text (value: bytes | None) -> str | None:
 			pass
 
 	return result
+
+def lib_unsigned_check (value: int, maximum: int, name: str) -> int:
+	"""Checks a number that C gets without a sign: ctypes keeps its last bits, and a -1 would be the biggest one.
+
+	Args:
+		value: The number.
+		maximum: The biggest one that fits.
+		name: What it is, for the error.
+
+	Returns:
+		The number.
+
+	Raises:
+		TypeError: It is not a whole number.
+		ValueError: It is out of its range.
+	"""
+	if ((not isinstance (value, int)) or isinstance (value, bool)):
+		raise TypeError (f"The {name} is a whole number, not {type (value).__name__}")
+
+	if (not (0 <= value <= maximum)):
+		raise ValueError (f"The {name} {value} is not one from 0 to {maximum}")
+
+	return value

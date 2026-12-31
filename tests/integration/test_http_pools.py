@@ -15,6 +15,8 @@ from cerver.http import http_cerver_set_health_route, http_cerver_set_ready_rout
 from cerver.http import http_cerver_routes_compile, http_cerver_routes_error, http_cerver_routes_errors_count
 from cerver.http import http_create_route, http_route_set_pool, REQUEST_METHOD_GET
 from cerver.http import http_group_set_pool, http_endpoint_set_pool
+from cerver.http import HTTP_POOL_ADMIN_NAME, http_cerver_set_queue_timeout
+from cerver.http import http_pool_set_queue_timeout, http_pool_set_max_parked
 from cerver.http import http_handler, HttpGroup
 
 pytestmark = [pytest.mark.integration]
@@ -29,6 +31,13 @@ POOL_QUEUE_SIZE = 8
 POOL_WAIT_TIMEOUT = 4
 
 MISSING_POOL = b"missing"
+POOL_QUEUE_TIMEOUT = 500
+POOL_MAX_PARKED = 16
+
+# the first ones that do not fit in C, that keeps the last bits of a number
+TOO_MANY_MILLISECONDS = 1 << 32
+TOO_MANY_PARKED = 1 << 64
+
 LONG_POOL = b"a-name-that-is-longer-than-a-pool-can-have"
 
 COMPILED = 0
@@ -44,6 +53,47 @@ def cerver ():
 	yield cerver
 
 	cerver_teardown (cerver)
+
+class TestLoad:
+
+	def test_the_limits_of_a_pool_with_many_requests (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+
+		http_cerver_set_queue_timeout (http_cerver, POOL_QUEUE_TIMEOUT)
+
+		pool = http_cerver_pool (
+			http_cerver, POOL_NAME, POOL_THREADS, queue_timeout=POOL_QUEUE_TIMEOUT, max_parked=POOL_MAX_PARKED
+		)
+
+		assert pool
+		http_pool_set_queue_timeout (pool, 0)
+		http_pool_set_max_parked (pool, 0)
+
+	@pytest.mark.parametrize ("settings, error", (
+		({"queue_timeout": -1}, ValueError), ({"queue_timeout": TOO_MANY_MILLISECONDS}, ValueError),
+		({"queue_timeout": 0.5}, TypeError), ({"queue_timeout": True}, TypeError),
+		({"max_parked": -1}, ValueError), ({"max_parked": TOO_MANY_PARKED}, ValueError)
+	))
+	def test_a_limit_that_does_not_fit_creates_no_pool (self, cerver, settings, error):
+		http_cerver = http_cerver_get (cerver)
+
+		with pytest.raises (error):
+			http_cerver_pool (http_cerver, POOL_NAME, POOL_THREADS, **settings)
+
+		assert http_cerver_pool_get_with_name (http_cerver, POOL_NAME) is None
+
+	@pytest.mark.parametrize ("timeout, error", ((-1, ValueError), (TOO_MANY_MILLISECONDS, ValueError), (1.5, TypeError)))
+	def test_a_time_that_does_not_fit_is_an_error (self, cerver, timeout, error):
+		group = HttpGroup.create (http_cerver_get (cerver), "work")
+
+		with pytest.raises (error):
+			group.timeout (timeout)
+
+		with pytest.raises (error):
+			group.get ("/late", timeout=timeout) (_handler)
+
+	def test_a_pool_for_the_admin_routes_can_be_of_the_service (self, cerver):
+		assert http_cerver_pool (http_cerver_get (cerver), HTTP_POOL_ADMIN_NAME, POOL_THREADS)
 
 class TestPools:
 

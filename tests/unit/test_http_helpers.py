@@ -22,6 +22,7 @@ from cerver.http import http_request_method_to_string, http_request_method_from_
 from cerver.http import REQUEST_METHOD_PATCH, REQUEST_METHOD_MSEARCH, REQUEST_METHOD_QUERY
 from cerver.http import REQUEST_METHOD_UNDEFINED, REQUEST_METHOD_SIZE
 from cerver.http import jwt_alg_str, jwt_str_alg, JWT_ALG_INVAL, JWT_ALG_RS256
+from cerver.http.responses import core
 from cerver.http.responses.core import http_send_response_body
 from cerver.http import HTTP_CONTENT_TYPE_JSON, HTTP_CONTENT_TYPE_HTML
 from cerver.http import HTTP_HEADER_SET_COOKIE, HTTP_HEADER_LOCATION, HTTP_HEADER_CONTENT_TYPE
@@ -39,6 +40,7 @@ from cerver.http import http_response_set_data
 from cerver.http import http_response_set_header
 from cerver.http import http_response_set_priority
 from cerver.http import http_content_disposition, http_response_fields, http_response_fields_add
+from cerver.http import HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE
 from cerver.lib import libc
 
 pytestmark = [pytest.mark.unit]
@@ -355,6 +357,53 @@ class TestFields:
 		assert http_response_header_value_with_name (response, b"X-Other", 1) == b"two"
 
 		http_response_delete (response)
+
+	@pytest.mark.parametrize ("is_new", (False, True))
+	def test_the_header_that_does_not_fit_is_named_and_the_ones_before_it_stay (self, is_new):
+		response = http_response_create (HTTP_STATUS_OK, None, 0)
+		fields = http_response_fields ({f"X-Number-{number}": "v" * 1000 for number in range (20)})
+
+		with pytest.raises (ValueError, match="The headers do not fit in the response, from X-Number-16$"):
+			http_response_fields_add (response, fields, is_new)
+
+		assert [http_response_header_count_with_name (response, name) for name, _ in fields] == [1] * 16 + [0] * 4
+
+		http_response_delete (response)
+
+	@pytest.mark.parametrize ("is_new, held", ((False, 0), (True, 16)))
+	def test_the_gil_is_only_kept_for_the_headers_that_always_fit (self, monkeypatch, is_new, held):
+		fields = http_response_fields ({f"X-Number-{number:02}": "v" * 32 for number in range (40)})
+		calls = []
+
+		def record (name: str):
+			original = getattr (core, name)
+
+			def add (*arguments) -> int:
+				calls.append (name)
+				return original (*arguments)
+
+			monkeypatch.setattr (core, name, add)
+
+		record ("http_response_header_add_held")
+		record ("http_response_header_add_with_name")
+
+		response = http_response_create (HTTP_STATUS_OK, None, 0)
+		http_response_fields_add (response, fields, is_new)
+
+		# each line has 47 bytes, and 768 always fit
+		assert calls == ["http_response_header_add_held"] * held + ["http_response_header_add_with_name"] * (40 - held)
+		assert [http_response_header_value_with_name (response, name) for name, _ in fields] == [value for _, value in fields]
+
+		http_response_delete (response)
+
+	def test_the_kept_headers_fit_with_the_smallest_limit (self):
+		assert core.HEADERS_SURE_SIZE + 256 == HTTP_CERVER_MIN_MAX_RESPONSE_HEADERS_SIZE
+
+	def test_a_name_with_an_error_is_an_error_each_time (self):
+		for _ in range (2):
+			for name in ("X Other", "Content-Length", "\n"):
+				with pytest.raises (ValueError):
+					http_response_fields ({name: "value"})
 
 class TestContentDisposition:
 

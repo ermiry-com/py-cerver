@@ -8,6 +8,7 @@ was asked for HTTP/2 does not start: the server exits with an error before it li
 import http.client
 import json
 import os
+import signal
 import socket
 import time
 import pytest
@@ -24,6 +25,7 @@ import h2.settings
 
 from cerver import cerver_set_handler_type
 from cerver.http import HTTP2_FRAME_HEADER_SIZE
+from cerver.http import HTTP2_FRAME_TYPE_DATA
 from cerver.http import HTTP2_FRAME_TYPE_GOAWAY
 from cerver.http import HTTP2_STREAM_ID_MAX
 from cerver.http import HTTP2_WINDOW_DEFAULT_SIZE
@@ -63,6 +65,7 @@ from handler import handler_type
 
 pytestmark = [pytest.mark.e2e]
 
+LEAVE_SCRIPT = Path (__file__).parent / "leave.py"
 HTTP2_SCRIPT = Path (__file__).parent / "http2.py"
 
 HTTP2_PORT = 8086
@@ -145,6 +148,14 @@ PRIORITY_WAIT_SECONDS = 0.25
 
 # the first GOAWAY of a connection that ends has the largest stream, the last one the last stream that was taken
 GOAWAY_LAST_STREAMS = [HTTP2_STREAM_ID_MAX, 1]
+
+# a cerver that leaves (tests/e2e/leave.py): the wait of its stop, that is longer than its slow request
+LEAVE_MODE = "run"
+LEAVE_MILLISECONDS = 6000
+LEAVE_SLOW_STREAM = 3
+LEAVE_SENT_SECONDS = 0.2
+LEAVE_PLAIN_PATH = "/api/plain"
+LEAVE_SLOW_PATH = "/api/slow"
 
 # the streams sent at once in one connection
 CONCURRENT_STREAMS = 8
@@ -384,19 +395,24 @@ def uploads_wait (expected: int) -> bool:
 
 	return False
 
-def goaway_streams (data: bytes) -> list:
-	"""The last stream of each GOAWAY frame."""
-	streams = []
+def http2_frames (data: bytes) -> list:
+	"""The type and the payload of each frame."""
+	frames = []
 
 	while (data):
 		frame = http2_frame_header_parse (data[:HTTP2_FRAME_HEADER_SIZE])
-		payload = data[HTTP2_FRAME_HEADER_SIZE:HTTP2_FRAME_HEADER_SIZE + frame.length]
-		if (frame.type == HTTP2_FRAME_TYPE_GOAWAY):
-			streams.append (http2_frame_word_read (payload))
-
+		frames.append ((frame.type, data[HTTP2_FRAME_HEADER_SIZE:HTTP2_FRAME_HEADER_SIZE + frame.length]))
 		data = data[HTTP2_FRAME_HEADER_SIZE + frame.length:]
 
-	return streams
+	return frames
+
+def goaway_streams (data: bytes) -> list:
+	"""The last stream of each GOAWAY frame."""
+	return [http2_frame_word_read (payload) for number, payload in http2_frames (data) if (number == HTTP2_FRAME_TYPE_GOAWAY)]
+
+def http2_body (data: bytes) -> bytes:
+	"""The body of the only response of the frames."""
+	return b"".join (payload for number, payload in http2_frames (data) if (number == HTTP2_FRAME_TYPE_DATA))
 
 @pytest.fixture (scope="module")
 def http2_server ():
@@ -585,6 +601,47 @@ class TestGoaway:
 		with closing (client.socket):
 			assert code == 0, output (process)
 			assert goaway_streams (client.rest ()) == GOAWAY_LAST_STREAMS, output (process)
+
+	# cerver 2.3: its connections do not wait for the end of the stop delay
+	def test_a_cerver_that_leaves_ends_its_connections_and_takes_new_ones (self):
+		process = start (["python3", "-u", str (LEAVE_SCRIPT), LEAVE_MODE, str (HTTP1_PORT), str (LEAVE_MILLISECONDS), HTTP2_ARGUMENT])
+
+		try:
+			assert wait_listening (process, HTTP1_PORT), output (process)
+
+			client = Http2Client (HTTP1_PORT)
+			client.request ("GET", LEAVE_PLAIN_PATH)
+			client.wait ()
+
+			assert client.request ("GET", LEAVE_SLOW_PATH) == LEAVE_SLOW_STREAM
+			time.sleep (LEAVE_SENT_SECONDS)
+
+			sent = time.monotonic ()
+			process.send_signal (signal.SIGTERM)
+
+			# the cerver closes the connection
+			with closing (client.socket):
+				rest = client.rest ()
+
+			ended = time.monotonic () - sent
+
+			# a new one is taken in the delay, and it also ends after its request
+			later = Http2Client (HTTP1_PORT)
+			later.request ("GET", LEAVE_PLAIN_PATH)
+			with closing (later.socket):
+				later_rest = later.rest ()
+
+			assert process.poll () is None, output (process)
+
+		finally:
+			code = stop (process)
+
+		assert code == 0, output (process)
+		assert goaway_streams (rest) == [HTTP2_STREAM_ID_MAX, LEAVE_SLOW_STREAM], output (process)
+		assert json.loads (http2_body (rest)) == {"slow": True}
+		assert ended < LEAVE_MILLISECONDS / 1000, output (process)
+		assert goaway_streams (later_rest) == GOAWAY_LAST_STREAMS, output (process)
+		assert json.loads (http2_body (later_rest)) == {"plain": True}
 
 class TestBodyByPieces:
 

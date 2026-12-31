@@ -147,6 +147,10 @@ request: its client, its route, its status, its bytes and how long it took. Both
 `request_id` and `trace_id`. **A message that a handler writes with the functions of the log gets
 them by itself;** one written with `print ()` does not, and it is not JSON either.
 
+**Send the log to a file, to the terminal, or to another process.** A service must not read its own
+`stdout` or `stderr` from a pipe with one of its threads: when the pipe is full, a message of cerver
+can wait for that thread while the thread waits for Python, and the process stops.
+
 ## Metrics
 
 The admin routes of cerver have, in `/api/cerver/metrics`, the numbers of the service in the text
@@ -194,6 +198,11 @@ Three numbers of cerver are worth an alert before any of your own:
 | `cerver_http_responses_total{code="500"}` | The handlers that failed |
 | `cerver_thpool_threads_working` next to `cerver_thpool_threads` | Every thread busy: the next request waits, 32 seconds by default, and then gets a 503 |
 | `cerver_http_limiter_limited_total{limiter="accounts"}` | The requests that the limiter `accounts` answered with 429 |
+
+**When every route is slow and the threads are free, look for a thread of your own that calculates
+without a pause.** Python runs one thread at a time and by default gives each turn up to 5
+milliseconds, so a request waits for several of them: a service that answered thousands a second can
+answer a hundred. Give that work to another process.
 
 ## Who can read them
 

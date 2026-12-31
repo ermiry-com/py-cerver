@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import pytest
+import signal
 import socket
 import subprocess
 import sys
@@ -45,6 +46,7 @@ STATUS_NOT_FOUND = 404
 STATUS_METHOD_NOT_ALLOWED = 405
 STATUS_TOO_LARGE = 413
 STATUS_UPGRADE_REQUIRED = 426
+STATUS_SERVICE_UNAVAILABLE = 503
 
 READY_SECONDS = 16
 POLL_SECONDS = 0.1
@@ -54,6 +56,10 @@ CLIENT_SECONDS = 60
 # the report of the abandoned example takes 8 seconds, its client leaves after the first step
 ABANDONED_STEPS = 64
 ABANDONED_STEP_SECONDS = 0.125
+
+# two workers end four reports each second, and the example waits two seconds before it closes its port
+ORDERLY_REPORTS = 20
+ORDERLY_DELAY_SECONDS = 2
 
 # more than one piece of the body
 STREAMING_BODY_SIZE = 1 << 18
@@ -96,6 +102,9 @@ WEB_EXAMPLES = [
 	("responses/downloads.py", "GET", "/api/examples.zip", None, STATUS_OK),
 	("workers/health.py", "GET", "/health", None, STATUS_OK),
 	("protection/limits.py", "GET", "/api/reports", None, STATUS_OK),
+	("protection/overload.py", "GET", "/api/reports", None, STATUS_OK),
+	("protection/overload.py", "GET", "/api/reports/async", None, STATUS_SERVICE_UNAVAILABLE),
+	("protection/overload.py", "GET", "/ready", None, STATUS_OK),
 	("protection/once.py", "POST", "/api/orders", {"product": "chair"}, STATUS_BAD_REQUEST),
 	("auth/tokens.py", "GET", "/api/profile", None, STATUS_UNAUTHORIZED),
 	("auth/custom.py", "GET", "/api/reports", None, STATUS_UNAUTHORIZED),
@@ -105,6 +114,7 @@ WEB_EXAMPLES = [
 	("uploads/files.py", "POST", "/api/images", None, STATUS_BAD_REQUEST),
 	("middleware/chain.py", "GET", "/api/orders", None, STATUS_OK),
 	("workers/handlers.py", "POST", "/api/predict", {"values": [1, 2, 3]}, STATUS_OK),
+	("workers/orderly.py", "POST", "/api/reports", {}, STATUS_BAD_REQUEST),
 	("workers/manager.py", "POST", "/api/reports", {"name": "monthly"}, STATUS_ACCEPTED),
 	("agents/mcp.py", "POST", "/api/mcp", {}, STATUS_UNAUTHORIZED),
 	("requests/methods.py", "QUERY", "/api/items", {"name": "chair"}, STATUS_OK),
@@ -222,6 +232,38 @@ def test_tokens_login_and_profile ():
 
 	finally:
 		assert stop (process) == 0, output (process)
+
+@pytest.mark.parametrize ("drain_seconds, lost", (("30", False), ("0", True)))
+def test_a_service_with_workers_stops_in_order (drain_seconds, lost):
+	process = start (
+		[sys.executable, "-u", str (EXAMPLES / "workers" / "orderly.py")], PACKAGE_ROOT,
+		{"PORT": str (EXAMPLE_PORT), "DRAIN_SECONDS": drain_seconds}
+	)
+
+	try:
+		assert wait_listening (process, EXAMPLE_PORT), output (process)
+
+		# more than what the workers can end in the delay
+		statuses = [request ("POST", "/api/reports", {"name": "monthly"}) for _ in range (ORDERLY_REPORTS)]
+		assert statuses == [STATUS_ACCEPTED] * ORDERLY_REPORTS
+
+		assert request ("GET", "/ready", None) == STATUS_OK
+		process.send_signal (signal.SIGTERM)
+		time.sleep (ORDERLY_DELAY_SECONDS / 4)
+
+		# it says that it leaves, and it still takes work
+		assert request ("GET", "/ready", None) == STATUS_SERVICE_UNAVAILABLE, output (process)
+		assert request ("POST", "/api/reports", {"name": "last"}) == STATUS_ACCEPTED, output (process)
+
+		assert process.wait (READY_SECONDS) == 0, output (process)
+
+	finally:
+		stop (process)
+
+	done, left = output (process).count (" is done"), output (process).count (" did not start")
+
+	assert done + left == ORDERLY_REPORTS + 1, output (process)
+	assert (left > 0) == lost, output (process)
 
 def test_settings_example_reports_every_wrong_variable_without_its_value ():
 	result = subprocess.run (

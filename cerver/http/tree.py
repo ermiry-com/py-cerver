@@ -24,6 +24,7 @@ __all__ = [
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
 	"http_group_set_max_body_size", "http_group_set_body_streaming", "http_group_set_cors", "http_group_set_etag",
+	"http_group_set_timeout",
 	"http_group_set_priority",
 	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener", "http_group_set_limiter",
 	"http_group_add_before", "http_group_add_after",
@@ -32,6 +33,7 @@ __all__ = [
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
 	"http_endpoint_set_authentication_with_body", "http_endpoint_set_custom_data",
 	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_body_streaming",
+	"http_endpoint_set_timeout",
 	"http_endpoint_set_priority",
 	"http_endpoint_set_cors",
 	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool", "http_endpoint_set_limiter",
@@ -313,6 +315,16 @@ http_group_set_max_body_size = lib_function (
 	"""
 )
 
+http_group_set_timeout = lib_function (
+	"http_group_set_timeout", [c_void_p, c_uint32], None,
+	"""Sets the time of the requests that the endpoints of a group inherit, like http_endpoint_set_timeout ().
+
+	Args:
+		group: The HttpGroup.
+		milliseconds: The milliseconds, 0 for no time.
+	"""
+)
+
 http_group_set_body_streaming = lib_function (
 	"http_group_set_body_streaming", [c_void_p, c_bool], None,
 	"""Sets whether the handlers of the endpoints of a group read the body of their requests by pieces.
@@ -571,6 +583,24 @@ http_endpoint_set_max_body_size = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		max_body_size: The size in bytes.
+	"""
+)
+
+http_endpoint_set_timeout = lib_function (
+	"http_endpoint_set_timeout", [c_void_p, c_uint32], None,
+	"""Sets the time of the requests of an endpoint: the milliseconds from the last byte of a request until its response
+	starts, with what it waits for a thread.
+
+	A request whose time ended while it waited for a thread is answered with 503 (with Retry-After), and its handler does
+	not run. A handler that runs is never interrupted: it asks for what it has left with http_receive_time_left (), and
+	gives only that time to a database or to another service; an async one can await with http_in_time ().
+
+	With CERVER_HANDLER_TYPE_THREADS a request does not wait for a thread after its last byte: its time is only what
+	http_receive_time_left () returns.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		milliseconds: The milliseconds, 0 (the default) for no time.
 	"""
 )
 

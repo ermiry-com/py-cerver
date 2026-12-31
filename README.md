@@ -6,6 +6,7 @@ PyCerver is a pure Python wrapper around the [cerver](https://cerver.ermiry.com)
 
 | pycerver | cerver | Python |
 |---|---|---|
+| 1.4b-1 | 2.3 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.3b-1 | 2.2 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2.4 | 2.1.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
 | 1.2.3 | 2.1.1 or newer of the 2.x line, built with `CURL=1` | 3.10 to 3.14 |
@@ -96,7 +97,7 @@ bash cerver-install.sh
 2. Install pycerver, from the tag of its version
 
 ``` bash
-pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.3b-1.tar.gz
+pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.4b-1.tar.gz
 ```
 
 [PyPI](https://pypi.org/project/pycerver/) does not have every version: check in the table above that the cerver you have works with the one that `pip install pycerver` gives you.
@@ -106,7 +107,7 @@ pip install https://github.com/ermiry-com/py-cerver/archive/refs/tags/1.3b-1.tar
 The releases have compiled packages for Linux `x86_64` and `aarch64` (glibc 2.34 or newer) with their `libcerver.so` inside, so cerver does not need to be compiled. The name of the file has the version without its dash:
 
 ``` bash
-pip install pycerver-1.3b1-py3-none-manylinux_2_34_x86_64.whl
+pip install pycerver-1.4b1-py3-none-manylinux_2_34_x86_64.whl
 ```
 
 - The cerver inside is the one in `cerver/bundled/version.txt`, with its `NOTICE` and its licenses next to it
@@ -173,7 +174,7 @@ curl http://localhost:8080/api/hello/world
 | Package | What it has |
 |---|---|
 | `cerver` | The cerver: creation, configuration, `cerver_run`, handlers, events, errors, files, timer, packets and connections |
-| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, calls to other services with a total time, requests that never run twice, async handlers with one loop of asyncio, live events, works after the response, downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
+| `cerver.http` | The HTTP cerver: routes, groups and decorators, middleware, requests, responses, handlers that return their data (`http_json`), schemas of the body and the query with their OpenAPI document, signed links and requests, calls to other services with a total time, requests that never run twice, async handlers with one loop of asyncio, the time of a request and the limits of a service with too many, live events, works after the response, downloads by parts, validation, JWTs, origins, proxies, compression, metrics, WebSocket (endpoints, rooms, broadcast and the client), the client of HTTP requests and the parts of an absolute url, and HTTP/2 (its settings and stats, frames, streams, HPACK and its Huffman code) |
 | `cerver.threads` | Threads, the thread pool and its stats, job queues with priorities, workers, their health and the worker manager |
 | `cerver.settings` | `Settings`, the variables of a service checked when it starts, with secrets that are never printed |
 | `cerver.http.mcp` | `HttpMcp`, an MCP server in the routes of a service: tools that a model calls, with who calls in each request. It does not start without an authentication, and whoever that one lets in can call every tool |

@@ -5,7 +5,7 @@ import inspect
 import threading
 import time
 
-from json import dumps
+from json import JSONEncoder
 from typing import Any, Callable
 
 from ..lib import lib_c_string
@@ -49,6 +49,9 @@ HTTP_JSON_UNSIZED_STATUSES = (HTTP_STATUS_NO_CONTENT, HTTP_STATUS_NOT_MODIFIED)
 
 # a message of the log of cerver has up to 4096 bytes, and the end of a traceback is what says the error
 HTTP_JSON_TRACEBACK_SIZE = LOG_TRACEBACK_SIZE
+
+# json.dumps () only keeps the encoder without options, with allow_nan it creates another one each time
+HTTP_JSON_ENCODER = JSONEncoder (allow_nan=False)
 
 TEXT_ENCODING = "utf-8"
 
@@ -121,7 +124,7 @@ class HttpError (Exception):
 
 def http_json_encode (data: Any) -> str:
 	"""Encodes a value as JSON, NaN and the infinities are a ValueError because JSON does not have them."""
-	return dumps (data, allow_nan=False)
+	return HTTP_JSON_ENCODER.encode (data)
 
 def http_json_log_error (request: int, error: BaseException) -> None:
 	"""Writes the traceback of the exception of a handler to the log of cerver.
@@ -164,7 +167,7 @@ def http_json_response (status: int, fields: list, body: bytes) -> int:
 		raise RuntimeError ("The response could not be created")
 
 	try:
-		http_response_fields_add (response, fields)
+		http_response_fields_add (response, fields, is_new=True)
 
 		if ((not is_empty) and (not http_response_fields_have (fields, CONTENT_TYPE_NAME))):
 			http_response_add_content_type_header (response, HTTP_CONTENT_TYPE_JSON)

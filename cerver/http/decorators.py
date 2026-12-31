@@ -6,7 +6,8 @@ from typing import Any, Callable
 
 from ..callbacks import callbacks, callback_failed, callback_keep, callback_wrap
 from ..core.cerver import cerver_releases
-from ..lib import lib_c_string
+from ..lib import LIB_U32_MAX
+from ..lib import lib_c_string, lib_unsigned_check
 
 from .cerver.server import http_cerver_get
 from .coroutines import HTTP_ASYNC_HANDLED
@@ -26,12 +27,14 @@ from .tree import http_cerver_group_create, http_group_create, http_group_route_
 from .tree import http_group_root_add
 from .tree import http_group_add_before, http_group_add_after
 from .tree import http_group_set_pool
+from .tree import http_group_set_timeout
 from .tree import http_group_set_listener
 from .tree import http_endpoint_set_modifier, http_endpoint_set_auth
 from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
 from .tree import http_endpoint_set_body_streaming
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
 from .tree import http_endpoint_set_pool
+from .tree import http_endpoint_set_timeout
 from .tree import http_endpoint_set_priority
 from .tree import http_endpoint_set_authentication_with_body
 from .tree import http_endpoint_set_limiter
@@ -184,7 +187,8 @@ def http_endpoint_configure (
 	pool: str | bytes | None = None, body_streaming: bool | None = None,
 	urgency: int | None = None, incremental: bool | None = None,
 	before: tuple = (), after: tuple = (),
-	limiter: int | None = None
+	limiter: int | None = None,
+	timeout: int | None = None
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
 
@@ -208,12 +212,19 @@ def http_endpoint_configure (
 		before: Python functions that run before the handler.
 		after: Python functions that run after the handler.
 		limiter: An HttpLimiter of the cerver, instead of the one of its groups, see http_cerver_limiter_create ().
+		timeout: The milliseconds from the last byte of a request until its response starts, 0 for no time: with event
+			loops, one that is still waiting for a thread by then is answered with 503 and its handler does not run. A
+			handler asks for what it has left with http_receive_time_left (), and an async one awaits with http_in_time ().
 
 	Raises:
-		ValueError: The urgency is out of its range.
+		TypeError: The timeout is not a whole number.
+		ValueError: The urgency or the timeout is out of its range.
 	"""
 	# before the endpoint gets any of the other settings
 	actual_urgency = http_urgency_check (urgency)
+
+	if (timeout is not None):
+		lib_unsigned_check (timeout, LIB_U32_MAX, "timeout of an endpoint")
 
 	settings = (
 		(modifier, http_endpoint_set_modifier),
@@ -224,7 +235,8 @@ def http_endpoint_configure (
 		(etag, http_endpoint_set_etag),
 		(compression, http_endpoint_set_compression),
 		(body_streaming, http_endpoint_set_body_streaming),
-		(limiter, http_endpoint_set_limiter)
+		(limiter, http_endpoint_set_limiter),
+		(timeout, http_endpoint_set_timeout)
 	)
 
 	for value, setter in settings:
@@ -656,6 +668,18 @@ class HttpGroup:
 			name: The name of a pool of the cerver (http_cerver_pool_create ()), None for its thpool.
 		"""
 		http_group_set_pool (self.group, lib_c_string (name))
+
+	def timeout (self, milliseconds: int) -> None:
+		"""Sets the time of the requests of the endpoints of the group, like the timeout of an endpoint.
+
+		Args:
+			milliseconds: The milliseconds, 0 for no time.
+
+		Raises:
+			TypeError: They are not a whole number.
+			ValueError: They are out of their range.
+		"""
+		http_group_set_timeout (self.group, lib_unsigned_check (milliseconds, LIB_U32_MAX, "timeout of a group"))
 
 def http_group (
 	http_cerver: int, prefix: str | None = None,
