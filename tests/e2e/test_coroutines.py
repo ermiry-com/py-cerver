@@ -120,6 +120,13 @@ def kept (function):
 
 	return handler
 
+def hidden (function):
+	"""A decorator that does not say what it decorates: nobody knows that it is async until it returns its coroutine."""
+	def handler (http_receive, request):
+		return function (http_receive, request)
+
+	return handler
+
 async def data (http_receive, request):
 	threads.append (threading.current_thread ().name)
 	await asyncio.sleep (0)
@@ -261,7 +268,23 @@ async def sends_error (http_receive, request):
 	await asyncio.sleep (0)
 	raise RuntimeError (SECRET)
 
+async def prefixed (prefix, http_receive, request):
+	await asyncio.sleep (0)
+	return {"prefix": prefix}
+
+class DataHandler:
+
+	async def __call__ (self, http_receive, request):
+		await asyncio.sleep (0)
+		return {"object": True}
+
+def raises_before (http_receive, request):
+	"""Its coroutine is never created."""
+	raise HttpError (HTTP_STATUS_NOT_FOUND, {"error": "Not found!"})
+
 HANDLERS = {
+	"partial": functools.partial (prefixed, "one"), "object": DataHandler (), "hidden": hidden (data),
+	"hidden-object": hidden (DataHandler ()), "hidden-exception": hidden (exception), "hidden-raises": hidden (raises_before),
 	"data": data, "created": created, "not-found": not_found, "exception": exception, "nan": nan,
 	"slow": slow, "waits": waits, "ignores": ignores, "parent": parent, "blocks": blocks, "large": large,
 	"works": works_after, "works-many": works_many, "works-plain": works_plain, "works-fail": works_fail,
@@ -424,7 +447,8 @@ class TestAnswers:
 	@pytest.mark.parametrize ("name, status, body", [
 		("data", 200, {"name": "ñandú"}), ("created", 201, {"id": 1}), ("not-found", 404, {"error": "Not found!"}),
 		("exception", 500, SERVER_ERROR), ("nan", 500, SERVER_ERROR), ("kept", 200, {"name": "ñandú"}),
-		("returned", 200, {"name": "ñandú"})
+		("returned", 200, {"name": "ñandú"}), ("partial", 200, {"prefix": "one"}), ("object", 200, {"object": True}),
+		("hidden", 200, {"name": "ñandú"}), ("hidden-object", 200, {"object": True}), ("hidden-exception", 500, SERVER_ERROR)
 	])
 	def test_a_coroutine_is_answered_and_completed_once (self, client, name, status, body):
 		response = client.get (f"/json/{name}")
@@ -433,6 +457,26 @@ class TestAnswers:
 		assert response.json () == body
 
 		completed_wait (1)
+
+	@pytest.mark.parametrize ("name", ("partial", "object", "hidden", "hidden-object"))
+	def test_what_does_not_look_async_runs_in_the_loop_and_after_gets_its_result (self, client, name):
+		assert client.get (f"/recorded/{name}").status == 200
+
+		result, error, seconds, thread = recorded_after ()
+
+		assert thread.startswith (POOL_THREAD)
+		assert error is None
+		assert result.status == 200
+
+	def test_an_exception_before_the_coroutine_is_answered_in_the_thread_of_the_request (self, client):
+		response = client.get ("/recorded/hidden-raises")
+
+		assert (response.status, response.json ()) == (404, {"error": "Not found!"})
+
+		result, error, seconds, thread = recorded_after ()
+
+		assert not thread.startswith (POOL_THREAD)
+		assert result.status == 404
 
 	def test_the_headers_of_a_result_are_sent (self, client):
 		response = client.get ("/json/created")
