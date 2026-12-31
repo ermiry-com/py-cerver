@@ -12,9 +12,11 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 - **A second SIGINT or SIGTERM during `cerver_run ()` asks for the stop again.** It was ignored. In a cerver with a stop
   delay it ends the wait, and in one without it nothing changes.
 - **`cerver_run ()` returns as soon as a cerver that fails to start does;** it took up to a second more.
+- **A cerver that stops first accepts the connections that already wait in its port,** for up to 250 milliseconds, and
+  answers them. They were reset. `cerver_set_stop_accept_timeout ()` changes it, with 0 it closes its port at once.
 - **New:** `cerver_set_stop_delay ()`; the `timeout` of a route and `HttpGroup.timeout ()`, with
   `http_receive_time_left ()` and `http_in_time ()` for async handlers; `http_cerver_set_queue_timeout ()`, and the
-  `queue_timeout` and the `max_parked` of `http_cerver_pool ()`. All of them are off by default.
+  `queue_timeout` and the `max_parked` of `http_cerver_pool ()`. They are off by default.
 
 ## 1.3b-1 (from 1.2.4)
 

@@ -16,7 +16,8 @@ __all__ = [
 	"cerver_drain_policy_to_string", "cerver_drain_policy_description",
 	"cerver_set_overload_policy", "cerver_set_overload_wait_timeout",
 	"cerver_set_drain_policy", "cerver_set_drain_timeout",
-	"cerver_set_stop_delay"
+	"cerver_set_stop_delay",
+	"CERVER_DEFAULT_STOP_ACCEPT_TIMEOUT", "cerver_set_stop_accept_timeout"
 ]
 
 # what happens with a new connection when the thpool queue is full
@@ -39,6 +40,9 @@ CERVER_DRAIN_POLICY_RUN = 1
 CERVER_DRAIN_POLICY_REJECT = 2
 
 CERVER_DEFAULT_DRAIN_POLICY = CERVER_DRAIN_POLICY_RUN
+
+# the milliseconds that a web cerver that stops accepts the connections that already wait in its port
+CERVER_DEFAULT_STOP_ACCEPT_TIMEOUT = 250
 
 cerver_overload_policy_to_string = lib_function (
 	"cerver_overload_policy_to_string", [CerverOverloadPolicy], c_char_p,
@@ -155,5 +159,21 @@ cerver_set_stop_delay = lib_function (
 	Args:
 		cerver: The cerver, before cerver_start ().
 		milliseconds: The milliseconds, 0 (the default) for none.
+	"""
+)
+
+cerver_set_stop_accept_timeout = lib_function (
+	"cerver_set_stop_accept_timeout", [c_void_p, c_uint32], None,
+	"""Sets the most milliseconds that a web cerver that stops accepts the connections that already wait in its port, so
+	their requests are answered instead of reset when it is closed.
+
+	It ends as soon as none waits, and the drain (cerver_set_drain_timeout ()) also limits it. With
+	CERVER_HANDLER_TYPE_THREADS and connections that do not stop coming, the port can be open for twice that time. A
+	connection can still arrive just before the close: only a stop delay (cerver_set_stop_delay ()) with a balancer that
+	takes the cerver out avoids it.
+
+	Args:
+		cerver: The cerver, before cerver_start ().
+		milliseconds: The milliseconds, CERVER_DEFAULT_STOP_ACCEPT_TIMEOUT by default; 0 closes the port at once.
 	"""
 )

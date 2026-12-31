@@ -8,6 +8,7 @@ from unittest.mock import patch
 from cerver import cerver_set_poll_send_timeout_milliseconds
 from cerver import cerver_create_web, cerver_teardown, cerver_set_bind_address, cerver_set_ipv6_only
 from cerver import cerver_set_overload_policy, cerver_set_drain_policy, cerver_set_drain_timeout
+from cerver import cerver_set_stop_accept_timeout
 from cerver import cerver_set_stop_delay
 from cerver import CERVER_OVERLOAD_POLICY_REJECT, CERVER_DRAIN_POLICY_REJECT
 from cerver import CERVER_HANDLER_TYPE_EVENTS
@@ -68,6 +69,7 @@ COMPRESSION_MIN_SIZE = 1 << 9
 POLL_SEND_MILLISECONDS = 4000
 DRAIN_TIMEOUT = 2
 STOP_DELAY_MILLISECONDS = 1500
+STOP_ACCEPT_MILLISECONDS = 500
 
 # secs, more than the 60 that a proxy keeps its connections
 KEEP_ALIVE_TIMEOUT = 75
@@ -100,6 +102,7 @@ class TestConfiguration:
 		cerver_set_drain_policy (cerver, CERVER_DRAIN_POLICY_REJECT)
 		cerver_set_drain_timeout (cerver, DRAIN_TIMEOUT)
 		cerver_set_stop_delay (cerver, STOP_DELAY_MILLISECONDS)
+		cerver_set_stop_accept_timeout (cerver, STOP_ACCEPT_MILLISECONDS)
 
 	def test_http_settings (self, cerver):
 		http_cerver = http_cerver_get (cerver)
