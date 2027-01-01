@@ -627,7 +627,7 @@ http_endpoint_set_timeout_answer = lib_function (
 	It works with CERVER_HANDLER_TYPE_EVENTS, and not for a WebSocket nor for a body that is read by pieces. The connection
 	is closed after it with HTTP/1.1, and goes on with HTTP/2. The event loop looks at the time every 256 milliseconds. A
 	response that is deferred before the time ends, like the one of an async handler, leaves this time: http_in_time ()
-	is for them.
+	is for them. A handler can not open live events in an endpoint with it.
 
 	Each request costs more of its event loop, also the ones that end in time: it is for the routes that can take long.
 

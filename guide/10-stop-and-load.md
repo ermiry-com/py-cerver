@@ -105,9 +105,14 @@ curl -s -w "%{http_code}\n" http://localhost:8080/api/late
 A handler that is not async can not be stopped, but its client does not have to wait for it: with
 `timeout_answer=True` next to the `timeout`, or `group.timeout (300, answer=True)`, cerver answers the
 503 when the time ends. The handler goes on until it returns and keeps its thread, so this does not
-make room for more requests. What it sends later is discarded, and an `after` still gets its result:
-`http_receive_time_left ()` is 0 by then. It needs event loops, and it is for the routes that can take
-long, because it costs a little in each request.
+make room for more requests. What it sends later is discarded. It needs event loops, a handler can not
+open live events in a route with it, and it is for the routes that can take long, because it costs a
+little in each request.
+
+**The `after` of `http_json` still gets the result of that handler,** a 200 that its client never saw.
+A handler that has to know it looks at `http_receive_time_left ()` before it returns: 0 is late. An
+`after` only has its `seconds`, that start with the handler and not with the request, so to compare
+them with the time of the route is an approximation.
 
 ## More requests than threads
 
