@@ -18,6 +18,9 @@ from cerver.http import http_cerver_set_max_body_size, http_cerver_set_headers_t
 from cerver.http import http_cerver_set_headers_timeout_milliseconds, http_cerver_set_request_timeout_milliseconds
 from cerver.http import http_cerver_set_idle_timeout_milliseconds, http_cerver_set_half_close_is_gone
 from cerver.http import http_cerver_set_send_timeout_milliseconds
+from cerver.http import http_cerver_get_send_pressure_cuts
+from cerver.http import http_cerver_get_send_pressure_min_rate, http_cerver_set_send_pressure_min_rate
+from cerver.http import http_cerver_get_send_pressure_relief, http_cerver_set_send_pressure_relief
 from cerver.http import http_stage_label, http_abort_reason_label, http_client_state_to_string
 from cerver.http import HTTP_STAGES, HTTP_STAGE_UPLOAD, HTTP_ABORT_REASON_RESET, HTTP_CLIENT_STATE_CLOSED
 from cerver.http import http_cerver_set_request_id, http_cerver_set_date_header
@@ -64,6 +67,11 @@ HEADERS_TIMEOUT_MILLISECONDS = 1500
 REQUEST_TIMEOUT_MILLISECONDS = 4500
 IDLE_TIMEOUT_MILLISECONDS = 250
 SEND_TIMEOUT_MILLISECONDS = 750
+
+# the bytes per second of a client that keeps its thread, the one that is set does not fit in 32 bits
+SEND_PRESSURE_DEFAULT_MIN_RATE = 8192
+SEND_PRESSURE_MIN_RATE = 1 << 33
+
 COMPRESSION_LEVEL = 4
 COMPRESSION_MIN_SIZE = 1 << 9
 POLL_SEND_MILLISECONDS = 4000
@@ -136,6 +144,29 @@ class TestConfiguration:
 		http_cerver_set_idle_timeout_milliseconds (http_cerver, IDLE_TIMEOUT_MILLISECONDS)
 		http_cerver_set_send_timeout_milliseconds (http_cerver, SEND_TIMEOUT_MILLISECONDS)
 		http_cerver_set_half_close_is_gone (http_cerver, False)
+
+	def test_send_pressure (self, cerver):
+		http_cerver = http_cerver_get (cerver)
+
+		# the relief is off until the application turns it on
+		assert http_cerver_get_send_pressure_relief (http_cerver) is False
+		http_cerver_set_send_pressure_relief (http_cerver, True)
+		assert http_cerver_get_send_pressure_relief (http_cerver) is True
+
+		assert http_cerver_get_send_pressure_min_rate (http_cerver) == SEND_PRESSURE_DEFAULT_MIN_RATE
+		http_cerver_set_send_pressure_min_rate (http_cerver, SEND_PRESSURE_MIN_RATE)
+		assert http_cerver_get_send_pressure_min_rate (http_cerver) == SEND_PRESSURE_MIN_RATE
+		http_cerver_set_send_pressure_min_rate (http_cerver, 0)
+		assert http_cerver_get_send_pressure_min_rate (http_cerver) == SEND_PRESSURE_DEFAULT_MIN_RATE
+
+		assert http_cerver_get_send_pressure_cuts (http_cerver) == 0
+
+		# nothing is done without a cerver
+		http_cerver_set_send_pressure_relief (None, True)
+		http_cerver_set_send_pressure_min_rate (None, SEND_PRESSURE_MIN_RATE)
+		assert http_cerver_get_send_pressure_relief (None) is False
+		assert http_cerver_get_send_pressure_min_rate (None) == 0
+		assert http_cerver_get_send_pressure_cuts (None) == 0
 
 	def test_keep_alive (self, cerver):
 		http_cerver = http_cerver_get (cerver)

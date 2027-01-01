@@ -138,6 +138,11 @@ done | sort | uniq -c | awk '{ print $2 }'
   free, not after exactly half a second.
 - **Each pool can have its own:** `http_cerver_pool (http_cerver, "reports", 2, queue_timeout=2000)`.
   Its `max_parked` limits the requests that wait for a place when its queue is full.
+- **A client that asks for a large response and does not read it keeps its thread** until the send
+  timeout, so the large downloads go in a pool of their own. With
+  `http_cerver_set_send_pressure_relief (http_cerver, True)` one of those responses ends when another
+  request waits and the other threads are in the same. It is off by default in cerver 2.4, as it can also
+  end the one of a client that reads slowly.
 - **The metrics have a thread of their own,** so they are answered when the others are busy.
 - These limits need the event loops, the default of `http_cerver_configuration ()`.
 

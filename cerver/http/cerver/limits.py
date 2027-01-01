@@ -1,6 +1,6 @@
 """The limits and the timeouts of the requests of an HTTP cerver."""
 
-from ctypes import c_void_p, c_size_t, c_uint, c_bool, c_int, c_char_p
+from ctypes import c_void_p, c_size_t, c_uint, c_uint64, c_bool, c_int, c_char_p
 from typing import TypeAlias
 
 from ...lib import lib_function
@@ -25,6 +25,9 @@ __all__ = [
 	"http_cerver_set_headers_timeout", "http_cerver_set_request_timeout",
 	"http_cerver_set_headers_timeout_milliseconds", "http_cerver_set_request_timeout_milliseconds",
 	"http_cerver_set_idle_timeout_milliseconds", "http_cerver_set_send_timeout_milliseconds",
+	"http_cerver_set_send_pressure_relief", "http_cerver_get_send_pressure_relief",
+	"http_cerver_set_send_pressure_min_rate", "http_cerver_get_send_pressure_min_rate",
+	"http_cerver_get_send_pressure_cuts",
 	"http_cerver_set_half_close_is_gone",
 	"HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT", "HTTP_CERVER_DEFAULT_KEEP_ALIVE_TIMEOUT_MILLISECONDS",
 	"HTTP_CERVER_DEFAULT_KEEP_ALIVE_REQUESTS",
@@ -318,6 +321,63 @@ http_cerver_set_send_timeout_milliseconds = lib_function (
 	Args:
 		http_cerver: The HttpCerver.
 		send_timeout: The milliseconds, 0 (the default) uses the send timeout of the cerver.
+	"""
+)
+
+http_cerver_set_send_pressure_relief = lib_function (
+	"http_cerver_set_send_pressure_relief", [c_void_p, c_bool], None,
+	"""Sets if the response of a client that does not read can end before its send timeout, False by default in cerver 2.4.
+
+	It only happens while a request waits for a thread and all the threads of its pool but one wait
+	for their clients: then the response whose client takes the least ends, when it takes less than the
+	minimum (http_cerver_set_send_pressure_min_rate ()). In HTTP/1.x its connection is reset. In HTTP/2 only
+	its stream ends, except without event loops when its thread was writing in the socket: then the whole
+	connection ends.
+
+	A client that does read can lose its response too: one that reads less than around 50 KiB per second,
+	one that slows down after a fast start, in HTTP/1.x one that stops for some seconds after it, and in
+	HTTP/2 one that only tells what it read every few megabytes, also at some hundreds of KiB per second.
+
+	Args:
+		http_cerver: The HttpCerver.
+		relief: True to end them, False for responses that always have their whole send timeout.
+	"""
+)
+
+http_cerver_get_send_pressure_relief = lib_function (
+	"http_cerver_get_send_pressure_relief", [c_void_p], c_bool,
+	"""Returns if the responses can end before their send timeout when their pool has no threads left.
+
+	Args:
+		http_cerver: The HttpCerver.
+	"""
+)
+
+http_cerver_set_send_pressure_min_rate = lib_function (
+	"http_cerver_set_send_pressure_min_rate", [c_void_p, c_uint64], None,
+	"""Sets the bytes per second that a client has to take to keep its thread in a pool without free ones.
+
+	Args:
+		http_cerver: The HttpCerver.
+		min_rate: The bytes per second, 0 sets the default again, 8192.
+	"""
+)
+
+http_cerver_get_send_pressure_min_rate = lib_function (
+	"http_cerver_get_send_pressure_min_rate", [c_void_p], c_uint64,
+	"""Returns the bytes per second that a client has to take to keep its thread in a pool without free ones.
+
+	Args:
+		http_cerver: The HttpCerver.
+	"""
+)
+
+http_cerver_get_send_pressure_cuts = lib_function (
+	"http_cerver_get_send_pressure_cuts", [c_void_p], c_uint64,
+	"""Returns how many responses ended before their send timeout to free a thread of their pool.
+
+	Args:
+		http_cerver: The HttpCerver.
 	"""
 )
 
