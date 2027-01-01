@@ -3,6 +3,13 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.5b-1 (from 1.4b-1)
+
+1.5b-1 needs cerver 2.4 (its list is in the `incompatibilities.md` of cerver, «2.4»).
+
+- **New:** `HttpCache` and the `cache` of a route, that keep the answers of a `GET` with event loops. No route has a cache
+  by default, and one is not declared without its scope: `HttpCache.route ()` without `scope` is a `TypeError`.
+
 ## 1.4b-1 (from 1.3b-1)
 
 1.4b-1 needs cerver 2.3 or a newer one of the 2.x line, its compiled packages bring cerver 2.3 inside, and
