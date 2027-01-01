@@ -1,4 +1,4 @@
-# 10. Cache
+# 11. Cache
 
 <!-- guide-needs: curl jq -->
 
