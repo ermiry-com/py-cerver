@@ -222,7 +222,8 @@ class HttpJson:
 				sent, and for any one after its first bytes; http_json_log_error () by default.
 			after: Called with (request, result, exception, seconds) once the response was sent, or before cerver
 				answers how a body ended, in the thread of the request. The result is the HttpResult that was
-				answered, None if the handler sent its own response or if cerver answers how its body ended.
+				answered, None if the handler sent its own response or if cerver answers how its body ended. In a route
+				with timeout_answer, a handler that ended late also gives its result here, and its client got a 503.
 			once: An HttpIdempotency: a request that is sent again with the same Idempotency-Key gets the response of
 				the first one, and its handler does not run again.
 		"""

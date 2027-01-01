@@ -89,6 +89,8 @@ WEB_EXAMPLES = [
 	("responses/transfers.py", "GET", "/api/stream", None, STATUS_OK),
 	("responses/results.py", "GET", "/api/items/2", None, STATUS_OK),
 	("responses/results.py", "GET", "/api/broken", None, 500),
+	("responses/cached.py", "GET", "/api/plans", None, STATUS_OK),
+	("responses/cached.py", "GET", "/api/boards", None, STATUS_UNAUTHORIZED),
 	("responses/downloads.py", "GET", "/api/visits.csv", None, STATUS_OK),
 	("coroutines/quick.py", "GET", "/api/items/42", None, STATUS_OK),
 	("coroutines/quick.py", "GET", "/api/items/0", None, STATUS_NOT_FOUND),
@@ -264,6 +266,37 @@ def test_a_service_with_workers_stops_in_order (drain_seconds, lost):
 
 	assert done + left == ORDERLY_REPORTS + 1, output (process)
 	assert (left > 0) == lost, output (process)
+
+def test_the_kept_boards_are_of_their_organization ():
+	process = start ([sys.executable, "-u", str (EXAMPLES / "responses" / "cached.py")], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
+
+	# an answer is kept after it was sent, and the next request of the same connection comes after that
+	connection = http.client.HTTPConnection (SERVER_ADDRESS, EXAMPLE_PORT, timeout=REQUEST_SECONDS)
+
+	def ask (method: str, path: str, token: str | None = None, body: dict | None = None) -> tuple:
+		connection.request (method, path, body=json.dumps (body) if (body) else None, headers={"Authorization": token} if (token) else {})
+		response = connection.getresponse ()
+		data = json.loads (response.read ())
+
+		return data, response.getheader ("X-Cache")
+
+	try:
+		assert wait_listening (process, EXAMPLE_PORT), output (process)
+
+		tacos, coffee = [ask ("POST", "/api/login", body={"organization": name})[0]["token"] for name in ("tacos", "coffee")]
+
+		assert ask ("GET", "/api/boards", tacos) == ({"organization": "tacos", "version": 0}, "miss")
+		assert ask ("GET", "/api/boards", tacos) == ({"organization": "tacos", "version": 0}, "hit")
+		assert ask ("GET", "/api/boards", coffee) == ({"organization": "coffee", "version": 0}, "miss")
+
+		ask ("POST", "/api/boards", tacos)
+
+		assert ask ("GET", "/api/boards", tacos) == ({"organization": "tacos", "version": 1}, "miss")
+		assert ask ("GET", "/api/boards", coffee) == ({"organization": "coffee", "version": 0}, "hit")
+
+	finally:
+		connection.close ()
+		assert stop (process) == 0, output (process)
 
 def test_settings_example_reports_every_wrong_variable_without_its_value ():
 	result = subprocess.run (

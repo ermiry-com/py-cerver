@@ -9,6 +9,7 @@ from cerver import CERVER_HANDLER_TYPE_EVENTS
 from cerver import CERVER_HANDLER_TYPE_THREADS
 from cerver.http import HTTP_NO_DEADLINE
 from cerver.http import HTTP_STATUS_OK
+from cerver.http import HttpJson
 from cerver.http import HttpLate
 from cerver.http import http_async
 from cerver.http import http_cerver_configuration
@@ -33,6 +34,10 @@ SHORT_MILLISECONDS = 200
 
 # more than the short time, with a machine that is busy
 BLOCK_SECONDS = 0.8
+
+# also more than the 256 milliseconds that an event loop takes to look at the time
+SLOW_SECONDS = 1.5
+
 LONG_SECONDS = 30
 
 LATE_ERROR = {"error": "Service unavailable!"}
@@ -42,6 +47,11 @@ SERVER_ERROR = {"error": "Internal error!"}
 ran = []
 
 blocked = threading.Event ()
+ended = threading.Event ()
+
+# what the after of a slow handler got
+afters = []
+after_ran = threading.Event ()
 
 def left (http_receive, request):
 	return {"left": http_receive_time_left (http_receive), "has": http_receive_get_time_left (http_receive) != HTTP_NO_DEADLINE}
@@ -54,6 +64,16 @@ def block (http_receive, request):
 	blocked.set ()
 	time.sleep (BLOCK_SECONDS)
 	return {"blocked": True}
+
+def slow (http_receive, request):
+	time.sleep (SLOW_SECONDS)
+	ran.append ("slow")
+	ended.set ()
+	return {"left": http_receive_time_left (http_receive)}
+
+def slow_after (request, result, error, seconds):
+	afters.append ((result.status, result.data, error, seconds))
+	after_ran.set ()
 
 def mark (http_receive, request):
 	ran.append ("mark")
@@ -110,6 +130,16 @@ def create_service (handler_type: int, port: int) -> int:
 	api.get ("/limited/block", pool="limited") (http_json (block))
 	api.get ("/limited/mark", pool="limited") (http_json (mark))
 
+	api.get ("/slow", timeout=SHORT_MILLISECONDS) (http_json (slow))
+	api.get ("/slow/answer", timeout=SHORT_MILLISECONDS, timeout_answer=True) (http_json (slow))
+	api.get ("/slow/after", timeout=SHORT_MILLISECONDS, timeout_answer=True) (HttpJson (after=slow_after) (slow))
+	api.get ("/left/answer", timeout=ENDPOINT_MILLISECONDS, timeout_answer=True) (http_json (left))
+
+	answered = api.subgroup ("answered")
+	answered.timeout (SHORT_MILLISECONDS, answer=True)
+	answered.get ("/inherits") (http_json (slow))
+	answered.get ("/own", timeout_answer=False) (http_json (slow))
+
 	timed = api.subgroup ("timed")
 	timed.timeout (GROUP_MILLISECONDS)
 	timed.get ("/inherits") (http_json (left))
@@ -131,6 +161,9 @@ def client (request):
 def records ():
 	ran.clear ()
 	blocked.clear ()
+	ended.clear ()
+	afters.clear ()
+	after_ran.clear ()
 
 def events_only (client) -> None:
 	if (client.handler_type != CERVER_HANDLER_TYPE_EVENTS):
@@ -196,6 +229,49 @@ class TestInTime:
 		response = client.get (path)
 
 		assert (response.status, response.json ()) == (500, SERVER_ERROR)
+
+class TestTimeoutAnswer:
+
+	@pytest.mark.parametrize ("path", ("/api/slow/answer", "/api/answered/inherits"))
+	def test_the_client_of_a_slow_handler_is_answered (self, client, path):
+		events_only (client)
+
+		start = time.monotonic ()
+		response = client.get (path)
+		seconds = time.monotonic () - start
+
+		assert response.status == 503
+		assert SHORT_MILLISECONDS / 1000 * 0.9 < seconds < SLOW_SECONDS
+
+		# the handler was not interrupted, and what it sends is not the answer of the next request
+		assert ended.wait (WAIT_SECONDS)
+		assert ran == ["slow"]
+		assert client.get ("/api/mark").json () == {"ran": True}
+
+	def test_the_after_of_a_late_handler_gets_a_result_that_its_client_did_not (self, client):
+		events_only (client)
+
+		assert client.get ("/api/slow/after").status == 503
+		assert after_ran.wait (WAIT_SECONDS)
+
+		(status, data, error, seconds), = afters
+		assert (status, data, error) == (HTTP_STATUS_OK, {"left": 0}, None)
+		assert seconds > SHORT_MILLISECONDS / 1000
+
+	@pytest.mark.parametrize ("path", ("/api/slow", "/api/answered/own"))
+	def test_without_it_a_slow_handler_answers_late (self, client, path):
+		response = client.get (path)
+
+		assert (response.status, response.json ()) == (200, {"left": 0})
+
+	def test_a_handler_that_ends_in_time_answers (self, client):
+		assert client.get ("/api/left/answer").json ()["has"]
+
+	def test_with_a_thread_for_each_connection_it_answers_late (self, client):
+		if (client.handler_type != CERVER_HANDLER_TYPE_THREADS):
+			pytest.skip ("only the event loops answer it")
+
+		assert client.get ("/api/slow/answer").status == 200
 
 class TestQueue:
 

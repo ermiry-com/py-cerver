@@ -3,6 +3,23 @@
 The changes of each version that can break code built with the version before it, the newest first.
 Unlike `CHANGELOG.md`, which only has the current version, every entry stays here.
 
+## 1.5b-1 (from 1.4b-1)
+
+1.5b-1 needs cerver 2.4 or a newer one of the 2.x line, its compiled packages bring cerver 2.4 inside, and
+`import cerver` raises `CerverLibraryError` with an older one. The other changes are in the `incompatibilities.md` of
+cerver, «2.4».
+
+- **New:** `HttpCache` and the `cache` of a route, that keep the answers of a `GET` with event loops. No route has a cache
+  by default, and one is not declared without its scope: `HttpCache.route ()` without `scope` is a `TypeError`.
+- **New:** the `timeout_answer` of a route and the `answer` of `HttpGroup.timeout ()`, that answer 503 when the `timeout`
+  ends while the handler runs, with event loops. The handler goes on in its thread, and what it sends later is discarded.
+  They are off by default.
+- **New:** `http_cerver_set_send_pressure_relief ()`, off by default in cerver 2.4, ends the response of a client that
+  does not read when a request waits for a thread and all the threads of its pool but one wait for their clients. It can
+  also end the one of a client that does read, slowly or by large pieces, so its limits are in the
+  `incompatibilities.md` of cerver. `http_cerver_set_send_pressure_min_rate ()` changes the minimum and
+  `http_cerver_get_send_pressure_cuts ()` counts them.
+
 ## 1.4b-1 (from 1.3b-1)
 
 1.4b-1 needs cerver 2.3 or a newer one of the 2.x line, its compiled packages bring cerver 2.3 inside, and

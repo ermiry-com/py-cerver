@@ -102,6 +102,18 @@ curl -s -w "%{http_code}\n" http://localhost:8080/api/late
 {"error": "Service unavailable!"}503
 ```
 
+A handler that is not async can not be stopped, but its client does not have to wait for it: with
+`timeout_answer=True` next to the `timeout`, or `group.timeout (300, answer=True)`, cerver answers the
+503 when the time ends. The handler goes on until it returns and keeps its thread, so this does not
+make room for more requests. What it sends later is discarded. It needs event loops, a handler can not
+open live events in a route with it, and it is for the routes that can take long, because it costs a
+little in each request.
+
+**The `after` of `http_json` still gets the result of that handler,** a 200 that its client never saw.
+A handler that has to know it looks at `http_receive_time_left ()` before it returns: 0 is late. An
+`after` only has its `seconds`, that start with the handler and not with the request, so to compare
+them with the time of the route is an approximation.
+
 ## More requests than threads
 
 This service has one thread and each request takes a second. Without a limit, the tenth one that
@@ -126,6 +138,11 @@ done | sort | uniq -c | awk '{ print $2 }'
   free, not after exactly half a second.
 - **Each pool can have its own:** `http_cerver_pool (http_cerver, "reports", 2, queue_timeout=2000)`.
   Its `max_parked` limits the requests that wait for a place when its queue is full.
+- **A client that asks for a large response and does not read it keeps its thread** until the send
+  timeout, so the large downloads go in a pool of their own. With
+  `http_cerver_set_send_pressure_relief (http_cerver, True)` one of those responses ends when another
+  request waits and the other threads are in the same. It is off by default in cerver 2.4, as it can also
+  end the one of a client that reads slowly.
 - **The metrics have a thread of their own,** so they are answered when the others are busy.
 - These limits need the event loops, the default of `http_cerver_configuration ()`.
 

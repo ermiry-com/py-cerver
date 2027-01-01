@@ -24,7 +24,7 @@ __all__ = [
 	"http_group_set_decode_data_into_json", "http_group_set_authentication_handler",
 	"http_group_set_authentication_with_body", "http_group_set_custom_data",
 	"http_group_set_max_body_size", "http_group_set_body_streaming", "http_group_set_cors", "http_group_set_etag",
-	"http_group_set_timeout",
+	"http_group_set_timeout", "http_group_set_timeout_answer",
 	"http_group_set_priority",
 	"http_group_set_compression", "http_group_set_pool", "http_group_set_listener", "http_group_set_limiter",
 	"http_group_add_before", "http_group_add_after",
@@ -33,7 +33,7 @@ __all__ = [
 	"http_endpoint_set_decode_data_into_json", "http_endpoint_set_authentication_handler",
 	"http_endpoint_set_authentication_with_body", "http_endpoint_set_custom_data",
 	"http_endpoint_get_custom_data", "http_endpoint_set_max_body_size", "http_endpoint_set_body_streaming",
-	"http_endpoint_set_timeout",
+	"http_endpoint_set_timeout", "http_endpoint_set_timeout_answer",
 	"http_endpoint_set_priority",
 	"http_endpoint_set_cors",
 	"http_endpoint_set_etag", "http_endpoint_set_compression", "http_endpoint_set_pool", "http_endpoint_set_limiter",
@@ -325,6 +325,17 @@ http_group_set_timeout = lib_function (
 	"""
 )
 
+http_group_set_timeout_answer = lib_function (
+	"http_group_set_timeout_answer", [c_void_p, c_bool], None,
+	"""Sets whether the endpoints of a group answer the requests whose time ended, like
+	http_endpoint_set_timeout_answer ().
+
+	Args:
+		group: The HttpGroup.
+		answer: True to answer them.
+	"""
+)
+
 http_group_set_body_streaming = lib_function (
 	"http_group_set_body_streaming", [c_void_p, c_bool], None,
 	"""Sets whether the handlers of the endpoints of a group read the body of their requests by pieces.
@@ -601,6 +612,28 @@ http_endpoint_set_timeout = lib_function (
 	Args:
 		endpoint: The HttpEndpoint.
 		milliseconds: The milliseconds, 0 (the default) for no time.
+	"""
+)
+
+http_endpoint_set_timeout_answer = lib_function (
+	"http_endpoint_set_timeout_answer", [c_void_p, c_bool], None,
+	"""Sets whether the client of a request gets a 503 when its time ends (http_endpoint_set_timeout ()), also while its
+	middlewares or its handler run.
+
+	The handler is not interrupted: it keeps its thread until it returns, and what it sends after the time ended is
+	discarded, with an error for who sends it. A response that already started is not cut. With every thread held by a
+	handler that does not return, the next requests wait like before: it answers the clients, it does not free the threads.
+
+	It works with CERVER_HANDLER_TYPE_EVENTS, and not for a WebSocket nor for a body that is read by pieces. The connection
+	is closed after it with HTTP/1.1, and goes on with HTTP/2. The event loop looks at the time every 256 milliseconds. A
+	response that is deferred before the time ends, like the one of an async handler, leaves this time: http_in_time ()
+	is for them. A handler can not open live events in an endpoint with it.
+
+	Each request costs more of its event loop, also the ones that end in time: it is for the routes that can take long.
+
+	Args:
+		endpoint: The HttpEndpoint.
+		answer: True to answer it, False by default.
 	"""
 )
 
