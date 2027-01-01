@@ -57,7 +57,7 @@ INCLUDED_HEADERS = (
 	"threads/bsem.h", "threads/jobs.h", "threads/manager.h", "threads/thpool.h",
 	"threads/thread.h", "threads/worker.h",
 	"utils/histogram.h", "utils/log.h",
-	"http/clients/client.h", "http/events.h",
+	"http/cache/cache.h", "http/clients/client.h", "http/events.h",
 	"http/core/admin.h", "http/core/after.h", "http/core/handler.h", "http/core/health.h", "http/core/http.h",
 	"http/core/limiter.h", "http/core/limits.h", "http/core/metric.h",
 	"http/core/metrics.h", "http/core/pairs.h", "http/core/pool.h", "http/core/public.h", "http/core/routes.h",
