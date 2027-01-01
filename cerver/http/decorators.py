@@ -28,14 +28,14 @@ from .tree import http_cerver_group_create, http_group_create, http_group_route_
 from .tree import http_group_root_add
 from .tree import http_group_add_before, http_group_add_after
 from .tree import http_group_set_pool
-from .tree import http_group_set_timeout
+from .tree import http_group_set_timeout, http_group_set_timeout_answer
 from .tree import http_group_set_listener
 from .tree import http_endpoint_set_modifier, http_endpoint_set_auth
 from .tree import http_endpoint_set_max_body_size, http_endpoint_set_cors
 from .tree import http_endpoint_set_body_streaming
 from .tree import http_endpoint_set_etag, http_endpoint_set_compression
 from .tree import http_endpoint_set_pool
-from .tree import http_endpoint_set_timeout
+from .tree import http_endpoint_set_timeout, http_endpoint_set_timeout_answer
 from .tree import http_endpoint_set_priority
 from .tree import http_endpoint_set_authentication_with_body
 from .tree import http_endpoint_set_limiter
@@ -199,6 +199,7 @@ def http_endpoint_configure (
 	before: tuple = (), after: tuple = (),
 	limiter: int | None = None,
 	timeout: int | None = None,
+	timeout_answer: bool | None = None,
 	cache: HttpCacheRoute | None = None
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
@@ -226,6 +227,8 @@ def http_endpoint_configure (
 		timeout: The milliseconds from the last byte of a request until its response starts, 0 for no time: with event
 			loops, one that is still waiting for a thread by then is answered with 503 and its handler does not run. A
 			handler asks for what it has left with http_receive_time_left (), and an async one awaits with http_in_time ().
+		timeout_answer: True to answer 503 when the timeout ends while the handler runs, with event loops. The handler goes
+			on in its thread and what it sends later is discarded. It does nothing for an async handler: http_in_time () does.
 		cache: What HttpCache.route () returns, to keep the answers of a GET by their scope. A kept answer does not run
 			the handler nor what it checks. The decorators of a route refuse one whose handler checks a signature; here the
 			handler is not known, so who calls this function does not give it one.
@@ -250,7 +253,8 @@ def http_endpoint_configure (
 		(compression, http_endpoint_set_compression),
 		(body_streaming, http_endpoint_set_body_streaming),
 		(limiter, http_endpoint_set_limiter),
-		(timeout, http_endpoint_set_timeout)
+		(timeout, http_endpoint_set_timeout),
+		(timeout_answer, http_endpoint_set_timeout_answer)
 	)
 
 	for value, setter in settings:
@@ -688,17 +692,21 @@ class HttpGroup:
 		"""
 		http_group_set_pool (self.group, lib_c_string (name))
 
-	def timeout (self, milliseconds: int) -> None:
+	def timeout (self, milliseconds: int, answer: bool | None = None) -> None:
 		"""Sets the time of the requests of the endpoints of the group, like the timeout of an endpoint.
 
 		Args:
 			milliseconds: The milliseconds, 0 for no time.
+			answer: The timeout_answer of its endpoints, None to inherit the one of the group that has this one.
 
 		Raises:
 			TypeError: They are not a whole number.
 			ValueError: They are out of their range.
 		"""
 		http_group_set_timeout (self.group, lib_unsigned_check (milliseconds, LIB_U32_MAX, "timeout of a group"))
+
+		if (answer is not None):
+			http_group_set_timeout_answer (self.group, answer)
 
 def http_group (
 	http_cerver: int, prefix: str | None = None,

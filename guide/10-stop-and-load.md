@@ -102,6 +102,13 @@ curl -s -w "%{http_code}\n" http://localhost:8080/api/late
 {"error": "Service unavailable!"}503
 ```
 
+A handler that is not async can not be stopped, but its client does not have to wait for it: with
+`timeout_answer=True` next to the `timeout`, or `group.timeout (300, answer=True)`, cerver answers the
+503 when the time ends. The handler goes on until it returns and keeps its thread, so this does not
+make room for more requests. What it sends later is discarded, and an `after` still gets its result:
+`http_receive_time_left ()` is 0 by then. It needs event loops, and it is for the routes that can take
+long, because it costs a little in each request.
+
 ## More requests than threads
 
 This service has one thread and each request takes a second. Without a limit, the tenth one that

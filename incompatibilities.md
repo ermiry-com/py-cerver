@@ -9,6 +9,9 @@ Unlike `CHANGELOG.md`, which only has the current version, every entry stays her
 
 - **New:** `HttpCache` and the `cache` of a route, that keep the answers of a `GET` with event loops. No route has a cache
   by default, and one is not declared without its scope: `HttpCache.route ()` without `scope` is a `TypeError`.
+- **New:** the `timeout_answer` of a route and the `answer` of `HttpGroup.timeout ()`, that answer 503 when the `timeout`
+  ends while the handler runs, with event loops. The handler goes on in its thread, and what it sends later is discarded.
+  They are off by default.
 
 ## 1.4b-1 (from 1.3b-1)
 
