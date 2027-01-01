@@ -270,12 +270,13 @@ def test_a_service_with_workers_stops_in_order (drain_seconds, lost):
 def test_the_kept_boards_are_of_their_organization ():
 	process = start ([sys.executable, "-u", str (EXAMPLES / "responses" / "cached.py")], PACKAGE_ROOT, {"PORT": str (EXAMPLE_PORT)})
 
+	# an answer is kept after it was sent, and the next request of the same connection comes after that
+	connection = http.client.HTTPConnection (SERVER_ADDRESS, EXAMPLE_PORT, timeout=REQUEST_SECONDS)
+
 	def ask (method: str, path: str, token: str | None = None, body: dict | None = None) -> tuple:
-		connection = http.client.HTTPConnection (SERVER_ADDRESS, EXAMPLE_PORT, timeout=REQUEST_SECONDS)
 		connection.request (method, path, body=json.dumps (body) if (body) else None, headers={"Authorization": token} if (token) else {})
 		response = connection.getresponse ()
 		data = json.loads (response.read ())
-		connection.close ()
 
 		return data, response.getheader ("X-Cache")
 
@@ -294,6 +295,7 @@ def test_the_kept_boards_are_of_their_organization ():
 		assert ask ("GET", "/api/boards", coffee) == ({"organization": "coffee", "version": 0}, "hit")
 
 	finally:
+		connection.close ()
 		assert stop (process) == 0, output (process)
 
 def test_settings_example_reports_every_wrong_variable_without_its_value ():

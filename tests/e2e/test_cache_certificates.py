@@ -43,6 +43,8 @@ from cerver.tls import tls_settings_set_client_verify
 
 from e2e.conftest import SERVER_ADDRESS
 from e2e.conftest import certificate_create
+from e2e.kept import kept_count
+from e2e.kept import kept_wait
 
 pytestmark = [pytest.mark.e2e]
 
@@ -151,7 +153,8 @@ def records (request):
 @pytest.fixture
 def ask (client, certificates):
 	"""Opens a connection of a client, and returns the answers of its requests: who, how many times the handler ran, and
-	where it came from. With a session it is resumed; the one of the connection is in `ask.session`."""
+	where it came from. With a session it is resumed; the one of the connection is in `ask.session`. With kept, the
+	answers have to be kept, and each request comes after the one before it was."""
 	contexts = {}
 
 	def context (who: str | None, protocol: str) -> ssl.SSLContext:
@@ -165,23 +168,30 @@ def ask (client, certificates):
 
 		return contexts[(who, protocol)]
 
-	def asks (who: str | None, name: str, requests: int = 1, protocol: str = HTTP1, session=None) -> list:
+	def asks (who: str | None, name: str, requests: int = 1, protocol: str = HTTP1, session=None, kept: bool = False) -> list:
 		plain = socket.create_connection ((SERVER_ADDRESS, client.port), timeout=REQUEST_SECONDS)
 		with context (who, protocol).wrap_socket (plain, server_hostname="localhost", session=session) as connection:
 			assert connection.selected_alpn_protocol () == protocol
 			assert connection.session_reused == (session is not None)
 
-			result = CONNECTIONS[protocol] (connection, f"/api/{name}", requests)
+			result = []
+			before = kept_count (client.cerver, CACHE_NAME)
+			for answer in CONNECTIONS[protocol] (connection, f"/api/{name}", requests):
+				result.append (answer)
+				if (kept and (answer[2] == "miss")):
+					kept_wait (client.cerver, CACHE_NAME, before)
+					before = kept_count (client.cerver, CACHE_NAME)
+
 			asks.session = connection.session
 
 		return result
 
 	return asks
 
-def http1_answers (connection, path: str, requests: int) -> list:
+def http1_answers (connection, path: str, requests: int):
+	"""Every request comes after the one before it was answered, and after what the caller did with its answer."""
 	web = http.client.HTTPConnection ("localhost")
 	web.sock = connection
-	result = []
 
 	for _ in range (requests):
 		web.request ("GET", path)
@@ -189,15 +199,12 @@ def http1_answers (connection, path: str, requests: int) -> list:
 		assert response.status == 200
 
 		answer = json.loads (response.read ())
-		result.append ((answer["who"], answer["count"], response.headers.get ("X-Cache")))
+		yield answer["who"], answer["count"], response.headers.get ("X-Cache")
 
-	return result
-
-def http2_answers (connection, path: str, requests: int) -> list:
+def http2_answers (connection, path: str, requests: int):
 	"""Every request is a stream of the same connection, one after the other."""
 	web = h2.connection.H2Connection (config=h2.config.H2Configuration (client_side=True, header_encoding="utf-8"))
 	web.initiate_connection ()
-	result = []
 
 	for _ in range (requests):
 		stream = web.get_next_available_stream_id ()
@@ -223,9 +230,7 @@ def http2_answers (connection, path: str, requests: int) -> list:
 
 		assert headers[":status"] == "200"
 		answer = json.loads (body)
-		result.append ((answer["who"], answer["count"], headers.get ("x-cache")))
-
-	return result
+		yield answer["who"], answer["count"], headers.get ("x-cache")
 
 CONNECTIONS = {HTTP1: http1_answers, HTTP2: http2_answers}
 
@@ -260,7 +265,7 @@ class TestScopesOfCerver:
 	@pytest.mark.parametrize ("name", SCOPES)
 	def test_who_presents_none_gets_a_kept_answer (self, ask, name, protocol):
 		"""Without it the tests above would pass with a cache that never keeps anything."""
-		assert ask (NOBODY, name, 2, protocol) == [(None, 1, "miss"), (None, 1, "hit")]
+		assert ask (NOBODY, name, 2, protocol, kept=True) == [(None, 1, "miss"), (None, 1, "hit")]
 
 	@pytest.mark.parametrize ("name", SCOPES)
 	def test_a_resumed_session_still_has_its_certificate (self, ask, who, name, protocol):
@@ -276,12 +281,12 @@ class TestScopesOfCerver:
 class TestScopeOfTheFingerprint:
 
 	def test_each_client_gets_its_own_kept_answer (self, ask, who, protocol):
-		assert ask ("tacos", "fingerprint", 2, protocol) == [(who["tacos"], 1, "miss"), (who["tacos"], 1, "hit")]
-		assert ask ("coffee", "fingerprint", 2, protocol) == [(who["coffee"], 2, "miss"), (who["coffee"], 2, "hit")]
+		assert ask ("tacos", "fingerprint", 2, protocol, kept=True) == [(who["tacos"], 1, "miss"), (who["tacos"], 1, "hit")]
+		assert ask ("coffee", "fingerprint", 2, protocol, kept=True) == [(who["coffee"], 2, "miss"), (who["coffee"], 2, "hit")]
 		assert [answer[:2] for answer in ask (NOBODY, "fingerprint", 2, protocol)] == [(None, 3), (None, 4)]
 
 	def test_a_resumed_session_gets_the_one_of_its_client (self, ask, who, protocol):
-		ask ("tacos", "fingerprint", 1, protocol)
+		ask ("tacos", "fingerprint", 1, protocol, kept=True)
 		session = ask.session
 		ask ("coffee", "fingerprint", 1, protocol)
 

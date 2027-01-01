@@ -36,6 +36,9 @@ from cerver.http import http_signed_request
 from cerver.http import http_signed_url
 from cerver.testing import HttpTestClient
 
+from e2e.kept import kept_count
+from e2e.kept import kept_wait
+
 pytestmark = [pytest.mark.e2e]
 
 CACHE_NAME = "boards"
@@ -239,11 +242,20 @@ def ask (client, path: str, organization: str | None = ORGANIZATIONS[0], **heade
 
 	return response.json (), response.headers.get ("x-cache")
 
+def ask_kept (client, path: str, organization: str | None = ORGANIZATIONS[0], **headers) -> tuple:
+	"""The same with an answer that has to be kept: the next request comes after it was."""
+	before = kept_count (client.cerver, CACHE_NAME)
+	answer = ask (client, path, organization, **headers)
+	if (answer[1] == "miss"):
+		kept_wait (client.cerver, CACHE_NAME, before)
+
+	return answer
+
 class TestKept:
 
 	@pytest.mark.parametrize ("name", ("boards", "bytes", "async", "plain", "public", "credentials", "lambda", "short"))
 	def test_the_second_request_gets_the_kept_answer (self, client, name):
-		first, first_from = ask (client, f"/api/{name}")
+		first, first_from = ask_kept (client, f"/api/{name}")
 		second, second_from = ask (client, f"/api/{name}")
 
 		assert (first_from, second_from) == ("miss", "hit")
@@ -254,7 +266,7 @@ class TestKept:
 	def test_each_organization_gets_its_own (self, client, name):
 		for _ in range (2):
 			for organization in ORGANIZATIONS:
-				assert ask (client, f"/api/{name}", organization)[0]["organization"] == organization
+				assert ask_kept (client, f"/api/{name}", organization)[0]["organization"] == organization
 
 		assert ran == {name: len (ORGANIZATIONS)}
 
@@ -262,23 +274,23 @@ class TestKept:
 		# the same text in one header or in the other, without any of them, and each one again
 		requests = [{name: "es"} for name in PERSON_HEADERS] + [{}]
 
-		assert [ask (client, "/api/named", **headers)[0]["count"] for headers in requests * 2] == [1, 2, 3, 1, 2, 3]
+		assert [ask_kept (client, "/api/named", **headers)[0]["count"] for headers in requests * 2] == [1, 2, 3, 1, 2, 3]
 
 	def test_each_credentials_get_their_own (self, client):
-		first = ask (client, "/api/credentials", Authorization="one")[0]
+		first = ask_kept (client, "/api/credentials", Authorization="one")[0]
 		second = ask (client, "/api/credentials", Authorization="two")[0]
 
 		assert (first["count"], second["count"]) == (1, 2)
 		assert ask (client, "/api/credentials", Authorization="one")[0] == first
 
 	def test_a_request_with_credentials_does_not_get_the_public_answer (self, client):
-		ask (client, "/api/public")
+		ask_kept (client, "/api/public")
 		ask (client, "/api/public", Authorization="one")
 
 		assert ran == {"public": 2}
 
 	def test_another_query_is_another_answer (self, client):
-		assert [ask (client, f"/api/boards?page={page}")[0]["count"] for page in (1, 2, 1)] == [1, 2, 1]
+		assert [ask_kept (client, f"/api/boards?page={page}")[0]["count"] for page in (1, 2, 1)] == [1, 2, 1]
 
 	def test_an_error_is_not_kept (self, client):
 		statuses = [client.get ("/api/forbidden", headers={"X-Organization": "tacos"}).status for _ in range (2)]
@@ -287,7 +299,7 @@ class TestKept:
 		assert ran == {"forbidden": 2}
 
 	def test_an_answer_ends_with_its_time (self, client):
-		ask (client, "/api/short")
+		ask_kept (client, "/api/short")
 		time.sleep (1.2)
 
 		assert ask (client, "/api/short") == ({"organization": ORGANIZATIONS[0], "count": 2}, "miss")
@@ -317,7 +329,7 @@ class TestRefused:
 		assert [ask (client, "/api/boards", None)[0]["count"] for _ in range (2)] == [1, 2]
 
 	def test_a_key_is_not_of_its_request_after_its_scope (self, client):
-		ask (client, "/api/keeps")
+		ask_kept (client, "/api/keeps")
 
 		assert kept_keys and all (key.address is None for key in kept_keys)
 
@@ -335,8 +347,8 @@ class TestRefused:
 class TestInvalidate:
 
 	def test_a_tag_invalidates_the_answers_that_have_it (self, client):
-		ask (client, "/api/boards")
-		ask (client, "/api/bytes")
+		ask_kept (client, "/api/boards")
+		ask_kept (client, "/api/bytes")
 
 		client.boards.invalidate ("boards")
 
@@ -344,7 +356,7 @@ class TestInvalidate:
 		assert ask (client, "/api/bytes")[0]["count"] == 1
 
 	def test_the_tag_of_an_async_handler (self, client):
-		ask (client, "/api/async")
+		ask_kept (client, "/api/async")
 		client.boards.invalidate ("another")
 		assert ask (client, "/api/async")[0]["count"] == 1
 
