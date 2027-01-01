@@ -136,14 +136,16 @@ the answer of a person to another one.
   has an authentication does not start, but cerver only knows its own: **a route that checks a key in
   a header of its own is not public.**
 - `scope=HttpCache.CREDENTIALS` separates by `Authorization` and `Cookie`. It shares less, and there
-  is nothing to write.
+  is nothing to write. A service with it in a route that authenticates by a certificate or by a
+  function of its own does not start.
 - The scope can not be async, and it must not wait: it runs in every request.
 
 ## What to know
 
 - **The query is a part of the key as it came:** `?a=1&b=2` and `?b=2&a=1` are two answers.
 - **Only a `GET` with a 200 is kept,** and not a file, a stream, one with `Set-Cookie` or `Vary`, or
-  one whose `Cache-Control` says `no-store`, `private` or `no-cache`.
+  one whose `Cache-Control` says `no-store`, `private` or `no-cache`. A `max-age` or an `Expires`
+  shorter than the `seconds` of the route wins: with `max-age=0` nothing is kept.
 - **Invalidate after the change was written.** Before it, a request can keep the old one again.
 - **Each process has its own cache.** With two copies of the service, a change in one does not
   invalidate the answers of the other: they last their `seconds`, so choose how old one can be.
