@@ -203,6 +203,9 @@ def http_cache_scope (function: Callable) -> Callable:
 
 		except BaseException as error:
 			result = False
+
+			# C never uses this key again, whatever it reads as the result
+			key.add (None)
 			callback_failed (error)
 
 		finally:

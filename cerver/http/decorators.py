@@ -218,7 +218,8 @@ def http_endpoint_configure (
 			loops, one that is still waiting for a thread by then is answered with 503 and its handler does not run. A
 			handler asks for what it has left with http_receive_time_left (), and an async one awaits with http_in_time ().
 		cache: What HttpCache.route () returns, to keep the answers of a GET by their scope. A kept answer does not run
-			the handler nor what it checks.
+			the handler nor what it checks. The decorators of a route refuse one whose handler checks a signature; here the
+			handler is not known, so who calls this function does not give it one.
 
 	Raises:
 		TypeError: The timeout is not a whole number.
