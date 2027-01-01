@@ -167,6 +167,9 @@ class HttpCacheKey:
 	def add (self, part: str | bytes | None) -> None:
 		"""Adds a part. After one that is None or empty, or that does not fit, the request does not use the cache.
 
+		Every request adds the same parts in the same order. A key does not know what a part is, so one that is only added
+		when it came can be taken for another one: it is added always and with its name, like f"user:{user or ''}".
+
 		Args:
 			part: The part, a str is added as utf-8. A number is an error: it is written as a text by who knows its format.
 

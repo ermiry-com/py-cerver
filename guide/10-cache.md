@@ -130,6 +130,10 @@ the answer of a person to another one.
 
 - `key.add ()` takes a text or bytes. With `None` or an empty one the handler runs and nothing is
   kept, so an organization that did not come does not share an answer with anyone.
+- **Every request adds the same parts, in the same order.** With `if (user): key.add (user)` and then
+  `if (language): key.add (language)`, the user `es` and the language `es` are the same key, and one
+  gets the answer of the other. Add it always and with its name, `key.add (f"user:{user or ''}")`,
+  or return `False` when it did not come.
 - Returning `False`, raising an exception and adding no part do the same: when in doubt, nothing
   is kept.
 - `scope=HttpCache.PUBLIC` is for what is the same for everyone. A service with it in a route that

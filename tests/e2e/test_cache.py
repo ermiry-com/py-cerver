@@ -47,6 +47,9 @@ CLIENTS = 8
 
 ORGANIZATIONS = ("tacos", "coffee")
 
+# what a person can send and can also leave out
+PERSON_HEADERS = ("X-User", "X-Language")
+
 # how many times each handler ran, by the name of its route
 ran = {}
 lock = threading.Lock ()
@@ -64,6 +67,13 @@ def organization_get (request) -> str | None:
 
 def organization_scope (http_receive, request, key) -> bool:
 	key.add (organization_get (request))
+	return True
+
+def named_scope (http_receive, request, key) -> bool:
+	key.add (organization_get (request))
+	for name in PERSON_HEADERS:
+		key.add (f"{name}:{http_request_get_custom_header_string (request, name) or ''}")
+
 	return True
 
 def bytes_scope (http_receive, request, key) -> bool:
@@ -184,6 +194,7 @@ def create_service (handler_type: int, port: int) -> int:
 
 	api = http_group (http_cerver, "api")
 	api.get ("/boards", cache=kept (organization_scope)) (answers ("boards", "boards"))
+	api.get ("/named", cache=kept (named_scope)) (answers ("named"))
 	api.get ("/bytes", cache=kept (bytes_scope)) (answers ("bytes"))
 	api.get ("/async", cache=kept (organization_scope)) (answers_async)
 	api.get ("/plain", cache=kept (organization_scope)) (answers_plain)
@@ -246,6 +257,12 @@ class TestKept:
 				assert ask (client, f"/api/{name}", organization)[0]["organization"] == organization
 
 		assert ran == {name: len (ORGANIZATIONS)}
+
+	def test_a_part_that_did_not_come_is_not_taken_for_another_one (self, client):
+		# the same text in one header or in the other, without any of them, and each one again
+		requests = [{name: "es"} for name in PERSON_HEADERS] + [{}]
+
+		assert [ask (client, "/api/named", **headers)[0]["count"] for headers in requests * 2] == [1, 2, 3, 1, 2, 3]
 
 	def test_each_credentials_get_their_own (self, client):
 		first = ask (client, "/api/credentials", Authorization="one")[0]
