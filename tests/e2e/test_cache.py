@@ -17,6 +17,7 @@ from cerver.http import HttpCacheKey
 from cerver.http import HttpCacheRoute
 from cerver.http import HttpCacheScope
 from cerver.http import HttpError
+from cerver.http import HttpResult
 from cerver.http import SignatureKeys
 from cerver.http import http_async
 from cerver.http import http_cache_tag
@@ -162,6 +163,10 @@ async def answers_plain (http_receive, request):
 	http_response_json_send (http_receive, HTTP_STATUS_OK, {"count": count ("plain")})
 
 @http_json
+def expires (http_receive, request):
+	return HttpResult ({"count": count ("expires")}, headers={"Cache-Control": "max-age=0"})
+
+@http_json
 def forbidden (http_receive, request):
 	count ("forbidden")
 	raise HttpError (403, {"error": "Forbidden!"})
@@ -186,6 +191,7 @@ def create_service (handler_type: int, port: int) -> int:
 	api.get ("/lambda", cache=kept (lambda http_receive, request, key: key.add (organization_get (request)) is None)) (answers ("lambda"))
 	api.get ("/keeps", cache=kept (keeps_scope)) (answers ("keeps"))
 	api.get ("/forbidden", cache=kept (organization_scope)) (forbidden)
+	api.get ("/expires", cache=kept (organization_scope)) (expires)
 	api.get ("/tags", cache=kept (organization_scope)) (answers ("tags", *(f"tag-{index}" for index in range (HTTP_CACHE_REQUEST_TAGS + 1))))
 	api.get ("/short", cache=boards.route (seconds=1, scope=organization_scope)) (answers ("short"))
 
@@ -302,6 +308,9 @@ class TestRefused:
 
 		assert ask (client, "/api/keeps")[0]["count"] == 1
 
+	def test_an_answer_that_says_that_it_ended_is_not_kept (self, client):
+		assert [ask (client, "/api/expires")[0]["count"] for _ in range (2)] == [1, 2]
+
 	def test_an_answer_with_too_many_tags_is_not_kept (self, client):
 		assert [ask (client, "/api/tags")[0]["count"] for _ in range (2)] == [1, 2]
 
@@ -410,10 +419,12 @@ class TestDeclared:
 		with pytest.raises (TypeError, match="signature"):
 			self.declare (lambda boards: {"cache": boards.route (seconds=1, scope=organization_scope)}, function=handler)
 
-	def test_a_public_answer_of_a_route_with_authentication_does_not_start (self):
+	# with an authentication of its own, cerver does not know who asks by the Authorization and the Cookie
+	@pytest.mark.parametrize ("scope", (HttpCache.PUBLIC, HttpCache.CREDENTIALS), ids=("public", "credentials"))
+	def test_a_scope_of_c_in_a_route_with_its_own_authentication_does_not_start (self, scope):
 		with pytest.raises (RuntimeError):
 			self.declare (lambda boards: {
-				"auth": HTTP_ROUTE_AUTH_TYPE_CUSTOM, "cache": boards.route (seconds=1, scope=HttpCache.PUBLIC)
+				"auth": HTTP_ROUTE_AUTH_TYPE_CUSTOM, "cache": boards.route (seconds=1, scope=scope)
 			})
 
 	@pytest.mark.parametrize ("name, max_bytes, error", (
