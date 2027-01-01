@@ -34,6 +34,7 @@ from cerver.http import http_request_get_client_certificate
 from cerver.testing import HttpTestClient
 from cerver.tls import TLS_CLIENT_VERIFY_OPTIONAL
 from cerver.tls import cerver_set_tls
+from cerver.tls import cerver_tls_reload
 from cerver.tls import tls_settings_add_certificate
 from cerver.tls import tls_settings_create
 from cerver.tls import tls_settings_set_alpn
@@ -315,6 +316,111 @@ class TestAtTheSameTime:
 			thread.join ()
 
 		assert (wrong, failed) == ([], [])
+
+class TestNotTrustedAnymore:
+	"""A certificate that stops being valid with its answers already kept."""
+
+	@pytest.fixture
+	def blocked (self) -> set:
+		"""The fingerprints that the application does not accept."""
+		return set ()
+
+	@pytest.fixture
+	def trusted (self, certificates, tmp_path):
+		"""The authorities of the cerver of the test, that changes them."""
+		result = tmp_path / "trusted.pem"
+		result.write_text (certificates["trusted"].read_text ())
+
+		return result
+
+	@pytest.fixture
+	def service (self, certificates, blocked, trusted):
+		def checks (http_receive, request, key) -> bool:
+			return (fingerprint_get (request) not in blocked) and fingerprint_scope (http_receive, request, key)
+
+		@http_json
+		def handler (http_receive, request):
+			fingerprint = fingerprint_get (request)
+
+			return {"who": fingerprint, "allowed": fingerprint not in blocked}
+
+		def create (port: int) -> int:
+			service = http_cerver_configuration (CACHE_NAME, port=port, n_threads=4, handler_type=CERVER_HANDLER_TYPE_EVENTS)
+			http_cerver = http_cerver_get (service)
+
+			settings = tls_settings_create ()
+			assert tls_settings_add_certificate (settings, *[str (path).encode ("utf-8") for path in certificates["cerver"]]) == 0
+			assert tls_settings_set_ca (settings, str (trusted).encode ("utf-8"), None) == 0
+			tls_settings_set_client_verify (settings, TLS_CLIENT_VERIFY_OPTIONAL)
+			assert cerver_set_tls (service, settings) == 0
+
+			cache = HttpCache (http_cerver, CACHE_NAME, max_bytes=CACHE_BYTES, header=True)
+
+			api = http_group (http_cerver, "api")
+			api.get ("/direct") (handler)
+			api.get ("/kept", cache=cache.route (seconds=CACHE_SECONDS, scope=fingerprint_scope)) (handler)
+			api.get ("/checked", cache=cache.route (seconds=CACHE_SECONDS, scope=checks)) (handler)
+
+			return service
+
+		with HttpTestClient (create) as test_client:
+			yield test_client
+
+	@pytest.fixture
+	def connect (self, service, certificates):
+		context = ssl.create_default_context (cafile=str (certificates["cerver"][0]))
+		context.load_cert_chain (*[str (path) for path in certificates["tacos"]])
+
+		# the errors of the certificate of a client come in the handshake
+		context.maximum_version = ssl.TLSVersion.TLSv1_2
+
+		def connects (session=None):
+			plain = socket.create_connection ((SERVER_ADDRESS, service.port), timeout=REQUEST_SECONDS)
+
+			return context.wrap_socket (plain, server_hostname="localhost", session=session)
+
+		return connects
+
+	def get (self, connection, name: str) -> tuple:
+		web = http.client.HTTPConnection ("localhost")
+		web.sock = connection
+		web.request ("GET", f"/api/{name}")
+		response = web.getresponse ()
+		assert response.status == 200
+
+		answer = json.loads (response.read ())
+
+		return answer["who"], answer["allowed"], response.headers.get ("X-Cache")
+
+	def test_an_authority_that_is_removed (self, service, connect, certificates, trusted, who):
+		with connect () as connection:
+			assert self.get (connection, "kept") == (who["tacos"], True, "miss")
+
+			trusted.write_text (certificates["coffee"][0].read_text ())
+			assert cerver_tls_reload (service.cerver) == 0
+
+			# an open connection keeps its certificate, with the cache and without it
+			assert self.get (connection, "direct")[0] == who["tacos"]
+			assert self.get (connection, "kept") == (who["tacos"], True, "hit")
+
+			for session in (None, connection.session):
+				with pytest.raises (ssl.SSLError):
+					connect (session)
+
+	def test_a_check_of_the_handler_does_not_run_with_a_kept_answer (self, connect, blocked, who):
+		with connect () as connection:
+			for name in ("kept", "checked"):
+				assert self.get (connection, name) == (who["tacos"], True, "miss")
+
+			blocked.add (who["tacos"])
+
+			assert self.get (connection, "direct")[1] is False
+			assert self.get (connection, "kept") == (who["tacos"], True, "hit")
+
+			# the scope runs in every request
+			who_asked, allowed, source = self.get (connection, "checked")
+			assert (who_asked, allowed) == (who["tacos"], False)
+			assert source != "hit"
 
 class TestDeclaration:
 

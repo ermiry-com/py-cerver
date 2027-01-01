@@ -139,6 +139,12 @@ the answer of a person to another one.
   is nothing to write. A service with it in a route that authenticates by a certificate or by a
   function of its own does not start.
 - The scope can not be async, and it must not wait: it runs in every request.
+- **A kept answer does not run the handler, so what the handler checks is not checked.** A key or a
+  certificate that the application blocks keeps its answers until their `seconds` end. Check it in the
+  authentication of the route, or in the scope: with `False` the handler runs and answers.
+- For clients with a certificate (mTLS), put its fingerprint in the key: `http_request_get_client_certificate ()`.
+  `cerver_tls_reload ()` with an authority out rejects its new connections, but the ones already open
+  still get answers, with the cache and without it. cerver does not read revocation lists.
 
 ## What to know
 
