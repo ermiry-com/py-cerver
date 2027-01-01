@@ -9,6 +9,7 @@ from ..core.cerver import cerver_releases
 from ..lib import LIB_U32_MAX
 from ..lib import lib_c_string, lib_unsigned_check
 
+from .cache import HttpCacheRoute, http_cache_check
 from .cerver.server import http_cerver_get
 from .coroutines import HTTP_ASYNC_HANDLED
 from .coroutines import http_async, http_async_handler, http_async_is_declared
@@ -188,7 +189,8 @@ def http_endpoint_configure (
 	urgency: int | None = None, incremental: bool | None = None,
 	before: tuple = (), after: tuple = (),
 	limiter: int | None = None,
-	timeout: int | None = None
+	timeout: int | None = None,
+	cache: HttpCacheRoute | None = None
 ) -> None:
 	"""Sets the settings of an endpoint that were given, the others are inherited from its groups.
 
@@ -215,10 +217,12 @@ def http_endpoint_configure (
 		timeout: The milliseconds from the last byte of a request until its response starts, 0 for no time: with event
 			loops, one that is still waiting for a thread by then is answered with 503 and its handler does not run. A
 			handler asks for what it has left with http_receive_time_left (), and an async one awaits with http_in_time ().
+		cache: What HttpCache.route () returns, to keep the answers of a GET by their scope. A kept answer does not run
+			the handler nor what it checks.
 
 	Raises:
 		TypeError: The timeout is not a whole number.
-		ValueError: The urgency or the timeout is out of its range.
+		ValueError: The urgency or the timeout is out of its range, or cerver refused the cache.
 	"""
 	# before the endpoint gets any of the other settings
 	actual_urgency = http_urgency_check (urgency)
@@ -242,6 +246,9 @@ def http_endpoint_configure (
 	for value, setter in settings:
 		if (value is not None):
 			setter (endpoint, value)
+
+	if (cache is not None):
+		cache.set (endpoint)
 
 	if (pool is not None):
 		http_endpoint_set_pool (endpoint, lib_c_string (pool))
@@ -499,6 +506,7 @@ class HttpGroup:
 		"""
 		http_group_function_check (handler)
 		http_async_check (handler, settings)
+		http_cache_check (handler, method, settings)
 
 		endpoint = http_group_root_add (self.group, method, http_handler (handler))
 
@@ -556,6 +564,7 @@ class HttpGroup:
 		"""
 		http_group_function_check (function)
 		http_async_check (function, settings)
+		http_cache_check (function, method, settings)
 
 		endpoint = http_group_route_add (self.group, method, lib_c_string (path), handler)
 
