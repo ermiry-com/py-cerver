@@ -17,6 +17,7 @@ from cerver.http import HttpCacheKey
 from cerver.http import HttpCacheRoute
 from cerver.http import HttpCacheScope
 from cerver.http import HttpError
+from cerver.http import HttpHandler
 from cerver.http import HttpResult
 from cerver.http import SignatureKeys
 from cerver.http import http_async
@@ -418,6 +419,33 @@ class TestDeclared:
 
 		with pytest.raises (TypeError, match="signature"):
 			self.declare (lambda boards: {"cache": boards.route (seconds=1, scope=organization_scope)}, function=handler)
+
+	@pytest.mark.parametrize ("signed", (http_signed_url, http_signed_request))
+	def test_a_handler_that_checks_a_signature_has_no_cache (self, signed):
+		keys = SignatureKeys ({"one": "a secret of the tests of 32 bytes"})
+
+		@http_json
+		@signed (keys)
+		def handler (http_receive, request):
+			return {}
+
+		with pytest.raises (TypeError, match="signature"):
+			self.declare (
+				lambda boards: {"cache": boards.route (seconds=1, scope=organization_scope)}, function=http_handler (handler)
+			)
+
+	def test_a_handler_of_an_unknown_function_has_no_cache (self):
+		with pytest.raises (TypeError, match="http_handler"):
+			self.declare (
+				lambda boards: {"cache": boards.route (seconds=1, scope=organization_scope)},
+				function=HttpHandler (answers ("declared"))
+			)
+
+	def test_a_handler_without_a_signature_has_a_cache (self):
+		assert self.declare (
+			lambda boards: {"cache": boards.route (seconds=1, scope=organization_scope)},
+			function=http_handler (answers ("declared"))
+		) == 200
 
 	# with an authentication of its own, cerver does not know who asks by the Authorization and the Cookie
 	@pytest.mark.parametrize ("scope", (HttpCache.PUBLIC, HttpCache.CREDENTIALS), ids=("public", "credentials"))

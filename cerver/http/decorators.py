@@ -76,10 +76,19 @@ def http_handler (function: Callable) -> HttpHandler:
 	Returns:
 		The HttpHandler, kept for as long as the process lives.
 	"""
-	if ((not isinstance (function, HttpHandler)) and http_async_is_plain (function)):
+	if (isinstance (function, HttpHandler)):
+		return callback_wrap (function, HttpHandler)
+
+	is_signed = getattr (function, "http_signed", False)
+	if (http_async_is_plain (function)):
 		function = http_async_handler (function)
 
-	return callback_wrap (function, HttpHandler)
+	handler = callback_wrap (function, HttpHandler)
+
+	# a route with a cache asks for it, and the function is not seen anymore
+	handler.http_signed = is_signed
+
+	return handler
 
 def http_async_is_plain (function: Callable) -> bool:
 	"""Returns if a function is async without a decorator that already takes care of its coroutine."""

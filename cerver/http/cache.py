@@ -14,6 +14,7 @@ from ..lib import lib, lib_c_string, lib_function, lib_unsigned_check
 
 from .coroutines import http_async_is_declared
 from .requests.methods import REQUEST_METHOD_GET
+from .routes import HttpHandler
 
 __all__ = [
 	"HTTP_CACHE_KEY_SIZE", "HTTP_CACHE_NAME_SIZE", "HTTP_CACHE_MAX_SECONDS",
@@ -361,7 +362,8 @@ def http_cache_check (function: Any, method: int, settings: dict) -> None:
 
 	Raises:
 		TypeError: If it is not what HttpCache.route () returns, like the HttpCache itself, or if the function checks a
-			signature: a kept answer would be given without it.
+			signature: a kept answer would be given without it. An HttpHandler that http_handler () did not make is
+			refused too, nobody knows if its function does.
 		ValueError: If the route is not a GET.
 	"""
 	cache = settings.get ("cache")
@@ -373,8 +375,12 @@ def http_cache_check (function: Any, method: int, settings: dict) -> None:
 		if (method != REQUEST_METHOD_GET):
 			raise ValueError ("Only the answers of a GET are kept")
 
-		if (getattr (function, "http_signed", False)):
+		is_signed = getattr (function, "http_signed", None)
+		if (is_signed):
 			raise TypeError ("A route that checks a signature has no cache: a kept answer does not run its check")
+
+		if ((is_signed is None) and isinstance (function, HttpHandler)):
+			raise TypeError ("The HttpHandler of a route with a cache is made with http_handler (): it could check a signature")
 
 def http_cache_tag (http_receive: Any, *tags: str) -> None:
 	"""Adds tags to the answer that a handler is computing, to invalidate it later with HttpCache.invalidate ().
